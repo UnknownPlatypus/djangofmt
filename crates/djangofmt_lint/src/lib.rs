@@ -17,6 +17,7 @@
 mod checker;
 mod django_version;
 mod fix;
+mod html_spec;
 mod lint_context;
 mod registry;
 mod rule_selector;
