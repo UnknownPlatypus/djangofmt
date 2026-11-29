@@ -83,17 +83,22 @@ pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>, element: &Elemen
     else {
         return;
     };
-    let Some(keywords) = html_spec::keywords(element.tag_name, name) else {
-        return;
-    };
+    if let Some(keywords) = html_spec::keywords(element.tag_name, name) {
+        check_value(checker, name, value, keywords);
+    }
+}
+
+/// Few attributes take keywords, so this stays out of the path every attribute goes through.
+#[cold]
+fn check_value(checker: &Checker<'_>, name: &str, value: &str, keywords: &'static [&'static str]) {
     if is_keyword(keywords, value) || contains_interpolation(value) {
         return;
     }
 
     checker.report_diagnostic(
         &InvalidAttrValue {
-            value: (*value).into(),
-            attribute: (*name).into(),
+            value: value.into(),
+            attribute: name.into(),
             allowed: keywords,
             suggestion: closest_match(&value.to_ascii_lowercase(), keywords.iter().copied()),
         },
