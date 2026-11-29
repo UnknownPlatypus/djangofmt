@@ -117,5 +117,15 @@ source: crates/djangofmt_lint/tests/check/main.rs
  35 │ <ol type="X"></ol>
     ·           ┬
     ·           ╰── here
+ 36 │ 
     ╰────
   help: Use one of: 1, a, A, i, I
+
+  × Invalid value `phone` for attribute `inputmode`
+    ╭─[tests/check/invalid_attr_value/invalid_attr_value.invalid.html:38:19]
+ 37 │ <!-- As many keywords as the help lists -->
+ 38 │ <input inputmode="phone">
+    ·                   ──┬──
+    ·                     ╰── here
+    ╰────
+  help: Use one of: none, text, tel, url, email, numeric, decimal, search
