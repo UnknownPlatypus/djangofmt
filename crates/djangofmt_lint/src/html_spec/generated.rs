@@ -191,6 +191,35 @@ pub static ATTRS: &[Attr] = &[
     },
 ];
 
+/// For each name length, a bit per `ATTRS` name of that length, picked by its first two bytes.
+pub static NAME_BITS_BY_LEN: [u32; 25] = [
+    0x0000_0000,
+    0x0000_0000,
+    0x0000_0000,
+    0x0000_2000,
+    0x0000_2024,
+    0x0801_0000,
+    0x0000_0102,
+    0x8000_080c,
+    0x0000_8002,
+    0x0060_00c0,
+    0x0000_0208,
+    0x0012_0200,
+    0x0010_0800,
+    0x0000_0008,
+    0x0810_0004,
+    0x0000_1000,
+    0x0000_0000,
+    0x0000_0000,
+    0x0000_0020,
+    0x8000_0000,
+    0x0000_0000,
+    0x0000_0000,
+    0x0000_0000,
+    0x0000_0000,
+    0x0800_0000,
+];
+
 pub static HTML_GLOBAL_ATTR_TAGS: &[&str] = &[
     "a",
     "abbr",
