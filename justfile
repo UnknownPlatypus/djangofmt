@@ -37,7 +37,7 @@ pre-mr-check:
 
 # Download markuplint's HTML spec and regenerate the lint attribute tables from it
 [group('dev')]
-html-spec version="5.0.1":
+html-spec version="5.6.1":
     mkdir -p target/html-spec
     curl -sSfL https://registry.npmjs.org/@markuplint/html-spec/-/html-spec-{{ version }}.tgz | tar -xz -C target/html-spec
     cargo run -p djangofmt_dev -- generate-html-spec
