@@ -6,12 +6,12 @@ workflows:
     '.github/workflows/ci.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
-        - 'astral-sh/setup-uv@v10.3.3'
+        - 'astral-sh/setup-uv@v10.4.0'
         - 'swatinem/rust-cache@v2.9.3'
     '.github/workflows/codspeed.yml':
         - 'actions/checkout@v7.0.1'
-        - 'astral-sh/setup-uv@v10.3.3'
-        - 'codspeedhq/action@v5.6.3'
+        - 'astral-sh/setup-uv@v10.4.0'
+        - 'codspeedhq/action@v5.8.0'
         - 'swatinem/rust-cache@v2.9.3'
     '.github/workflows/pr-comment-ecosystem.yml':
         - 'dawidd6/action-download-artifact@v28'
@@ -19,7 +19,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'
         - 'actions/upload-artifact@v7.0.2'
-        - 'astral-sh/setup-uv@v10.3.3'
+        - 'astral-sh/setup-uv@v10.4.0'
         - 'denoland/setup-deno@v2.0.5'
         - 'jamesives/github-pages-deploy-action@v4.9.0'
         - 'rossjrw/pr-preview-action@v1.8.2'
@@ -39,7 +39,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'
         - 'actions/upload-artifact@v7.0.2'
-        - 'astral-sh/setup-uv@v10.3.3'
+        - 'astral-sh/setup-uv@v10.4.0'
     '.github/workflows/scheduled.yml':
         - 'actions/checkout@v7.0.1'
         - 'lycheeverse/lychee-action@v2.9.0'
@@ -96,14 +96,14 @@ dependencies:
         repo_id: 1356026433
         uses:
             - 'docker/setup-qemu-action@1f40c72289eff860ee54a304f1438e3cff362e0a'
-    'astral-sh/setup-uv@v10.3.3':
-        ref: 'v10.3.3'
-        commit: 'sha1-68559e99cc807c1eb7e9238fd43a15bba460eec2'
+    'astral-sh/setup-uv@v10.4.0':
+        ref: 'v10.4.0'
+        commit: 'sha1-1db35dd8eee11c5894872e0b383ae6c406cf738d'
         owner_id: 115962839
         repo_id: 846733598
-    'codspeedhq/action@v5.6.3':
-        ref: 'v5.6.3'
-        commit: 'sha1-af75f77f17a054769abefaa42fe8dc2975469b5f'
+    'codspeedhq/action@v5.8.0':
+        ref: 'v5.8.0'
+        commit: 'sha1-b1f28b5eccf7cb5bfe6a2a89cb3053eb67f1150c'
         owner_id: 116658140
         repo_id: 561699778
         uses:

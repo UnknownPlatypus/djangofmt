@@ -84,7 +84,7 @@ repos:
       - id: actions-lock
         name: actions.lock coverage
         language: golang
-        additional_dependencies: ["github.com/github/gh-actions-lock/cmd/gh-actions-lock@v0.4.1"]
+        additional_dependencies: ["github.com/github/gh-actions-lock/cmd/gh-actions-lock@v0.5.1"]
         entry: gh-actions-lock --verify-local
         files: ^\.github/workflows/
         pass_filenames: false
