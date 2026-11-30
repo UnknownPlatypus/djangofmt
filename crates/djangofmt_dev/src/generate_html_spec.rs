@@ -195,10 +195,11 @@ fn keywords(attr: &Value) -> Result<Option<Vec<&str>>> {
     if attr.get("condition").is_some() {
         return Ok(None);
     }
-    let values = values
+    let mut values = values
         .iter()
         .map(|value| value.as_str().context("enum value is not a string"))
         .collect::<Result<Vec<_>>>()?;
+    values.sort_by_key(|value| value.to_ascii_lowercase());
     // The lint matches keywords untrimmed and ASCII case-insensitively,
     // which a case-sensitive enum only agrees with when it lists every case, like `<ol type>`.
     ensure!(

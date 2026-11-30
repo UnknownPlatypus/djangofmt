@@ -10,7 +10,7 @@ source: crates/djangofmt_lint/tests/check/main.rs
    ·                ╰── here
  3 │ <form method="delete">Submit</form>
    ╰────
-  help: Use one of: post, get, dialog
+  help: Use one of: dialog, get, post
 
   × Invalid value `delete` for attribute `method`
    ╭─[tests/check/invalid_attr_value/invalid_attr_value.invalid.html:3:15]
@@ -20,7 +20,7 @@ source: crates/djangofmt_lint/tests/check/main.rs
    ·                  ╰── here
  4 │ <form method="patch">Submit</form>
    ╰────
-  help: Use one of: post, get, dialog
+  help: Use one of: dialog, get, post
 
   × Invalid value `patch` for attribute `method`
    ╭─[tests/check/invalid_attr_value/invalid_attr_value.invalid.html:4:15]
@@ -30,7 +30,7 @@ source: crates/djangofmt_lint/tests/check/main.rs
    ·                 ╰── here
  5 │ 
    ╰────
-  help: Use one of: post, get, dialog
+  help: Use one of: dialog, get, post
 
   × Invalid value `invalid` for attribute `method`
    ╭─[tests/check/invalid_attr_value/invalid_attr_value.invalid.html:8:19]
@@ -40,7 +40,7 @@ source: crates/djangofmt_lint/tests/check/main.rs
    ·                      ╰── here
  9 │ {% endif %}
    ╰────
-  help: Use one of: post, get, dialog
+  help: Use one of: dialog, get, post
 
   × Invalid value `patch` for attribute `method`
     ╭─[tests/check/invalid_attr_value/invalid_attr_value.invalid.html:13:19]
@@ -50,7 +50,7 @@ source: crates/djangofmt_lint/tests/check/main.rs
     ·                     ╰── here
  14 │ </div>
     ╰────
-  help: Use one of: post, get, dialog
+  help: Use one of: dialog, get, post
 
   × Invalid value `delete` for attribute `method`
     ╭─[tests/check/invalid_attr_value/invalid_attr_value.invalid.html:17:28]
@@ -60,7 +60,7 @@ source: crates/djangofmt_lint/tests/check/main.rs
     ·                               ╰── here
  18 │ 
     ╰────
-  help: Use one of: post, get, dialog
+  help: Use one of: dialog, get, post
 
   × Invalid value `PUT` for attribute `METHOD`
     ╭─[tests/check/invalid_attr_value/invalid_attr_value.invalid.html:20:15]
@@ -70,7 +70,7 @@ source: crates/djangofmt_lint/tests/check/main.rs
     ·                ╰── here
  21 │ 
     ╰────
-  help: Use one of: post, get, dialog
+  help: Use one of: dialog, get, post
 
   × Invalid value ` post` for attribute `method`
     ╭─[tests/check/invalid_attr_value/invalid_attr_value.invalid.html:23:15]
@@ -128,4 +128,4 @@ source: crates/djangofmt_lint/tests/check/main.rs
     ·                   ──┬──
     ·                     ╰── here
     ╰────
-  help: Use one of: none, text, tel, url, email, numeric, decimal, search
+  help: Use one of: decimal, email, none, numeric, search, tel, text, url

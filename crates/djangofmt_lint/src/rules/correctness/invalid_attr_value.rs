@@ -91,7 +91,8 @@ pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>, element: &Elemen
 /// Few attributes take keywords, so this stays out of the path every attribute goes through.
 #[cold]
 fn check_value(checker: &Checker<'_>, name: &str, value: &str, keywords: &'static [&'static str]) {
-    if is_keyword(keywords, value) || contains_interpolation(value) {
+    // A character reference such as `la&#122;y` may decode to a keyword.
+    if is_keyword(keywords, value) || contains_interpolation(value) || value.contains('&') {
         return;
     }
 

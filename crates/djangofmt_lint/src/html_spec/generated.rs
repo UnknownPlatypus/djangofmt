@@ -336,78 +336,78 @@ pub static HTML_GLOBAL_ATTR_TAGS: &[&str] = &[
     "wbr",
 ];
 
-static AREA_SHAPE: &[&str] = &["rect", "circle", "poly", "default"];
-static AUTOCAPITALIZE: &[&str] = &["off", "on", "none", "sentences", "words", "characters"];
-static AUTOCORRECT: &[&str] = &["", "on", "off"];
+static AREA_SHAPE: &[&str] = &["circle", "default", "poly", "rect"];
+static AUTOCAPITALIZE: &[&str] = &["characters", "none", "off", "on", "sentences", "words"];
+static AUTOCORRECT: &[&str] = &["", "off", "on"];
 static BDO_DIR: &[&str] = &["ltr", "rtl"];
-static BUTTON_POPOVERTARGETACTION: &[&str] = &["toggle", "show", "hide"];
-static BUTTON_TYPE: &[&str] = &["submit", "reset", "button"];
-static CONTENTEDITABLE: &[&str] = &["", "true", "false", "plaintext-only"];
+static BUTTON_POPOVERTARGETACTION: &[&str] = &["hide", "show", "toggle"];
+static BUTTON_TYPE: &[&str] = &["button", "reset", "submit"];
+static CONTENTEDITABLE: &[&str] = &["", "false", "plaintext-only", "true"];
 static CROSSORIGIN: &[&str] = &["", "anonymous", "use-credentials"];
 static DIALOG_CLOSEDBY: &[&str] = &["any", "closerequest", "none"];
-static DIR: &[&str] = &["ltr", "rtl", "auto"];
-static DRAGGABLE: &[&str] = &["true", "false"];
-static ENTERKEYHINT: &[&str] = &["enter", "done", "go", "next", "previous", "search", "send"];
-static FETCHPRIORITY: &[&str] = &["high", "low", "auto"];
+static DIR: &[&str] = &["auto", "ltr", "rtl"];
+static DRAGGABLE: &[&str] = &["false", "true"];
+static ENTERKEYHINT: &[&str] = &["done", "enter", "go", "next", "previous", "search", "send"];
+static FETCHPRIORITY: &[&str] = &["auto", "high", "low"];
 static FORMENCTYPE: &[&str] = &[
     "application/x-www-form-urlencoded",
     "multipart/form-data",
     "text/plain",
 ];
-static FORMMETHOD: &[&str] = &["post", "get", "dialog"];
+static FORMMETHOD: &[&str] = &["dialog", "get", "post"];
 static FORM_ACCEPT_CHARSET: &[&str] = &["utf-8"];
-static FORM_AUTOCOMPLETE: &[&str] = &["on", "off"];
+static FORM_AUTOCOMPLETE: &[&str] = &["off", "on"];
 static FORM_ENCTYPE: &[&str] = &[
     "application/x-www-form-urlencoded",
     "multipart/form-data",
     "text/plain",
 ];
-static FORM_METHOD: &[&str] = &["post", "get", "dialog"];
+static FORM_METHOD: &[&str] = &["dialog", "get", "post"];
 static HIDDEN: &[&str] = &["", "hidden", "until-found"];
-static IMG_DECODING: &[&str] = &["sync", "async", "auto"];
+static IMG_DECODING: &[&str] = &["async", "auto", "sync"];
 static INPUTMODE: &[&str] = &[
-    "none", "text", "tel", "url", "email", "numeric", "decimal", "search",
+    "decimal", "email", "none", "numeric", "search", "tel", "text", "url",
 ];
 static INPUT_TYPE: &[&str] = &[
-    "hidden",
-    "text",
-    "search",
-    "tel",
-    "url",
-    "email",
-    "password",
-    "date",
-    "month",
-    "week",
-    "time",
-    "datetime-local",
-    "number",
-    "range",
-    "color",
-    "checkbox",
-    "radio",
-    "file",
-    "submit",
-    "image",
-    "reset",
     "button",
+    "checkbox",
+    "color",
+    "date",
+    "datetime-local",
+    "email",
+    "file",
+    "hidden",
+    "image",
+    "month",
+    "number",
+    "password",
+    "radio",
+    "range",
+    "reset",
+    "search",
+    "submit",
+    "tel",
+    "text",
+    "time",
+    "url",
+    "week",
 ];
-static LOADING: &[&str] = &["lazy", "eager"];
+static LOADING: &[&str] = &["eager", "lazy"];
 static OL_TYPE: &[&str] = &["1", "a", "A", "i", "I"];
-static POPOVER: &[&str] = &["", "auto", "manual", "hint"];
-static PRELOAD: &[&str] = &["", "none", "metadata", "auto"];
-static SPELLCHECK: &[&str] = &["", "true", "false"];
-static TEMPLATE_SHADOWROOTMODE: &[&str] = &["open", "closed"];
-static TEMPLATE_SHADOWROOTSLOTASSIGNMENT: &[&str] = &["named", "manual"];
-static TEXTAREA_WRAP: &[&str] = &["soft", "hard"];
-static TH_SCOPE: &[&str] = &["row", "col", "rowgroup", "colgroup"];
+static POPOVER: &[&str] = &["", "auto", "hint", "manual"];
+static PRELOAD: &[&str] = &["", "auto", "metadata", "none"];
+static SPELLCHECK: &[&str] = &["", "false", "true"];
+static TEMPLATE_SHADOWROOTMODE: &[&str] = &["closed", "open"];
+static TEMPLATE_SHADOWROOTSLOTASSIGNMENT: &[&str] = &["manual", "named"];
+static TEXTAREA_WRAP: &[&str] = &["hard", "soft"];
+static TH_SCOPE: &[&str] = &["col", "colgroup", "row", "rowgroup"];
 static TRACK_KIND: &[&str] = &[
-    "subtitles",
     "captions",
-    "descriptions",
     "chapters",
+    "descriptions",
     "metadata",
+    "subtitles",
 ];
-static TRANSLATE: &[&str] = &["", "yes", "no"];
-static WRITINGSUGGESTIONS: &[&str] = &["", "true", "false"];
+static TRANSLATE: &[&str] = &["", "no", "yes"];
+static WRITINGSUGGESTIONS: &[&str] = &["", "false", "true"];
 static XML_SPACE: &[&str] = &["default", "preserve"];
