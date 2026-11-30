@@ -68,7 +68,7 @@ fn cmp_name(key: &str, name: &str) -> Ordering {
 mod tests {
     use super::{ATTRS, keywords};
 
-    /// A name missing from its letter's range would silently never be checked.
+    /// A name whose bit the generator did not set would silently never be checked.
     #[test]
     fn every_attribute_is_found_whatever_its_case() {
         for entry in ATTRS {
