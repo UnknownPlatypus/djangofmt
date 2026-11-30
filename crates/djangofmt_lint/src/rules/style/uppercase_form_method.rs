@@ -4,7 +4,7 @@ use markup_fmt::ast::NativeAttribute;
 
 use crate::Checker;
 use crate::fix::{Edit, Fix, FixAvailability};
-use crate::html_spec::{is_keyword, keywords};
+use crate::html_spec::{FORM_METHOD, is_keyword};
 use crate::registry::{Rule, RuleCategory};
 use crate::rules::helpers::contains_interpolation;
 use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
@@ -73,7 +73,7 @@ pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>) {
         return;
     }
 
-    if !keywords("form", "method").is_some_and(|methods| is_keyword(methods, value_str)) {
+    if !is_keyword(FORM_METHOD, value_str) {
         return;
     }
 

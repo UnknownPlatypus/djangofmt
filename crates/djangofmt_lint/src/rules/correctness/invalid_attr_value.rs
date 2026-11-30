@@ -3,7 +3,7 @@ use std::borrow::Cow;
 use markup_fmt::ast::{Element, NativeAttribute};
 
 use crate::Checker;
-use crate::html_spec::{self, is_keyword};
+use crate::html_spec::{Attr, is_keyword};
 use crate::registry::{Rule, RuleCategory};
 use crate::rules::helpers::{closest_match, contains_interpolation};
 use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
@@ -74,6 +74,7 @@ impl Violation for InvalidAttrValue {
 }
 
 /// Check a single attribute for a value outside its keywords.
+#[inline]
 pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>, element: &Element<'_>) {
     let NativeAttribute {
         name,
@@ -83,14 +84,17 @@ pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>, element: &Elemen
     else {
         return;
     };
-    if let Some(keywords) = html_spec::keywords(element.tag_name, name) {
-        check_value(checker, name, value, keywords);
+    if let Some(attr) = Attr::from_name(name) {
+        check_value(checker, attr, name, value, element.tag_name);
     }
 }
 
 /// Few attributes take keywords, so this stays out of the path every attribute goes through.
 #[cold]
-fn check_value(checker: &Checker<'_>, name: &str, value: &str, keywords: &'static [&'static str]) {
+fn check_value(checker: &Checker<'_>, attr: &Attr, name: &str, value: &str, tag: &str) {
+    let Some(keywords) = attr.keywords(tag) else {
+        return;
+    };
     // A character reference such as `la&#122;y` may decode to a keyword.
     if is_keyword(keywords, value) || contains_interpolation(value) || value.contains('&') {
         return;
