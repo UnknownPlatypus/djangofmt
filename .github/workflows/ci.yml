@@ -1,3 +1,4 @@
+# Mirrored in .depot/workflows/ci.yml for the Depot CI trial, keep both in sync.
 name: CI
 
 on:

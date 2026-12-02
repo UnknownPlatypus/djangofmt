@@ -35,8 +35,8 @@ from typing import Any, Final
 Record = dict[str, Any]
 
 DEFAULT_STORE: Final[Path] = Path("ci-data/jobs.jsonl")
-GH_WORKFLOW_FILE: Final[str] = "ci.yml"
-DEPOT_WORKFLOW_PATH: Final[str] = ".depot/workflows/ci.yml"
+# Depot reports workflow_path relative to .depot/workflows/, and leaves it empty for `depot ci run`.
+WORKFLOW_FILE: Final[str] = "ci.yml"
 DEPOT_TERMINAL: Final[frozenset[str]] = frozenset({"finished", "failed", "cancelled"})
 DEPOT_TO_CONCLUSION: Final[MappingProxyType[str, str]] = MappingProxyType(
     {
@@ -73,14 +73,6 @@ def seconds(start: str | None, end: str | None) -> float | None:
     return (b - a).total_seconds() if a and b else None
 
 
-def pick(obj: Record, *keys: str) -> Any:
-    """Depot's job JSON isn't fully documented, so probe a few likely key names."""
-    for key in keys:
-        if obj.get(key):
-            return obj[key]
-    return None
-
-
 def load_store(path: Path) -> list[Record]:
     if not path.exists():
         return []
@@ -100,7 +92,7 @@ def collect_github(repo: str, since: str | None, known: set[str]) -> list[Record
         "-X",
         "GET",
         "--paginate",
-        f"repos/{repo}/actions/workflows/{GH_WORKFLOW_FILE}/runs",
+        f"repos/{repo}/actions/workflows/{WORKFLOW_FILE}/runs",
         "-f",
         "per_page=100",
         "-f",
@@ -155,48 +147,38 @@ def collect_github(repo: str, since: str | None, known: set[str]) -> list[Record
 
 def depot_wanted(wf: Record, since: str | None, known: set[str]) -> bool:
     return (
-        wf.get("workflow_path") == DEPOT_WORKFLOW_PATH
+        wf["workflow_path"] == WORKFLOW_FILE
         and wf["workflow_id"] not in known
-        and wf.get("status") in DEPOT_TERMINAL
-        and not (since and wf.get("created_at", "") < since)
+        and wf["status"] in DEPOT_TERMINAL
+        and not (since and wf["created_at"] < since)
     )
 
 
 def depot_records(wf: Record, detail: Record) -> list[Record]:
-    run_info = detail.get("run", {})
-    records = []
-    for job in detail.get("jobs", []):
-        for att in job.get("attempts") or [job]:
-            status = att.get("status") or job.get("status")
-            started = pick(att, "started_at", "startedAt", "started")
-            finished = pick(
-                att, "finished_at", "finishedAt", "completed_at", "finished"
-            )
-            created = pick(att, "created_at", "createdAt", "queued_at") or pick(
-                job, "created_at"
-            )
-            records.append(
-                {
-                    "system": "depot",
-                    "run_id": wf["workflow_id"],
-                    "head_sha": run_info.get("head_sha") or wf.get("head_sha"),
-                    "event": run_info.get("trigger") or wf.get("trigger"),
-                    "same_repo": True,  # Depot CI doesn't run fork PRs yet
-                    "run_created_at": run_info.get("created_at")
-                    or wf.get("created_at"),
-                    "job": job.get("job_display_name") or job.get("job_key"),
-                    "attempt": att.get("attempt") or 1,
-                    "conclusion": DEPOT_TO_CONCLUSION.get(status, status),
-                    "queue_s": seconds(created, started),
-                    "duration_s": seconds(started, finished),
-                    "finished_at": finished,
-                }
-            )
-    return records
+    run_info = detail["run"]
+    return [
+        {
+            "system": "depot",
+            "run_id": wf["workflow_id"],
+            "head_sha": run_info["head_sha"],
+            "event": run_info["trigger"],
+            "same_repo": True,  # Depot CI doesn't run fork PRs yet
+            "run_created_at": run_info["created_at"],
+            "job": job["job_display_name"],
+            "attempt": att["attempt"],
+            "conclusion": DEPOT_TO_CONCLUSION.get(att["status"], att["status"]),
+            # Depot jobs carry no queued/created timestamp.
+            "queue_s": None,
+            "duration_s": seconds(att.get("started_at"), att.get("finished_at")),
+            "finished_at": att.get("finished_at"),
+        }
+        for job in detail["jobs"]
+        for att in job["attempts"]
+    ]
 
 
 def collect_depot(
-    repo: str, since: str | None, known: set[str], org: str | None, debug: bool
+    repo: str, since: str | None, known: set[str], org: str | None
 ) -> list[Record]:
     org_args = ["--org", org] if org else []
     listing = run_json(
@@ -214,9 +196,6 @@ def collect_depot(
             *org_args,
         ]
     )
-    if isinstance(listing, dict):
-        listing = listing.get("workflows", [])
-
     records: list[Record] = []
     for wf in listing or []:
         if not depot_wanted(wf, since, known):
@@ -233,22 +212,9 @@ def collect_depot(
                 *org_args,
             ]
         )
-        if debug:
-            print(json.dumps(detail, indent=2), file=sys.stderr)
-            debug = False  # one sample is enough
         records += depot_records(wf, detail)
         print(
-            f"depot: workflow {wf['workflow_id']} -> {len(detail.get('jobs', []))} jobs",
-            file=sys.stderr,
-        )
-
-    missing_ts = sum(
-        r["conclusion"] == "success" and r["duration_s"] is None for r in records
-    )
-    if missing_ts:
-        print(
-            f"warning: {missing_ts} finished Depot attempts had no timestamps. Run "
-            "`collect --debug` to see the raw JSON and adjust the keys in depot_records().",
+            f"depot: workflow {wf['workflow_id']} -> {len(detail['jobs'])} jobs",
             file=sys.stderr,
         )
     return records
@@ -260,7 +226,7 @@ def cmd_collect(args: argparse.Namespace) -> None:
     if not args.skip_github:
         new += collect_github(args.repo, args.since, known)
     if not args.skip_depot:
-        new += collect_depot(args.repo, args.since, known, args.org, args.debug)
+        new += collect_depot(args.repo, args.since, known, args.org)
     append_store(args.store, new)
     print(f"stored {len(new)} job records in {args.store}", file=sys.stderr)
 
@@ -477,9 +443,6 @@ def main() -> None:
     c.add_argument("--org", help="Depot organization ID (if you belong to several)")
     c.add_argument("--skip-github", action="store_true")
     c.add_argument("--skip-depot", action="store_true")
-    c.add_argument(
-        "--debug", action="store_true", help="print one raw Depot workflow JSON"
-    )
     c.set_defaults(func=cmd_collect)
 
     r = sub.add_parser("report", help="print a markdown comparison report")
