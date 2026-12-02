@@ -1,13 +1,4 @@
-# Depot CI Migration
-# Source: .github/workflows/ci.yml
-#
-# Changes made:
-# - Rewrote .github/ path references to .depot/
-# - Changed GitHub runs-on labels to their Depot equivalents
-#
-# Trial edits:
-# - Renamed to "CI (Depot)", 4 vCPU runners to match GitHub's public-repo runner
-# - Kept only the Arm entry of test-other
+# Mirrors .github/workflows/ci.yml for the Depot CI trial; keep both in sync.
 
 name: CI (Depot)
 

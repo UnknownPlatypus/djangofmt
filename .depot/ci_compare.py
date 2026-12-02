@@ -13,8 +13,9 @@ time-to-all-green per run, and pass/fail disagreements.
     uv run .depot/ci_compare.py report --since 2026-12-14 > ci-report.md
 
 Run `collect` at least weekly: `depot ci workflow list` only returns the 200
-most recent workflows. Runs already in the store are skipped, so re-running
-`collect` is cheap.
+most recent workflows. GitHub runs are fetched again only when they have a new
+attempt. Depot lists no attempt count, so its workflows are fetched each time.
+Only records not already in the store are appended.
 
 Needs `gh` (authenticated) and `depot` (logged in, or DEPOT_TOKEN set).
 """
@@ -45,6 +46,7 @@ DEPOT_TO_CONCLUSION: Final[MappingProxyType[str, str]] = MappingProxyType(
     }
 )
 SYSTEMS: Final[tuple[str, ...]] = ("github", "depot")
+FAILED: Final[frozenset[str]] = frozenset({"failure", "timed_out"})
 
 
 def run(cmd: list[str]) -> str:
@@ -85,7 +87,13 @@ def append_store(path: Path, records: list[Record]) -> None:
         fh.writelines(f"{json.dumps(rec)}\n" for rec in records)
 
 
-def collect_github(repo: str, since: str | None, known: set[str]) -> list[Record]:
+def record_key(r: Record) -> tuple[str, str, str, int]:
+    return r["system"], r["run_id"], r["job"], r["attempt"]
+
+
+def collect_github(
+    repo: str, since: str | None, known_attempts: dict[str, int]
+) -> list[Record]:
     cmd = [
         "gh",
         "api",
@@ -98,7 +106,7 @@ def collect_github(repo: str, since: str | None, known: set[str]) -> list[Record
         "-f",
         "status=completed",
         "--jq",
-        ".workflow_runs[] | {id, head_sha, event, created_at, head_repo: .head_repository.full_name}",
+        ".workflow_runs[] | {id, run_attempt, head_sha, event, created_at, head_repo: .head_repository.full_name}",
     ]
     if since:
         cmd += ["-f", f"created=>={since}"]
@@ -106,7 +114,7 @@ def collect_github(repo: str, since: str | None, known: set[str]) -> list[Record
     records = []
     for wf_run in run_json_lines(cmd):
         run_id = str(wf_run["id"])
-        if run_id in known:
+        if wf_run["run_attempt"] <= known_attempts.get(run_id, 0):
             continue
         jobs = run_json_lines(
             [
@@ -130,7 +138,8 @@ def collect_github(repo: str, since: str | None, known: set[str]) -> list[Record
                 "run_id": run_id,
                 "head_sha": wf_run["head_sha"],
                 "event": wf_run["event"],
-                "same_repo": wf_run.get("head_repo") == repo,
+                "same_repo": (wf_run.get("head_repo") or "").casefold()
+                == repo.casefold(),
                 "run_created_at": wf_run["created_at"],
                 "job": job["name"],
                 "attempt": job.get("run_attempt") or 1,
@@ -145,10 +154,9 @@ def collect_github(repo: str, since: str | None, known: set[str]) -> list[Record
     return records
 
 
-def depot_wanted(wf: Record, since: str | None, known: set[str]) -> bool:
+def depot_wanted(wf: Record, since: str | None) -> bool:
     return (
         wf["workflow_path"] == WORKFLOW_FILE
-        and wf["workflow_id"] not in known
         and wf["status"] in DEPOT_TERMINAL
         and not (since and wf["created_at"] < since)
     )
@@ -177,9 +185,7 @@ def depot_records(wf: Record, detail: Record) -> list[Record]:
     ]
 
 
-def collect_depot(
-    repo: str, since: str | None, known: set[str], org: str | None
-) -> list[Record]:
+def collect_depot(repo: str, since: str | None, org: str | None) -> list[Record]:
     org_args = ["--org", org] if org else []
     listing = run_json(
         [
@@ -198,7 +204,7 @@ def collect_depot(
     )
     records: list[Record] = []
     for wf in listing or []:
-        if not depot_wanted(wf, since, known):
+        if not depot_wanted(wf, since):
             continue
         detail = run_json(
             [
@@ -221,12 +227,20 @@ def collect_depot(
 
 
 def cmd_collect(args: argparse.Namespace) -> None:
-    known = {r["run_id"] for r in load_store(args.store)}
-    new = []
+    stored = load_store(args.store)
+    gh_attempts: dict[str, int] = {}
+    for r in stored:
+        if r["system"] == "github":
+            gh_attempts[r["run_id"]] = max(
+                gh_attempts.get(r["run_id"], 0), r["attempt"]
+            )
+    fetched = []
     if not args.skip_github:
-        new += collect_github(args.repo, args.since, known)
+        fetched += collect_github(args.repo, args.since, gh_attempts)
     if not args.skip_depot:
-        new += collect_depot(args.repo, args.since, known, args.org)
+        fetched += collect_depot(args.repo, args.since, args.org)
+    seen = {record_key(r) for r in stored}
+    new = [r for r in fetched if record_key(r) not in seen]
     append_store(args.store, new)
     print(f"stored {len(new)} job records in {args.store}", file=sys.stderr)
 
@@ -279,7 +293,7 @@ def whole_workflow(recs: list[Record], first: list[Record]) -> list[str]:
     rows = []
     for s in SYSTEMS:
         runs = [k for k in by_run if k[0] == s]
-        failed = sum(any(j["conclusion"] == "failure" for j in by_run[k]) for k in runs)
+        failed = sum(any(j["conclusion"] in FAILED for j in by_run[k]) for k in runs)
         reruns = len(
             {r["run_id"] for r in recs if r["system"] == s and r["attempt"] > 1}
         )
@@ -348,11 +362,19 @@ def per_job(ok: list[Record]) -> list[str]:
 
 def paired(ok: list[Record]) -> list[str]:
     """Same commit + event + job built by both systems."""
-    gh_ok = {pair_key(r): r for r in ok if r["system"] == "github"}
-    pairs: defaultdict[str, list[float]] = defaultdict(list)
+    by_key: defaultdict[tuple[str, str, str], defaultdict[str, list[float]]] = (
+        defaultdict(lambda: defaultdict(list))
+    )
     for r in ok:
-        if r["system"] == "depot" and pair_key(r) in gh_ok:
-            pairs[r["job"]].append(r["duration_s"] - gh_ok[pair_key(r)]["duration_s"])
+        by_key[pair_key(r)][r["system"]].append(r["duration_s"])
+    pairs: defaultdict[str, list[float]] = defaultdict(list)
+    ambiguous = 0
+    for (_, _, job), durations in by_key.items():
+        gh, depot = durations["github"], durations["depot"]
+        if len(gh) == len(depot) == 1:
+            pairs[job].append(depot[0] - gh[0])
+        elif gh and depot:
+            ambiguous += 1
     rows = [
         [
             job,
@@ -372,19 +394,27 @@ def paired(ok: list[Record]) -> list[str]:
         "Negative Δ means Depot was faster.\n",
         body,
         "",
+        *(
+            [f"Skipped {ambiguous} jobs built more than once on one commit.\n"]
+            if ambiguous
+            else []
+        ),
     ]
 
 
 def disagreements(first: list[Record]) -> list[str]:
     """One system passed, the other failed, same commit + job."""
-    verdict: defaultdict[tuple[str, str, str], dict[str, str]] = defaultdict(dict)
+    verdict: defaultdict[tuple[str, str, str], defaultdict[str, set[str]]] = (
+        defaultdict(lambda: defaultdict(set))
+    )
     for r in first:
-        if r["conclusion"] in {"success", "failure"}:
-            verdict[pair_key(r)][r["system"]] = r["conclusion"]
+        if r["conclusion"] == "success" or r["conclusion"] in FAILED:
+            verdict[pair_key(r)][r["system"]].add(r["conclusion"])
     rows = [
-        [sha[:10], event, job, v["github"], v["depot"]]
+        [sha[:10], event, job, *(", ".join(sorted(v[s])) for s in SYSTEMS)]
         for (sha, event, job), v in sorted(verdict.items())
-        if len(v) == 2 and v["github"] != v["depot"]
+        if len(v) == 2
+        and {c in FAILED for c in v["github"]} != {c in FAILED for c in v["depot"]}
     ]
     body = (
         table(["sha", "event", "job", "GitHub", "Depot"], rows)
