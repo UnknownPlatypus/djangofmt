@@ -89,11 +89,21 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+      - name: Read main's commit
+        id: main
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Restore main's binary
+        id: main-binary
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: main_djangofmt
+          key: djangofmt-release-${{ steps.main.outputs.sha }}
       - uses: Swatinem/rust-cache@v2.9.3
         with:
           shared-key: ecosystem-release
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Build main version
+        if: steps.main-binary.outputs.cache-hit != 'true'
         run: cargo build --locked -p djangofmt --release --verbose && mv target/release/djangofmt ./main_djangofmt
 
       - uses: actions/checkout@v7.0.1
@@ -191,7 +201,7 @@ jobs:
         if: steps.ecosystem.outputs.validate_status != '0'
         run: exit 1
 
-  # Ecosystem check only runs on PRs, so it can never save a cache. This saves its release dependencies from main.
+  # Ecosystem check only runs on PRs, so it can never save a cache. This saves main's binary and release dependencies for it.
   ecosystem-check-cache:
     name: "Ecosystem check cache"
     runs-on: depot-ubuntu-24.04-4
@@ -207,7 +217,11 @@ jobs:
         with:
           shared-key: ecosystem-release
       - name: Build release
-        run: cargo build --locked -p djangofmt --release
+        run: cargo build --locked -p djangofmt --release && mv target/release/djangofmt ./main_djangofmt
+      - uses: actions/cache/save@v6.1.0
+        with:
+          path: main_djangofmt
+          key: djangofmt-release-${{ github.sha }}
 
   clippy_check:
     name: "cargo clippy"
