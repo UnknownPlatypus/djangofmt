@@ -1,0 +1,380 @@
+# Depot CI Migration
+# Source: .github/workflows/ci.yml
+#
+# Changes made:
+# - Rewrote .github/ path references to .depot/
+# - Changed GitHub runs-on labels to their Depot equivalents
+#
+# Trial edits:
+# - Renamed to "CI (Depot)", 4 vCPU runners to match GitHub's public-repo runner
+# - Kept only the Arm entry of test-other
+
+name: CI (Depot)
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  # A rerun of an older commit must not cancel the run of the latest push.
+  group: ${{ github.workflow }}-${{ github.run_attempt == 1 && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # renovate: datasource=github-release-attachments depName=astral-sh/uv
+  UV_VERSION: 0.13.10
+  UV_CHECKSUM: bf65ac1a0af10f92c522d91ac096c7c0a39657647b155577e7836c2cbbb4526c # x86_64-unknown-linux-gnu
+  # renovate: datasource=github-release-attachments depName=astral-sh/hawk
+  HAWK_VERSION: 0.1.18
+  HAWK_CHECKSUM: 84e2b65a8571d0aaa84fe1fea154abdbf88effff64e59a890abfb1d554ad78a1 # x86_64-unknown-linux-gnu
+  # renovate: datasource=github-release-attachments depName=sourcefrog/cargo-mutants
+  CARGO_MUTANTS_VERSION: v27.1.0
+  CARGO_MUTANTS_CHECKSUM: dfe6dc37d0342c891d2829b5a695aa57c2d0edecef7e7d0399a30cc6e206411e # x86_64-unknown-linux-gnu
+  # Fail instead of silently re-resolving when `uv.lock` is out of date.
+  UV_LOCKED: 1
+
+jobs:
+  changed_files:
+    name: "Determine which files changed"
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      code: ${{ steps.changed.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Check if code changed
+        id: changed
+        if: ${{ github.event_name == 'pull_request' }}
+        # HEAD is the PR merge commit, its first parent is the base branch tip.
+        run: |
+          git diff --quiet HEAD^1 HEAD -- \
+            'python/**' \
+            'crates/**' \
+            '.cargo/**' \
+            .depot/workflows/ci.yml \
+            .gitattributes \
+            Cargo.toml \
+            Cargo.lock \
+            rust-toolchain.toml \
+            rustfmt.toml \
+            clippy.toml \
+            deny.toml \
+            || echo "code=true" >> "$GITHUB_OUTPUT"
+
+  build-and-compare:
+    name: "Ecosystem check"
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 15
+    needs: changed_files
+    if: ${{ github.event_name == 'pull_request' && needs.changed_files.outputs.code == 'true' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build main version
+        run: cargo build --locked -p djangofmt --release --verbose && mv target/release/djangofmt ./main_djangofmt
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          clean: false
+
+      - name: Build PR version
+        run: cargo build --locked -p djangofmt --release --verbose && mv target/release/djangofmt ./pr_djangofmt
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          checksum: ${{ env.UV_CHECKSUM }}
+          enable-cache: false
+
+      - name: Install rustywind
+        run: |
+          npm ci --prefix python/benchmarks
+          echo "$PWD/python/benchmarks/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Run `djangofmt` ecosystem check
+        id: ecosystem
+        env:
+          # djangofmt was built above, don't rebuild it via project install and maturin
+          UV_NO_PROJECT: 1
+        run: |
+          uv venv --python 3.12
+          uv pip install ./python/ecosystem-check
+
+          # Each check prints one status line, plus collapsed details when it found something.
+          # The blank line in between stops a trailing `<details>` from swallowing the next status line.
+          uv run ecosystem-check format ./main_djangofmt ./pr_djangofmt --cache-dir ./checkouts --title "\`pr\` vs \`main\` format diff" | tee -a ecosystem-result
+          echo >> ecosystem-result
+          uv run ecosystem-check format ./pr_djangofmt ./pr_djangofmt --cache-dir ./checkouts --format-comparison base-then-comp --title "\`pr\` format stability" | tee -a ecosystem-result
+          echo >> ecosystem-result
+          uv run ecosystem-check format rustywind ./pr_djangofmt --cache-dir ./checkouts --format-comparison base-then-comp-converge --title "\`pr\` + \`rustywind\` format stability" | tee -a ecosystem-result
+          echo >> ecosystem-result
+          uv run ecosystem-check format djade ./pr_djangofmt --cache-dir ./checkouts --format-comparison base-then-comp-converge --title "\`pr\` + \`djade\` format stability" | tee -a ecosystem-result
+          echo >> ecosystem-result
+          uv run ecosystem-check check ./main_djangofmt ./pr_djangofmt --cache-dir ./checkouts --title "\`pr\` vs \`main\` check diff" | tee -a ecosystem-result
+          echo >> ecosystem-result
+          # Keep going on failure so the summary, comment and artifacts are still produced.
+          validate_status=0
+          uv run ecosystem-check validate ./pr_djangofmt --cache-dir ./checkouts --title "\`pr\` parse check" | tee -a ecosystem-result || validate_status=$?
+          echo "validate_status=${validate_status}" >> "$GITHUB_OUTPUT"
+
+          if [ "$(stat -c%s "ecosystem-result")" -gt 1024000 ]; then
+            echo -e "\n\n> [!CAUTION]\n> **Summary Truncated:** The original output was $(du -h ecosystem-result | cut -f1), which exceeds GitHub's 1024k limit." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          head -c 1000k ecosystem-result >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Generate comment content
+        id: generate-comment
+        run: |
+          # Note this identifier is used to find the comment to update on subsequent runs
+          echo '<!-- generated-comment ecosystem -->' >> placeholder-comment.txt
+
+          {
+            cat placeholder-comment.txt
+            echo "## \`ecosystem-check\` results"
+            cat ecosystem-result
+          } > full-comment.txt
+
+          # GitHub rejects comment bodies over 65536 characters
+          if [ "$(wc -c < full-comment.txt)" -gt 65536 ]; then
+              {
+                cat placeholder-comment.txt
+                echo "## \`ecosystem-check\` results (partial, see full diff [here](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}))"
+                # Drop the last line: it may be cut mid-way through a multi-byte character
+                head -c 64000 ecosystem-result | head -n -1
+                printf '\n\n> [!CAUTION]\n> **Truncated:** the full output is %s.\n' "$(du -h ecosystem-result | cut -f1)"
+              } > full-comment.txt
+          fi
+
+      - name: Upload ecosystem result
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ecosystem-result
+          path: full-comment.txt
+
+      - name: Store pr-number
+        run: |
+          echo ${{ github.event.number }} > pr-number
+
+      - name: Upload pr-number
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: pr-number
+          path: pr-number
+
+      - name: Fail on parse regressions
+        if: steps.ecosystem.outputs.validate_status != '0'
+        run: exit 1
+
+  clippy_check:
+    name: "cargo clippy"
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 15
+    needs: changed_files
+    if: ${{ needs.changed_files.outputs.code == 'true' || github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Install Rust toolchain
+        run: rustup component add clippy
+      - name: Run Clippy
+        run: cargo clippy --locked --all-targets --all-features
+      - name: Check docs
+        if: ${{ !cancelled() }}
+        env:
+          RUSTDOCFLAGS: -Dwarnings
+        run: cargo doc --locked --no-deps --workspace --all-features --document-private-items
+
+  cargo-shear-deny:
+    name: "cargo shear + deny"
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 5
+    needs: changed_files
+    if: ${{ needs.changed_files.outputs.code == 'true' || github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          checksum: ${{ env.UV_CHECKSUM }}
+          enable-cache: false
+      - run: uv run --only-dev cargo shear
+      - if: ${{ !cancelled() }}
+        run: uv run --only-dev cargo deny check licenses sources bans
+
+  hawk:
+    name: "cargo hawk"
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 15
+    needs: changed_files
+    if: ${{ needs.changed_files.outputs.code == 'true' || github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          key: ${{ env.HAWK_VERSION }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # hawk only runs on the exact toolchain it was built for, so read it from hawk's rust-toolchain.toml,
+      # renovate can't bump it alongside HAWK_VERSION.
+      - name: Install hawk
+        run: |
+          curl --proto '=https' --tlsv1.2 -LsSf -o "$RUNNER_TEMP/cargo-hawk.tar.gz" \
+            "https://github.com/astral-sh/hawk/releases/download/${HAWK_VERSION}/cargo-hawk-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${HAWK_CHECKSUM}  $RUNNER_TEMP/cargo-hawk.tar.gz" | sha256sum --check
+          tar xzf "$RUNNER_TEMP/cargo-hawk.tar.gz" -C ~/.cargo/bin --strip-components=1 --wildcards '*/cargo-hawk*'
+          toolchain=$(curl --proto '=https' --tlsv1.2 -LsSf \
+              "https://raw.githubusercontent.com/astral-sh/hawk/${HAWK_VERSION}/rust-toolchain.toml" \
+            | sed -n 's/^channel = "\([0-9]*\.[0-9]*\.[0-9]*\)"$/\1/p')
+          # Only a single X.Y.Z passes, so the fetched file can't pick an arbitrary rustup toolchain.
+          [[ $toolchain =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::no X.Y.Z channel in hawk's rust-toolchain.toml"; exit 1; }
+          echo "HAWK_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
+      - name: Find dead pub items
+        run: cargo "+${HAWK_TOOLCHAIN}" hawk check --only dead-public --color=always -D warnings
+
+  test:
+    name: "cargo test + coverage"
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 15
+    needs: changed_files
+    if: ${{ needs.changed_files.outputs.code == 'true' || github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          checksum: ${{ env.UV_CHECKSUM }}
+          enable-cache: false
+      - name: Run tests with coverage, rejecting orphaned snapshot files
+        run: |
+          eval "$(uv run --only-dev cargo llvm-cov show-env --sh)"
+          uv run --only-dev cargo insta test --unreferenced reject --workspace --lib --bins --tests --all-features
+          uv run --only-dev cargo llvm-cov report --fail-under-lines 85 --ignore-filename-regex 'djangofmt_(dev|benchmark|corpus)/'
+
+  mutants:
+    name: "cargo mutants (PR diff)"
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 30
+    needs: changed_files
+    if: ${{ github.event_name == 'pull_request' && needs.changed_files.outputs.code == 'true' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install cargo-mutants
+        run: |
+          curl --proto '=https' --tlsv1.2 -LsSf -o "$RUNNER_TEMP/cargo-mutants.tar.gz" \
+            "https://github.com/sourcefrog/cargo-mutants/releases/download/${CARGO_MUTANTS_VERSION}/cargo-mutants-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${CARGO_MUTANTS_CHECKSUM}  $RUNNER_TEMP/cargo-mutants.tar.gz" | sha256sum --check
+          tar xzf "$RUNNER_TEMP/cargo-mutants.tar.gz" -C ~/.cargo/bin
+      - name: Test the mutants of the lines this PR changes
+        env:
+          INSTA_UPDATE: no
+        # HEAD is the PR merge commit, its first parent is the base branch tip.
+        # A timeout is a mutant caught by an endless loop, but its exit code 3 outranks missed mutants.
+        run: |
+          git diff HEAD^1 HEAD > "$RUNNER_TEMP/pr.diff"
+          cargo mutants --in-diff "$RUNNER_TEMP/pr.diff" -j 2 || { [ $? -eq 3 ] && [ ! -s mutants.out/missed.txt ]; }
+
+  test-other:
+    name: "cargo test (${{ matrix.os }})"
+    strategy:
+      fail-fast: false
+      matrix:
+        # Depot CI has no macOS/Windows runners, os keeps the job name equal to GitHub's.
+        include:
+          - os: ubuntu-24.04-arm
+            runner: depot-ubuntu-24.04-arm-4
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    needs: changed_files
+    if: ${{ needs.changed_files.outputs.code == 'true' || github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Run tests
+        run: cargo test --locked --workspace --lib --bins --tests --all-features --no-fail-fast
+
+  msrv_check:
+    name: "cargo check (msrv)"
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 15
+    needs: changed_files
+    if: ${{ needs.changed_files.outputs.code == 'true' || github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Read MSRV from Cargo.toml
+        id: msrv
+        run: |
+          MSRV=$(cargo metadata --no-deps --format-version=1 | jq -r '.packages[0].rust_version')
+          echo "value=${MSRV}" >> "$GITHUB_OUTPUT"
+      - name: Install Rust toolchain
+        env:
+          MSRV: ${{ steps.msrv.outputs.value }}
+        run: rustup toolchain install "${MSRV}"
+      - name: Check with MSRV
+        env:
+          MSRV: ${{ steps.msrv.outputs.value }}
+        run: cargo "+${MSRV}" check --locked --workspace --all-targets --all-features

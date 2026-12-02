@@ -35,3 +35,6 @@ python/benchmarks/benchmark-*.svg
 
 # cargo-mutants output
 mutants.out*/
+
+# Depot CI trial data, see .depot/ci_compare.py
+ci-data/
