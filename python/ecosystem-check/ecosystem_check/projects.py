@@ -5,6 +5,7 @@ Abstractions and utilities for working with projects to run ecosystem checks on.
 from __future__ import annotations
 
 import enum
+import shutil
 from asyncio import create_subprocess_exec
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -209,6 +210,9 @@ class Repository(Serializable):
             return cloned_repo
 
         logger.debug(f"Cloning {self.owner}:{self.name} to {checkout_dir}")
+        # Set up aside and move into place last, so an interrupted setup is never reused as the cache.
+        setup_dir = checkout_dir.with_name(f"{checkout_dir.name}.partial")
+        shutil.rmtree(setup_dir, ignore_errors=True)
         command = [
             "git",
             "clone",
@@ -227,7 +231,7 @@ class Repository(Serializable):
         command.extend(
             [
                 self.url,
-                str(checkout_dir),
+                str(setup_dir),
             ],
         )
 
@@ -246,7 +250,7 @@ class Repository(Serializable):
 
         process = await create_subprocess_exec(
             *["git", "sparse-checkout", "set", "--no-cone", *SPARSE_CHECKOUT],
-            cwd=checkout_dir,
+            cwd=setup_dir,
             env={"GIT_TERMINAL_PROMPT": "0"},
             stdout=PIPE,
             stderr=PIPE,
@@ -261,7 +265,7 @@ class Repository(Serializable):
         await (
             await create_subprocess_exec(
                 *["git", "config", "user.email", "thibaut.decombe+bot@gmail.com"],
-                cwd=checkout_dir,
+                cwd=setup_dir,
                 env={"GIT_TERMINAL_PROMPT": "0"},
                 stdout=DEVNULL,
                 stderr=DEVNULL,
@@ -271,13 +275,14 @@ class Repository(Serializable):
         await (
             await create_subprocess_exec(
                 *["git", "config", "user.name", "Ecosystem Bot"],
-                cwd=checkout_dir,
+                cwd=setup_dir,
                 env={"GIT_TERMINAL_PROMPT": "0"},
                 stdout=DEVNULL,
                 stderr=DEVNULL,
             )
         ).wait()
 
+        setup_dir.rename(checkout_dir)
         return await ClonedRepository.from_path(checkout_dir, self)
 
     async def reset(self: Self, checkout_dir: Path) -> None:
