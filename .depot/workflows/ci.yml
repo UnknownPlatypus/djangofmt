@@ -204,7 +204,7 @@ jobs:
           persist-credentials: false
       - uses: Swatinem/rust-cache@v2.9.3
         with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: true
       - name: Install Rust toolchain
         run: rustup component add clippy
       - name: Run Clippy
@@ -252,7 +252,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2.9.3
         with:
           key: ${{ env.HAWK_VERSION }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: true
       # hawk only runs on the exact toolchain it was built for, so read it from hawk's rust-toolchain.toml,
       # renovate can't bump it alongside HAWK_VERSION.
       - name: Install hawk
@@ -284,7 +284,7 @@ jobs:
           persist-credentials: false
       - uses: Swatinem/rust-cache@v2.9.3
         with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: true
       - name: Setup uv
         uses: astral-sh/setup-uv@v10.4.0
         with:
@@ -346,7 +346,7 @@ jobs:
           persist-credentials: false
       - uses: Swatinem/rust-cache@v2.9.3
         with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: true
       - name: Run tests
         run: cargo test --locked --workspace --lib --bins --tests --all-features --no-fail-fast
 
@@ -364,7 +364,7 @@ jobs:
           persist-credentials: false
       - uses: Swatinem/rust-cache@v2.9.3
         with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: true
       - name: Read MSRV from Cargo.toml
         id: msrv
         run: |
