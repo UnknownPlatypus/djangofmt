@@ -462,6 +462,8 @@ DEFAULT_TARGETS: Final[list[Project]] = [
                     "misago/templates/misago/admin/users/ban.html",  # Missing closing div
                     "misago/templates/misago/mark_as_read/page.html",  # Doubled quote
                     "misago/templates/misago/profile/follows.html",  # </div> closing an <h3>
+                    "misago/templates/misago/quick_search/thread-posts.html",  # </div> inside an {% if %}
+                    "misago/templates/misago/search/users/index.html",  # Missing closing div
                 ),
             },
         ),

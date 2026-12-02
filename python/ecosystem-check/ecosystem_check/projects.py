@@ -5,14 +5,23 @@ Abstractions and utilities for working with projects to run ecosystem checks on.
 from __future__ import annotations
 
 import enum
+import shutil
 from asyncio import create_subprocess_exec
 from dataclasses import dataclass, field
 from pathlib import Path
 from subprocess import DEVNULL, PIPE
-from typing import Self
+from typing import Final, Self
 
 from ecosystem_check.log import logger
 from ecosystem_check.types import HunkDetail, Serializable
+
+# The checks only read `*templates/**/*.html` files, and djangofmt reads its config from the project root.
+# Checking out only these downloads ~25x less than the full trees.
+SPARSE_CHECKOUT: Final[tuple[str, ...]] = (
+    "*.html",
+    "/pyproject.toml",
+    "/.editorconfig",
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -201,6 +210,9 @@ class Repository(Serializable):
             return cloned_repo
 
         logger.debug(f"Cloning {self.owner}:{self.name} to {checkout_dir}")
+        # Set up aside and move into place last, so an interrupted setup is never reused as the cache.
+        setup_dir = checkout_dir.with_name(f"{checkout_dir.name}.partial")
+        shutil.rmtree(setup_dir, ignore_errors=True)
         command = [
             "git",
             "clone",
@@ -210,6 +222,8 @@ class Repository(Serializable):
             "--depth",
             "1",
             "--no-tags",
+            "--filter=blob:none",
+            "--sparse",
         ]
         if self.ref:
             command.extend(["--branch", self.ref])
@@ -217,7 +231,7 @@ class Repository(Serializable):
         command.extend(
             [
                 self.url,
-                str(checkout_dir),
+                str(setup_dir),
             ],
         )
 
@@ -234,11 +248,24 @@ class Repository(Serializable):
                 f"Failed to clone {self.fullname}: {stderr.decode()}"
             )
 
+        process = await create_subprocess_exec(
+            *["git", "sparse-checkout", "set", "--no-cone", *SPARSE_CHECKOUT],
+            cwd=setup_dir,
+            env={"GIT_TERMINAL_PROMPT": "0"},
+            stdout=PIPE,
+            stderr=PIPE,
+        )
+        if await process.wait() != 0:
+            _, stderr = await process.communicate()
+            raise ProjectSetupError(
+                f"Failed to sparse checkout {self.fullname}: {stderr.decode()}"
+            )
+
         # Configure git user — needed for `self.commit` to work
         await (
             await create_subprocess_exec(
                 *["git", "config", "user.email", "thibaut.decombe+bot@gmail.com"],
-                cwd=checkout_dir,
+                cwd=setup_dir,
                 env={"GIT_TERMINAL_PROMPT": "0"},
                 stdout=DEVNULL,
                 stderr=DEVNULL,
@@ -248,13 +275,14 @@ class Repository(Serializable):
         await (
             await create_subprocess_exec(
                 *["git", "config", "user.name", "Ecosystem Bot"],
-                cwd=checkout_dir,
+                cwd=setup_dir,
                 env={"GIT_TERMINAL_PROMPT": "0"},
                 stdout=DEVNULL,
                 stderr=DEVNULL,
             )
         ).wait()
 
+        setup_dir.rename(checkout_dir)
         return await ClonedRepository.from_path(checkout_dir, self)
 
     async def reset(self: Self, checkout_dir: Path) -> None:
