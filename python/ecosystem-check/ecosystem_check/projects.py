@@ -9,10 +9,18 @@ from asyncio import create_subprocess_exec
 from dataclasses import dataclass, field
 from pathlib import Path
 from subprocess import DEVNULL, PIPE
-from typing import Self
+from typing import Final, Self
 
 from ecosystem_check.log import logger
 from ecosystem_check.types import HunkDetail, Serializable
+
+# The checks only read `*templates/**/*.html` files, and djangofmt reads its config from the project root.
+# Checking out only these downloads ~25x less than the full trees.
+SPARSE_CHECKOUT: Final[tuple[str, ...]] = (
+    "*.html",
+    "/pyproject.toml",
+    "/.editorconfig",
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -210,6 +218,8 @@ class Repository(Serializable):
             "--depth",
             "1",
             "--no-tags",
+            "--filter=blob:none",
+            "--sparse",
         ]
         if self.ref:
             command.extend(["--branch", self.ref])
@@ -232,6 +242,19 @@ class Repository(Serializable):
             _, stderr = await process.communicate()
             raise ProjectSetupError(
                 f"Failed to clone {self.fullname}: {stderr.decode()}"
+            )
+
+        process = await create_subprocess_exec(
+            *["git", "sparse-checkout", "set", "--no-cone", *SPARSE_CHECKOUT],
+            cwd=checkout_dir,
+            env={"GIT_TERMINAL_PROMPT": "0"},
+            stdout=PIPE,
+            stderr=PIPE,
+        )
+        if await process.wait() != 0:
+            _, stderr = await process.communicate()
+            raise ProjectSetupError(
+                f"Failed to sparse checkout {self.fullname}: {stderr.decode()}"
             )
 
         # Configure git user — needed for `self.commit` to work
