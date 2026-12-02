@@ -91,6 +91,7 @@ jobs:
           persist-credentials: false
       - uses: Swatinem/rust-cache@v2.9.3
         with:
+          shared-key: ecosystem-release
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Build main version
         run: cargo build --locked -p djangofmt --release --verbose && mv target/release/djangofmt ./main_djangofmt
@@ -189,6 +190,24 @@ jobs:
       - name: Fail on parse regressions
         if: steps.ecosystem.outputs.validate_status != '0'
         run: exit 1
+
+  # Ecosystem check only runs on PRs, so it can never save a cache. This saves its release dependencies from main.
+  ecosystem-check-cache:
+    name: "Ecosystem check cache"
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 15
+    if: ${{ github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          shared-key: ecosystem-release
+      - name: Build release
+        run: cargo build --locked -p djangofmt --release
 
   clippy_check:
     name: "cargo clippy"
