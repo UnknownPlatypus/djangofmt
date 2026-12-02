@@ -309,13 +309,11 @@ def per_job(ok: list[Record]) -> list[str]:
     per: defaultdict[str, defaultdict[str, list[float]]] = defaultdict(
         lambda: defaultdict(list)
     )
-    queue: defaultdict[str, defaultdict[str, list[float]]] = defaultdict(
-        lambda: defaultdict(list)
-    )
+    gh_queue: defaultdict[str, list[float]] = defaultdict(list)
     for r in ok:
         per[r["job"]][r["system"]].append(r["duration_s"])
         if r["queue_s"] is not None:
-            queue[r["job"]][r["system"]].append(r["queue_s"])
+            gh_queue[r["job"]].append(r["queue_s"])
     rows = []
     for job in sorted(per):
         g, d = per[job]["github"], per[job]["depot"]
@@ -331,8 +329,7 @@ def per_job(ok: list[Record]) -> list[str]:
                 fmt(d50),
                 fmt(pct(d, 0.9)),
                 fmt(delta, signed=True),
-                fmt(pct(queue[job]["github"], 0.5)),
-                fmt(pct(queue[job]["depot"], 0.5)),
+                fmt(pct(gh_queue[job], 0.5)),
             ]
         )
     headers = [
@@ -345,7 +342,6 @@ def per_job(ok: list[Record]) -> list[str]:
         "Depot p90",
         "Δ p50",
         "GH queue p50",
-        "Depot queue p50",
     ]
     return ["## Per job (all runs)\n", table(headers, rows), ""]
 
