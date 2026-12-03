@@ -8,31 +8,29 @@ pub use generated::FORM_METHOD;
 use generated::{ATTRS, HTML_GLOBAL_ATTR_TAGS};
 
 /// One attribute's keywords, per element and on every element taking the HTML global attributes.
-pub struct Attr {
+struct Attr {
     name: &'static str,
     elements: &'static [(&'static str, &'static [&'static str])],
     global: Option<&'static [&'static str]>,
 }
 
-impl Attr {
-    /// The attribute called `name`, whose ASCII case HTML ignores.
-    #[inline]
-    #[must_use]
-    pub fn from_name(name: &str) -> Option<&'static Self> {
-        let row = NAMES.get(name.len().wrapping_sub(2))?;
-        let index = row[slot(name.as_bytes())];
-        ATTRS.get(usize::from(index))?.confirm(name)
-    }
+/// The keywords `attr` accepts on `tag`, when the spec restricts it to a fixed set.
+/// HTML ignores the ASCII case of both names.
+#[inline]
+#[must_use]
+pub fn keywords(tag: &str, attr: &str) -> Option<&'static [&'static str]> {
+    let row = NAMES.get(attr.len().wrapping_sub(2))?;
+    let index = row[slot(attr.as_bytes())];
+    ATTRS.get(usize::from(index))?.keywords(tag, attr)
+}
 
+impl Attr {
     /// Out of line, so rejecting a name stays a single load.
     #[cold]
-    fn confirm(&'static self, name: &str) -> Option<&'static Self> {
-        name.eq_ignore_ascii_case(self.name).then_some(self)
-    }
-
-    /// The keywords the attribute accepts on `tag`, when the spec restricts it to a fixed set.
-    #[must_use]
-    pub fn keywords(&self, tag: &str) -> Option<&'static [&'static str]> {
+    fn keywords(&self, tag: &str, name: &str) -> Option<&'static [&'static str]> {
+        if !name.eq_ignore_ascii_case(self.name) {
+            return None;
+        }
         let on_tag = |&&(key, _): &&(&str, _)| tag.eq_ignore_ascii_case(key);
         if let Some(&(_, keywords)) = self.elements.iter().find(on_tag) {
             return Some(keywords);
@@ -89,15 +87,19 @@ fn cmp_name(key: &str, name: &str) -> Ordering {
 
 #[cfg(test)]
 mod tests {
-    use std::ptr;
+    use super::{ATTRS, Attr, keywords};
 
-    use super::{ATTRS, Attr};
+    /// A tag `attr` takes keywords on.
+    fn tag_of(attr: &Attr) -> &'static str {
+        attr.elements.first().map_or("div", |&(tag, _)| tag)
+    }
 
     #[test]
     fn every_attribute_is_found_whatever_its_case() {
         for attr in ATTRS {
+            let tag = tag_of(attr);
             for name in [attr.name.to_owned(), attr.name.to_ascii_uppercase()] {
-                assert!(Attr::from_name(&name).is_some_and(|found| ptr::eq(found, attr)));
+                assert!(keywords(tag, &name).is_some(), "`{name}` on `<{tag}>`");
             }
         }
     }
@@ -109,7 +111,7 @@ mod tests {
             for position in 0..attr.name.len() {
                 let mut other = attr.name.to_owned();
                 other.replace_range(position..=position, "_");
-                assert!(Attr::from_name(&other).is_none(), "`{other}`");
+                assert!(keywords(tag_of(attr), &other).is_none(), "`{other}`");
             }
         }
     }
