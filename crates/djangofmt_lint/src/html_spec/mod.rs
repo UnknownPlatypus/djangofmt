@@ -1,7 +1,6 @@
 //! Attribute value constraints from the HTML specification.
 
 use std::cmp::Ordering;
-use std::iter;
 
 mod generated;
 
@@ -28,13 +27,13 @@ impl Attr {
     /// Out of line, so rejecting a name stays a single load.
     #[cold]
     fn confirm(&'static self, name: &str) -> Option<&'static Self> {
-        is_ignoring_case(name, self.name).then_some(self)
+        name.eq_ignore_ascii_case(self.name).then_some(self)
     }
 
     /// The keywords the attribute accepts on `tag`, when the spec restricts it to a fixed set.
     #[must_use]
     pub fn keywords(&self, tag: &str) -> Option<&'static [&'static str]> {
-        let on_tag = |&&(key, _): &&(&str, _)| is_ignoring_case(tag, key);
+        let on_tag = |&&(key, _): &&(&str, _)| tag.eq_ignore_ascii_case(key);
         if let Some(&(_, keywords)) = self.elements.iter().find(on_tag) {
             return Some(keywords);
         }
@@ -79,16 +78,7 @@ const fn slot(name: &[u8]) -> usize {
 pub fn is_keyword(keywords: &[&str], value: &str) -> bool {
     keywords
         .iter()
-        .any(|keyword| is_ignoring_case(value, keyword))
-}
-
-/// Whether `name` is `lowercase` in any ASCII case.
-/// A plain loop beats `eq_ignore_ascii_case` on names this short, as that one works in chunks.
-#[inline]
-fn is_ignoring_case(name: &str, lowercase: &str) -> bool {
-    name.len() == lowercase.len()
-        && iter::zip(name.bytes(), lowercase.bytes())
-            .all(|(byte, lower)| byte.to_ascii_lowercase() == lower)
+        .any(|keyword| value.eq_ignore_ascii_case(keyword))
 }
 
 /// Order a lowercase table `key` against a tag `name`, whose case HTML ignores.
