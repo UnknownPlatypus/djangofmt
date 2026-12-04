@@ -37,14 +37,14 @@ const MAX_LISTED_KEYWORDS: usize = 8;
 /// - [HTML Living Standard: Keywords and enumerated attributes](https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#keywords-and-enumerated-attributes)
 #[derive(Debug, PartialEq, Eq, ViolationMetadata)]
 #[violation_metadata(stable_since = "0.2.5")]
-pub struct InvalidAttrValue {
-    pub value: String,
-    pub attribute: String,
+pub struct InvalidAttrValue<'a> {
+    pub value: &'a str,
+    pub attribute: &'a str,
     pub allowed: &'static [&'static str],
     pub suggestion: Option<&'static str>,
 }
 
-impl Violation for InvalidAttrValue {
+impl Violation for InvalidAttrValue<'_> {
     const RULE: Rule = Rule::InvalidAttrValue;
     const CATEGORY: RuleCategory = RuleCategory::Correctness;
 
@@ -99,8 +99,8 @@ fn check_value(checker: &Checker<'_>, name: &str, value: &str, keywords: &'stati
 
     checker.report_diagnostic(
         &InvalidAttrValue {
-            value: value.into(),
-            attribute: name.into(),
+            value,
+            attribute: name,
             allowed: keywords,
             suggestion: closest_match(&value.to_ascii_lowercase(), keywords.iter().copied()),
         },

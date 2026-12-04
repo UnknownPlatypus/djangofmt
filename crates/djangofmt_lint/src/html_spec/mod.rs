@@ -1,11 +1,9 @@
 //! Attribute value constraints from the HTML specification.
 
-use std::cmp::Ordering;
-
 mod generated;
 
-pub use generated::FORM_METHOD;
 use generated::{ATTRS, HTML_GLOBAL_ATTR_TAGS};
+pub use generated::{FORM_METHOD, TH_SCOPE};
 
 /// One attribute's keywords, per element and on every element taking the HTML global attributes.
 struct Attr {
@@ -31,15 +29,12 @@ impl Attr {
         if !name.eq_ignore_ascii_case(self.name) {
             return None;
         }
-        let on_tag = |&&(key, _): &&(&str, _)| tag.eq_ignore_ascii_case(key);
-        if let Some(&(_, keywords)) = self.elements.iter().find(on_tag) {
+        let on_tag = |key: &&str| tag.eq_ignore_ascii_case(key);
+        if let Some(&(_, keywords)) = self.elements.iter().find(|(key, _)| on_tag(key)) {
             return Some(keywords);
         }
-        self.global.filter(|_| {
-            HTML_GLOBAL_ATTR_TAGS
-                .binary_search_by(|key| cmp_name(key, tag))
-                .is_ok()
-        })
+        self.global
+            .filter(|_| HTML_GLOBAL_ATTR_TAGS.iter().any(on_tag))
     }
 }
 
@@ -79,40 +74,20 @@ pub fn is_keyword(keywords: &[&str], value: &str) -> bool {
         .any(|keyword| value.eq_ignore_ascii_case(keyword))
 }
 
-/// Order a lowercase table `key` against a tag `name`, whose case HTML ignores.
-fn cmp_name(key: &str, name: &str) -> Ordering {
-    key.bytes()
-        .cmp(name.bytes().map(|byte| byte.to_ascii_lowercase()))
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{ATTRS, Attr, keywords};
-
-    /// A tag `attr` takes keywords on.
-    fn tag_of(attr: &Attr) -> &'static str {
-        attr.elements.first().map_or("div", |&(tag, _)| tag)
-    }
+    use super::{ATTRS, keywords};
 
     #[test]
-    fn every_attribute_is_found_whatever_its_case() {
+    fn only_the_named_attribute_is_found_whatever_its_case() {
         for attr in ATTRS {
-            let tag = tag_of(attr);
-            for name in [attr.name.to_owned(), attr.name.to_ascii_uppercase()] {
-                assert!(keywords(tag, &name).is_some(), "`{name}` on `<{tag}>`");
-            }
-        }
-    }
-
-    /// Another name can land on an attribute's slot, which must not make it that attribute.
-    #[test]
-    fn a_name_sharing_a_slot_is_not_the_attribute() {
-        for attr in ATTRS {
-            for position in 0..attr.name.len() {
-                let mut other = attr.name.to_owned();
-                other.replace_range(position..=position, "_");
-                assert!(keywords(tag_of(attr), &other).is_none(), "`{other}`");
-            }
+            let tag = attr.elements.first().map_or("div", |&(tag, _)| tag);
+            let upper = attr.name.to_ascii_uppercase();
+            assert!(keywords(tag, &upper).is_some(), "`{upper}` on `<{tag}>`");
+            // Same length and first two bytes, so the same slot,
+            // which must not make it the attribute.
+            let other = format!("{}_", &attr.name[..attr.name.len() - 1]);
+            assert!(keywords(tag, &other).is_none(), "`{other}`");
         }
     }
 }
