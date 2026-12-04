@@ -3,18 +3,16 @@ use std::borrow::Cow;
 use markup_fmt::ast::{Attribute, Element};
 
 use crate::Checker;
+use crate::html_spec::{TH_SCOPE, is_keyword};
 use crate::registry::{Rule, RuleCategory};
 use crate::rules::helpers::{contains_interpolation, declares_native_attr, has_attr_spread};
 use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
-
-/// The keywords a `scope` attribute may take (HTML spec / WCAG H63).
-const VALID_SCOPE_VALUES: [&str; 4] = ["row", "col", "rowgroup", "colgroup"];
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum ScopeViolation {
     /// No `scope` attribute, or one with an empty/valueless value.
     MissingOrEmpty,
-    /// A `scope` attribute whose value is not one of `VALID_SCOPE_VALUES`.
+    /// A `scope` attribute whose value is not one of its keywords.
     InvalidValue { value: String },
 }
 
@@ -98,11 +96,7 @@ pub fn check(checker: &Checker<'_>, element: &Element<'_>) {
 
     match scope.value {
         Some((value, _)) if !value.is_empty() => {
-            if contains_interpolation(value)
-                || VALID_SCOPE_VALUES
-                    .iter()
-                    .any(|valid| valid.eq_ignore_ascii_case(value))
-            {
+            if contains_interpolation(value) || is_keyword(TH_SCOPE, value) {
                 return;
             }
             checker.report_diagnostic(

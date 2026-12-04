@@ -53,6 +53,7 @@ rustywind_core = {
   default-features = false
 }
 serde = { version = "1.0.228", features = ["derive"] }
+serde_json = { version = "1.0.150" }
 similar-asserts = { version = "2.0.0" }
 smallvec = { version = "1.15.1", features = ["const_new"] }
 strsim = { version = "0.11.1" }
