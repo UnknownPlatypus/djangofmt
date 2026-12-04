@@ -6,6 +6,7 @@ use std::fmt::Write as _;
 use std::fs;
 
 use anyhow::{Context, Result, ensure};
+use djangofmt::fs::relativize_path;
 use serde_json::Value;
 
 use crate::generate_all::{Args, apply};
@@ -18,8 +19,10 @@ pub fn main(args: &Args) -> Result<()> {
     let package = root_dir().join("target").join("html-spec").join("package");
     let read = |name: &str| {
         let path = package.join(name);
-        fs::read_to_string(&path)
-            .with_context(|| format!("failed to read {}, run `just html-spec`", path.display()))
+        fs::read_to_string(&path).with_context(|| {
+            let path = relativize_path(&path);
+            format!("failed to read {path}, run `just html-spec`")
+        })
     };
     let spec: Value = serde_json::from_str(&read("index.json")?)?;
     let manifest: Value = serde_json::from_str(&read("package.json")?)?;
@@ -183,19 +186,15 @@ fn keywords(attr: &Value) -> Result<Option<Vec<&str>>> {
         ty["disallowToSurroundBySpaces"].as_bool() != Some(false),
         "{values:?} allows surrounding spaces"
     );
+    let lists = |value: String| values.contains(&value.as_str());
     ensure!(
-        ty["caseInsensitive"].as_bool() != Some(false)
-            || values.iter().all(|value| {
-                values.contains(&value.to_ascii_lowercase().as_str())
-                    && values.contains(&value.to_ascii_uppercase().as_str())
-            }),
-        "{values:?} is case-sensitive"
+        values.iter().all(|value| lists(value.to_ascii_lowercase())),
+        "{values:?} has a keyword without its lowercase form"
     );
     ensure!(
-        values
-            .iter()
-            .all(|value| values.contains(&value.to_ascii_lowercase().as_str())),
-        "{values:?} has a keyword without its lowercase form"
+        ty["caseInsensitive"].as_bool() != Some(false)
+            || values.iter().all(|value| lists(value.to_ascii_uppercase())),
+        "{values:?} is case-sensitive"
     );
     Ok(Some(values))
 }

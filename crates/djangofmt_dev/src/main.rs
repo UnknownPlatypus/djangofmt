@@ -41,7 +41,7 @@ struct Args {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Run all code and documentation generation steps.
+    /// Run every documentation generation step.
     GenerateAll(generate_all::Args),
     /// Generate per-rule Markdown documentation under `docs/rules/`.
     GenerateDocs(generate_all::Args),
