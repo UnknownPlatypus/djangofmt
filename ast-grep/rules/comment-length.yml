@@ -1,0 +1,15 @@
+id: comment-length
+language: rust
+severity: error
+message: "`//` comments stay within two lines: keep the why, drop the rest"
+rule:
+  kind: line_comment
+  not: { has: { kind: doc_comment } }
+  follows:
+    stopBy: neighbor
+    kind: line_comment
+    not: { has: { kind: doc_comment } }
+    follows:
+      stopBy: neighbor
+      kind: line_comment
+      not: { has: { kind: doc_comment } }
