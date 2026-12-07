@@ -21,8 +21,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   # renovate: datasource=github-release-attachments depName=astral-sh/uv
-  UV_VERSION: 0.13.10
-  UV_CHECKSUM: bf65ac1a0af10f92c522d91ac096c7c0a39657647b155577e7836c2cbbb4526c # x86_64-unknown-linux-gnu
+  UV_VERSION: 0.13.12
+  UV_CHECKSUM: 0bc2e0afabc7791518b20545e54bc5dec8c401b4063ce4b5060133a73210f8ee # x86_64-unknown-linux-gnu
   # renovate: datasource=github-release-attachments depName=astral-sh/hawk
   HAWK_VERSION: 0.1.18
   HAWK_CHECKSUM: 84e2b65a8571d0aaa84fe1fea154abdbf88effff64e59a890abfb1d554ad78a1 # x86_64-unknown-linux-gnu
@@ -105,7 +105,7 @@ jobs:
         run: cargo build --locked -p djangofmt --release --verbose && mv target/release/djangofmt ./pr_djangofmt
 
       - name: Setup uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@v10.4.1
         with:
           version: ${{ env.UV_VERSION }}
           checksum: ${{ env.UV_CHECKSUM }}
@@ -251,7 +251,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@v10.4.1
         with:
           version: ${{ env.UV_VERSION }}
           checksum: ${{ env.UV_CHECKSUM }}
@@ -309,7 +309,7 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Setup uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@v10.4.1
         with:
           version: ${{ env.UV_VERSION }}
           checksum: ${{ env.UV_CHECKSUM }}
