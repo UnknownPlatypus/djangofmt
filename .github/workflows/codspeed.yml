@@ -24,8 +24,8 @@ permissions: # optional for public repositories
 
 env:
   # renovate: datasource=github-release-attachments depName=astral-sh/uv
-  UV_VERSION: 0.13.10
-  UV_CHECKSUM: 14590f644805a6234ffe071154340669e38137f38e60aa9629690119704107d2 # aarch64-unknown-linux-gnu
+  UV_VERSION: 0.13.12
+  UV_CHECKSUM: 33566e9a9736a658745e843cae59e9d749c46b370ec1a96394a1bbae4cfc64bc # aarch64-unknown-linux-gnu
 
 concurrency:
   # A new push supersedes a PR's run, but every main commit keeps its baseline run.
@@ -46,7 +46,7 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Setup uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@v10.4.1
         with:
           version: ${{ env.UV_VERSION }}
           checksum: ${{ env.UV_CHECKSUM }}
@@ -56,7 +56,7 @@ jobs:
         # Built for every mode the action runs, which then sets `CODSPEED_RUNNER_MODE` for each run.
         run: uv run --only-dev cargo codspeed build -m simulation,memory -p djangofmt_benchmark --profile profiling
       - name: Run the benchmarks
-        uses: CodSpeedHQ/action@v5.8.0
+        uses: CodSpeedHQ/action@v5.8.1
         with:
           mode: simulation,memory
           cycle-estimation: false

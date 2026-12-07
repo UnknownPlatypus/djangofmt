@@ -1,7 +1,7 @@
 {
   "version": "5",
   "specifiers": {
-    "npm:@tailwindcss/vite@4.3.5": "4.3.5_vite@8.4.0",
+    "npm:@tailwindcss/vite@4.3.5": "4.3.5_vite@8.4.1",
     "npm:ansi-to-html@~0.7.2": "0.7.2",
     "npm:astro@7": "7.1.3_@emnapi+core@1.11.1_@emnapi+runtime@1.11.3",
     "npm:daisyui@5.8.3": "5.8.3",
@@ -10,7 +10,7 @@
     "npm:monaco-editor@0.58": "0.58.0",
     "npm:tailwindcss@4.3.5": "4.3.5",
     "npm:typescript@7.0.2": "7.0.2",
-    "npm:vite@8.4.0": "8.4.0_esbuild@0.28.1"
+    "npm:vite@8.4.1": "8.4.1_esbuild@0.28.1"
   },
   "npm": {
     "@astrojs/compiler-binding-darwin-arm64@0.3.1": {
@@ -172,7 +172,7 @@
       "integrity": "sha512-zauAuMwfPnKPUkd4AFixRFpXdgKwP2mKgxrIIo2gJzW0/ZneF9dbHnLkojSpaBnCCp7VUL1hIi5WWZvB1CqmAQ==",
       "dependencies": [
         "@emnapi/core",
-        "@emnapi/runtime@1.11.1",
+        "@emnapi/runtime",
         "@napi-rs/wasm-runtime"
       ],
       "cpu": ["wasm32"]
@@ -218,12 +218,6 @@
     },
     "@emnapi/runtime@1.11.1": {
       "integrity": "sha512-vgj7R3y3Wgx24IQaGPA/R6YFXLHVMOZ0uVEyIQPaWs+rd1AzfEMXlAC22FYwO1XkKR6NPsq7mUandH8oIRdZFw==",
-      "dependencies": [
-        "tslib"
-      ]
-    },
-    "@emnapi/runtime@1.11.3": {
-      "integrity": "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==",
       "dependencies": [
         "tslib"
       ]
@@ -507,7 +501,7 @@
     "@img/sharp-wasm32@0.35.3": {
       "integrity": "sha512-cZ0XkcYGpHZkqW6iCkqTcmUC0CD9DhD5d/qeZlZkfRBn6GnHniZXLUo5+9xw8Iv76YE6LQFN9YNBlKREcCG76w==",
       "dependencies": [
-        "@emnapi/runtime@1.11.3"
+        "@emnapi/runtime"
       ]
     },
     "@img/sharp-webcontainers-wasm32@0.35.3": {
@@ -563,7 +557,7 @@
       "integrity": "sha512-mRyDmEw9/fCDXCGfL1sbgIw/GUK0PVxRW4YwgPN61F3LQ+fSyoBFarJVzgGyhF6kRzEQZ0FejDqm4WLXSeqQmw==",
       "dependencies": [
         "@emnapi/core",
-        "@emnapi/runtime@1.11.1",
+        "@emnapi/runtime",
         "@tybys/wasm-util"
       ]
     },
@@ -808,7 +802,7 @@
         "@tailwindcss/oxide-win32-x64-msvc"
       ]
     },
-    "@tailwindcss/vite@4.3.5_vite@8.4.0": {
+    "@tailwindcss/vite@4.3.5_vite@8.4.1": {
       "integrity": "sha512-BCNiY0a1ZjdOHVqw7kyb7U72BwfMF3dfUuN+tQsLWky/J5JOI/r7abibglXfygrZhVO/3u3V+E25kkKTeMkXaQ==",
       "dependencies": [
         "@tailwindcss/node",
@@ -2015,8 +2009,8 @@
         "vfile-message"
       ]
     },
-    "vite@8.4.0_esbuild@0.28.1": {
-      "integrity": "sha512-X2nUJg+9cutlz3hzqyO6p+WTwk9H257DjwAEf9EQYUFrQbDItmetadi9gYmb+l7VDy4r3VXLUnmLTwuPmzejDw==",
+    "vite@8.4.1_esbuild@0.28.1": {
+      "integrity": "sha512-2bl8n3+GkKBKQQR8CZC+t+3NvjWCBNh9S0Dbfu7hr7+Jjeg71jcZk7uKF6mo8GZXjIws+Nl6jhvAfHUO320VuQ==",
       "dependencies": [
         "esbuild",
         "lightningcss",
@@ -2068,7 +2062,7 @@
         "npm:monaco-editor@0.58",
         "npm:tailwindcss@4.3.5",
         "npm:typescript@7.0.2",
-        "npm:vite@8.4.0"
+        "npm:vite@8.4.1"
       ],
       "overrides": {
         "dompurify": "^3.3.3"

@@ -43,8 +43,8 @@ env:
   # Fail instead of silently re-resolving when `uv.lock` is out of date.
   UV_LOCKED: 1
   # renovate: datasource=github-release-attachments depName=astral-sh/uv
-  UV_VERSION: 0.13.10
-  UV_CHECKSUM: bf65ac1a0af10f92c522d91ac096c7c0a39657647b155577e7836c2cbbb4526c # x86_64-unknown-linux-gnu
+  UV_VERSION: 0.13.12
+  UV_CHECKSUM: 0bc2e0afabc7791518b20545e54bc5dec8c401b4063ce4b5060133a73210f8ee # x86_64-unknown-linux-gnu
   # renovate: datasource=github-release-attachments depName=wasm-bindgen/wasm-pack
   WASM_PACK_VERSION: v0.15.1
   WASM_PACK_CHECKSUM: 410101009739b9d01c7d5affaaad6e9c9a24b4cba6791a4805db8e89b9bf7af2 # x86_64-unknown-linux-musl
@@ -106,7 +106,7 @@ jobs:
           name: preview
           path: playground/dist
       - name: Setup uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@v10.4.1
         with:
           version: ${{ env.UV_VERSION }}
           checksum: ${{ env.UV_CHECKSUM }}
