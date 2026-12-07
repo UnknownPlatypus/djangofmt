@@ -3,6 +3,11 @@ all-features = true
 
 [licenses]
 allow = ["Apache-2.0", "ISC", "MIT", "Unicode-3.0", "Zlib"]
+# MPL-2.0 is file-level copyleft: fine to link unmodified, kept to the crates that need it.
+exceptions = [
+  { crate = "cssparser", allow = ["MPL-2.0"] },
+  { crate = "dtoa-short", allow = ["MPL-2.0"] },
+]
 
 [bans]
 wildcards = "deny"
