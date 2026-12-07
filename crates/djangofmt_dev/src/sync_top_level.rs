@@ -44,9 +44,8 @@ fn render_index(src: &str) -> String {
     let body = rewrite_docs_site_links(&body);
     let body = rewrite_gh_alerts(&body);
     let mut out = String::with_capacity(body.len() + 64);
-    // Front matter must be at line 1, so the warning comment comes after.
-    // `title: Home` keeps the browser tab from showing "Index" once the
-    // README's H1 is excluded by the section markers.
+    // Front matter must be at line 1. `title: Home` keeps the browser tab from showing
+    // "Index" once the section markers exclude the README's H1.
     out.push_str("---\ntitle: Home\n---\n\n");
     out.push_str(AUTOGEN_HEADER);
     out.push_str(body.trim_matches('\n'));

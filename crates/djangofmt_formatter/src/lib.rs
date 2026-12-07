@@ -67,9 +67,8 @@ pub fn build_markup_options(
             ..markup_fmt::config::LayoutOptions::default()
         },
         language: markup_fmt::config::LanguageOptions {
-            // HTML void elements should not be self-closing by default:
-            // See https://developer.mozilla.org/en-US/docs/Glossary/Void_element#self-closing_tags
-            // <br/> -> <br>
+            // `<br/>` -> `<br>` by default, see
+            // https://developer.mozilla.org/en-US/docs/Glossary/Void_element#self-closing_tags
             html_void_self_closing: html_void_self_closing.into(),
             // SVG elements should be self-closing:
             // <circle cx="50" cy="50" r="50"></circle> -> <circle cx="50" cy="50" r="50" />
@@ -79,25 +78,16 @@ pub fn build_markup_options(
             mathml_self_closing: Some(true),
             // HTML normal elements should not be self-closing:
             html_normal_self_closing: Some(false),
-            // This is actually nice to keep this setting false, it makes it possible to control wrapping
-            // of props semi manually by inserting or not a newline before the first prop.
-            // See https://github.com/g-plane/markup_fmt/issues/10 that showcase this.
-            // <div
-            //     class="foo"
-            //     id="bar">
-            // </div>
+            // Off, so a newline before the first attribute controls wrapping by hand,
+            // see https://github.com/g-plane/markup_fmt/issues/10
             prefer_attrs_single_line: false,
-            // Parse custom Django template blocks:
-            // For ex "stage,cache,flatblock,section,csp_compress"
-            // {% stage %}...{% endstage %}
-            // {% cache %}...{% endcache %}
+            // Custom Django blocks to parse, e.g. `cache` for `{% cache %}...{% endcache %}`.
             custom_blocks,
             // Preserve unquoted HTML attribute values:
             // <c-button editable=True /> -> stays as editable=True
             preserve_unquoted_attrs,
-            // Ignore formatting node with comment directive:
-            //  - {# djangofmt: ignore[format] #}
-            //  - {# djangofmt: ignore #} (deprecated)
+            // Skip the node after `{# djangofmt: ignore[format] #}`
+            // or the deprecated `{# djangofmt: ignore #}`.
             ignore_comment_directive: FORMAT_IGNORE_DIRECTIVES
                 .iter()
                 .map(ToString::to_string)
@@ -105,15 +95,8 @@ pub fn build_markup_options(
             // Whole-file opt-outs are honored by `FileIgnores::parse` before we get here.
             // Empty so markup_fmt's own default directive stays off.
             ignore_file_comment_directive: vec![],
-            // Indent style tags content:
-            // <style>
-            //     body { color: red }
-            // </style>
+            // Indent the content of `<style>` and `<script>` tags.
             style_indent: true,
-            // Indent script tags content:
-            // <script>
-            //     console.log("hello");
-            // </script>
             script_indent: true,
             ..markup_fmt::config::LanguageOptions::default()
         },
@@ -204,9 +187,8 @@ pub fn format_text(
                         return Ok(code.into());
                     };
 
-                    // Workaround a bug in malva -> https://github.com/g-plane/malva/issues/44
-                    // Tries to keep on formatting style attr on a single line like expected with
-                    // single_line_top_level_declarations = true
+                    // Keep a style attribute on one line as `single_line_top_level_declarations`
+                    // intends, working around https://github.com/g-plane/malva/issues/44
                     if code.contains('{') {
                         Ok(formatted_css.into())
                     } else {

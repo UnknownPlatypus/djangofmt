@@ -198,9 +198,8 @@ fn fix_loop(
             );
             return Ok(FixerResult {
                 source: current.into_owned(),
-                // Diagnostics from the previous iteration are span-aligned to
-                // the pre-apply source, not to `current`; rather than return
-                // mismatched spans, drop them. A re-run will re-derive them.
+                // The last pass's spans point into the source before its fixes, not `current`,
+                // so drop them rather than return mismatched spans; a re-run re-derives them.
                 remaining_diagnostics: Vec::new(),
                 applied_count: total_applied,
                 applied_by_rule,

@@ -158,3 +158,9 @@ repos:
         language: pygrep
         entry: '(?i)//.*(?<!/)\bruff\b'
         types: [rust]
+      - id: comment-length
+        name: "`//` comments stay within two lines: keep the why, drop the rest"
+        language: pygrep
+        entry: '^[ \t]*//(?![/!])[^\n]*\n[ \t]*//(?![/!])[^\n]*\n[ \t]*//(?![/!])'
+        args: [--multiline]
+        types: [rust]
