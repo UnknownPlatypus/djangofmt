@@ -96,9 +96,8 @@ impl ResolvedDiscoveryConfig {
     }
 }
 
-/// Include or exclude patterns compiled the way ruff builds `FilePattern`s: every pattern
-/// anchored at the project root, and separator-free patterns also added bare so they match
-/// any basename (or, since `*` crosses `/`, any path for globs like `*.html`).
+/// Include or exclude patterns: every pattern anchored at the project root, and
+/// separator-free patterns also added bare so they match any basename (or, since `*` crosses `/`, any path for globs like `*.html`).
 struct PathMatcher {
     set: GlobSet,
 }
@@ -127,19 +126,18 @@ impl PathMatcher {
         })
     }
 
-    /// How ruff matches `include`: the full path against the set.
+    /// Matches `include`: the full path against the set.
     fn is_match(&self, path: &Path) -> bool {
         self.set.is_match(path)
     }
 
-    /// How ruff matches `exclude` (its `match_exclusion`): the full path or its basename.
+    /// Matches `exclude`: the full path or its basename.
     fn is_match_or_basename(&self, path: &Path) -> bool {
         self.set.is_match(path) || path.file_name().is_some_and(|name| self.set.is_match(name))
     }
 
     /// Whether `path` or any ancestor up to `project_root` matches. The walk prunes excluded
     /// directories, but explicitly-passed paths never reach it, so they check parents here.
-    /// Mirrors ruff's `is_file_excluded`.
     fn matches_ancestor(&self, path: &Path, project_root: &Path) -> bool {
         for ancestor in path.ancestors() {
             if self.is_match_or_basename(ancestor) {
@@ -174,9 +172,8 @@ pub fn resolve_files(
     let mut files: Vec<PathBuf> = Vec::with_capacity(paths.len());
     let mut dirs: Vec<PathBuf> = vec![];
 
-    // Process the provided paths, collecting directories for later recursive processing.
-    // Like ruff, paths are normalized lexically (absolute, `.`/`..` resolved, symlinks
-    // untouched) so they line up with the patterns anchored at the project root.
+    // Paths are normalized lexically (absolute, `.`/`..` resolved, symlinks untouched)
+    // so they line up with the patterns anchored at the project root.
     for path in paths {
         if !path.exists() {
             return Err(Error::Resolve(format!(
@@ -226,7 +223,7 @@ pub fn resolve_files(
                     debug!("Excluded: {}", entry.path().display());
                     return false;
                 }
-                // Directories descend; like ruff, everything else (symlinks included) is a
+                // Directories descend; everything else (symlinks included) is a
                 // file candidate and must match the include set.
                 entry.file_type().is_none_or(|ft| ft.is_dir()) || include.is_match(entry.path())
             });
@@ -552,7 +549,7 @@ mod tests {
         result.unwrap_err();
     }
 
-    /// Worked example of ruff's `include` glob semantics: path patterns anchor at the
+    /// Worked example of the `include` glob semantics: path patterns anchor at the
     /// project root and `*` crosses `/`, while a bare pattern matches at any depth.
     #[test]
     fn resolve_files_include_glob_semantics() {
@@ -598,7 +595,7 @@ mod tests {
                 "templates/rnested.html"
             ]
         );
-        // Like ruff, includes match the full path only, so a bare pattern that pins a
+        // Includes match the full path only, so a bare pattern that pins a
         // leading literal is effectively anchored at the root.
         assert_eq!(matched("r*.html"), ["root.html"]);
         // Path pattern: anchored at the root, and `*` crosses `/` so nested files match too.
@@ -649,7 +646,7 @@ mod tests {
 
         // Bare pattern: matches the name at any depth, directories included.
         assert_eq!(kept("sub"), ["other/page.html", "root.html"]);
-        // Like ruff, a trailing slash makes it a path pattern anchored at the root.
+        // A trailing slash makes it a path pattern anchored at the root.
         assert_eq!(
             kept("sub/"),
             ["other/page.html", "other/sub/page.html", "root.html"]
@@ -695,7 +692,7 @@ mod tests {
         );
     }
 
-    /// Like ruff, `!` is not negation: the pattern is a literal glob that matches nothing.
+    /// `!` is not negation: the pattern is a literal glob that matches nothing.
     #[test]
     fn resolve_files_negated_exclude_pattern_is_literal() {
         let dir = tempdir().unwrap();
@@ -855,7 +852,7 @@ mod tests {
         assert_eq!(files.len(), 2);
     }
 
-    /// Like ruff: symlinked directories are not followed, while symlinked files are
+    /// Symlinked directories are not followed, while symlinked files are
     /// discovered under their own (lexical) path.
     #[cfg(unix)]
     #[test]

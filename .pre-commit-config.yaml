@@ -153,3 +153,8 @@ repos:
         entry: '^pub mod (\w+);.*^pub use (crate::|self::)?\1::'
         args: [--multiline]
         types: [rust]
+      - id: no-ruff-comparison
+        name: "comments explain djangofmt on its own terms, not by comparison to ruff"
+        language: pygrep
+        entry: '(?i)//.*(?<!/)\bruff\b'
+        types: [rust]

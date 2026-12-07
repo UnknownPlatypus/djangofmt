@@ -1,16 +1,13 @@
 //! Per-file rule ignores: drop selected lint rules for files matching a glob.
 //!
-//! Ruff equivalent: `ruff_linter`'s `per-file-ignores` / `CompiledPerFileIgnoreList`.
-//!
 //! Configured under `[tool.djangofmt.lint.per-file-ignores]` as a map from a glob
 //! to the rule selectors to ignore for matching files. A file's effective rule set
 //! is the global selection minus the union of every matching glob's ignored rules.
 //!
-//! Glob semantics follow ruff exactly, so config ports over unchanged: every pattern
-//! is matched both against the file's basename and against the pattern normalized to
-//! the project root, and `*` crosses `/` (`templates/*.html` also covers nested files).
-//! Ruff tests its patterns one matcher at a time; we compile each of the two families
-//! into a `GlobSet`, so match cost does not grow with the number of patterns.
+//! Every pattern is matched both against the file's basename and against the pattern
+//! normalized to the project root, and `*` crosses `/` (`templates/*.html` also covers
+//! nested files). Each of the two families compiles into one `GlobSet`, so match cost does
+//! not grow with the number of patterns.
 
 use std::path::Path;
 
@@ -151,9 +148,9 @@ mod tests {
         assert_eq!(rules("/proj/index.html"), base);
     }
 
-    /// `*` crosses `/`, as in ruff: `templates/*.html` covers nested files too.
+    /// `*` crosses `/`: `templates/*.html` covers nested files too.
     #[test]
-    fn star_crosses_separators_like_ruff() {
+    fn star_crosses_separators() {
         let pfi = ignores(&[("templates/*.html", Rule::UseHttps)]);
         let base = all_rules();
         for path in [
