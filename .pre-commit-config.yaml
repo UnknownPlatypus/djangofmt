@@ -27,24 +27,24 @@ repos:
       - id: pyupgrade
         args: [--py311-plus]
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: 25bcf95026b96e2dd3c0aec3090c3d6ef6ca2e6c  # frozen: v0.17.3
+    rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10  # frozen: v0.17.6
     hooks:
       - id: ruff-check
         args: [--fix, --exit-non-zero-on-fix]
   - repo: https://github.com/gaborbernat/simplint-pre-commit
-    rev: 24d134fa7bbda5a6fe57cc56f6cfd7bc1578cece  # frozen: v0.14.7
+    rev: 6029b8bf79137b9b745060824ecb1ca538b86337  # frozen: v0.15.0
     hooks:
       - id: simplint
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: 25bcf95026b96e2dd3c0aec3090c3d6ef6ca2e6c  # frozen: v0.17.3
+    rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10  # frozen: v0.17.6
     hooks:
       - id: ruff-format
   - repo: https://github.com/Apakottur/unref-pre-commit
-    rev: 494545485bb00c11c3326bfddc91f2733a906ed2  # frozen: v0.6.1
+    rev: 6500ade51fb317d0d2b5c2b40ec15b1ef3918b6f  # frozen: v0.6.5
     hooks:
       - id: unref
   - repo: https://github.com/crate-ci/typos
-    rev: 7f9d0819ca1c008ade73f4b41fa9d258d48f605b  # frozen: v1.51.1
+    rev: 8b391c196c2711a727fc315f8746b2257df46920  # frozen: v1.53.0
     hooks:
       - id: typos
         exclude: "^(CHANGELOG\\.md|docs/changelog\\.md)$"
@@ -56,7 +56,7 @@ repos:
           - django-stubs==5.2.9
           - jinja2==3.1.6
   - repo: https://github.com/scop/pre-commit-shfmt
-    rev: 479be5958357ba5ab65ce47172117348516860e9  # frozen: v3.14.1-1
+    rev: f610ff2b04f2e83e576ee003a985cff981e338fe  # frozen: v3.15.0-1
     hooks:
       - id: shfmt
   - repo: https://github.com/UnknownPlatypus/just-pre-commit
@@ -64,12 +64,12 @@ repos:
     hooks:
       - id: just-fmt
   - repo: https://github.com/tombi-toml/tombi-pre-commit
-    rev: 67d13bcf8d97660524276ba6716c22211aa59f3b  # frozen: v1.9.9
+    rev: 26cd0bb1497f53caf41ea4990acfca823d866cef  # frozen: v1.11.4
     hooks:
       - id: tombi-format
         exclude: ^(Cargo|uv)\.lock$
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: 06a39750ec31860bb44f2acf67182c40016cd1e7  # frozen: v1.32.0
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8  # frozen: v1.33.1
     hooks:
       - id: zizmor
         args: ["--fix"]
@@ -89,7 +89,7 @@ repos:
         files: ^\.github/workflows/
         pass_filenames: false
   - repo: https://github.com/renovatebot/pre-commit-hooks
-    rev: 265086176d1f94804899cf80d64f3c8906422d73  # frozen: 44.257.6
+    rev: 47e151e8339032a7ccf64454308158041e5516a7  # frozen: 45.20.1
     hooks:
       - id: renovate-config-validator
         args: [--strict]
@@ -104,7 +104,7 @@ repos:
       - id: jpegoptim
         args: [--strip-all, --all-progressive, --max=85, --threshold=3]
   - repo: https://github.com/trim21/dprint-pre-commit
-    rev: 1ecf0a59b6e0a73affcad2303fd2754a8993fddc  # frozen: v0.64.3.0
+    rev: a47884ff4fc2a6340116fc35058e6b0f7c74f458  # frozen: v0.65.0.0
     hooks:
       - id: dprint
         exclude: |
@@ -141,7 +141,7 @@ repos:
         types: [rust]
         pass_filenames: false
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: d1df990f871e616da38bb602a2671d5e840b9989  # frozen: 0.13.7
+    rev: a4082238db3c89d91d857df2399780762c2cdf73  # frozen: 0.13.13
     hooks:
       - id: uv-lock
       - id: uv-sync
