@@ -41,9 +41,6 @@ Write it for the template author reading the rendered docs: **what** the rule fl
 /// ## Why is this bad?
 /// Explanation of why this pattern is problematic.
 ///
-/// Optional follow-up paragraph documenting exclusions or edge cases that
-/// callers should know about (interpolated values, case sensitivity, etc.).
-///
 /// ## Example
 /// ```html
 /// <form method="put"></form>
