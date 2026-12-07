@@ -599,14 +599,11 @@ DEFAULT_TARGETS: Final[list[Project]] = [
             exclude={
                 ExcludeReason.TAG_SPANS_TEMPLATE_BLOCK: (
                     # <li> opened outside a {% if %}, closed inside it
-                    "jazzmin/templates/admin/filer/breadcrumbs.html",
                     "jazzmin/templates/admin/includes/fieldset.html",
                     "jazzmin/templates/admin/index.html",
                     "jazzmin/templates/jazzmin/widgets/select.html",
                 ),
                 ExcludeReason.INVALID_SOURCE_HTML: (
-                    # Attribute quote left open across a conditional placeholder
-                    "jazzmin/templates/admin/change_list.html",
                     "jazzmin/templates/admin_doc/view_index.html",  # Missing closing div
                 ),
             },
@@ -634,6 +631,7 @@ DEFAULT_TARGETS: Final[list[Project]] = [
                     # <div> opened and closed in separate {% if %} blocks
                     "mvp/templates/cotton/mvp/form/formset/index.html",
                     "mvp/templates/cotton/mvp/form/formset/row.html",
+                    "mvp/templates/cotton/title.html",
                 ),
             },
         ),
