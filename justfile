@@ -67,7 +67,7 @@ playground-dev: playground-wasm-build
 [group('bench')]
 setup-bench-py:
     cargo build --release -p djangofmt
-    uv sync --project ./python/benchmarks -p 3.11
+    uv sync --project ./python/benchmarks -p 3.12
     npm ci --prefix ./python/benchmarks
 
 # Run python benchmarks on a directory of templates
@@ -189,8 +189,8 @@ benchmark-git-repo repo_path:
     echo "Found $FILE_COUNT HTML files to benchmark"
 
     # 5. Setup commands
-    DEV_CMD="xargs -0 \"$DJANGOFMT_DEV\" --profile django --line-length 120 < \"$FILES_LIST\""
-    SYS_CMD="xargs -0 djangofmt --profile django --line-length 120 < \"$FILES_LIST\""
+    DEV_CMD="xargs -0 -a \"$FILES_LIST\" \"$DJANGOFMT_DEV\" --profile django --line-length 120"
+    SYS_CMD="xargs -0 -a \"$FILES_LIST\" djangofmt --profile django --line-length 120"
     # Get versions
     DEV_VERSION=$("$DJANGOFMT_DEV" --version | cut -d" " -f2)
     SYS_VERSION=$(djangofmt --version 2>/dev/null | cut -d" " -f2 || echo "not found")

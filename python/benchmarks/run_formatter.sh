@@ -7,7 +7,7 @@ find "$TARGET_DIR" -name "*.html" >/tmp/files-list
 LINE_LENGTH=${LINE_LENGTH:-120}
 
 # Setup run commands
-_XARGS_FILES="cat /tmp/files-list | xargs --max-procs=0"
+_XARGS_FILES="xargs --max-procs=0 -a /tmp/files-list"
 DJANGOFMT_CMD="$_XARGS_FILES ../../target/release/djangofmt --profile django --line-length $LINE_LENGTH --quiet"
 PRETTIER_CMD="$_XARGS_FILES ./node_modules/.bin/prettier --ignore-unknown --write --print-width $LINE_LENGTH --log-level silent"
 DJLINT_CMD="$_XARGS_FILES djlint --reformat --profile=django --max-line-length $LINE_LENGTH"
@@ -22,6 +22,7 @@ printf "  - djade: v%s\n" "$(djade --version | cut -d" " -f2)"
 printf "  - djhtml: v%s\n\n" "$(djhtml --version)"
 
 hyperfine --ignore-failure \
+	--metrics time_wall_clock,time_cpu,memory_peak_resident \
 	--prepare "$DJANGOFMT_CMD || true" \
 	"$DJANGOFMT_CMD" \
 	--prepare "$DJADE_CMD || true" \
