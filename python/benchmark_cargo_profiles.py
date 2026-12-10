@@ -277,16 +277,19 @@ def run_benchmarks(files_list_path: str) -> dict[Profile, BenchResult]:
             "--show-output",
         ]
         for profile in ALL_PROFILES:
-            cmd_str = f'"cat {files_list_path} | xargs --max-procs=0 ./target/release/djangofmt-{profile} {BENCHMARK_ARGS}"'
+            cmd_str = f'"xargs --max-procs=0 -a {files_list_path} ./target/release/djangofmt-{profile} {BENCHMARK_ARGS}"'
             benchmark_cmd.append(cmd_str)
 
         _run(" ".join(benchmark_cmd), shell=True)
 
-        results = json.loads(f.read())["results"]
+        summaries = [
+            result["summary"]["time_wall_clock"]
+            for result in json.loads(f.read())["results"]
+        ]
 
         return {
-            profile: BenchResult(result["mean"], result["stddev"])
-            for profile, result in zip(ALL_PROFILES, results, strict=True)
+            profile: BenchResult(summary["mean"], summary["stddev"])
+            for profile, summary in zip(ALL_PROFILES, summaries, strict=True)
         }
 
 
