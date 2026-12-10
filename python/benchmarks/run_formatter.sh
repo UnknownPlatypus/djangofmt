@@ -22,6 +22,7 @@ printf "  - djade: v%s\n" "$(djade --version | cut -d" " -f2)"
 printf "  - djhtml: v%s\n\n" "$(djhtml --version)"
 
 hyperfine --ignore-failure \
+	--metrics time_wall_clock,time_cpu,memory_peak_resident \
 	--prepare "$DJANGOFMT_CMD || true" \
 	"$DJANGOFMT_CMD" \
 	--prepare "$DJADE_CMD || true" \

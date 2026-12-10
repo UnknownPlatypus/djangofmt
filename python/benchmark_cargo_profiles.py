@@ -15,6 +15,10 @@ It should be provided with a file containing a list of html file to format.
 Usage:
     uv run --script python/benchmark_cargo_profiles.py --files-list /path/to/your/files-list
 
+Instruction counts need `kernel.perf_event_paranoid` <= 2.
+On hybrid Intel CPUs, pin to the performance cores (e.g. `taskset -c 0-11`),
+since the counters only cover one core type.
+
 06/03/2025 (strip=false):
 ┏━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ Profile      ┃ Build Time (s) ┃ Binary Size (MB) ┃ Wheel Size (MB) ┃ Benchmark Time Avg (ms) ┃ Benchmark Time ±σ (ms) ┃
@@ -81,6 +85,7 @@ class BuildResult(NamedTuple):
 class BenchResult(NamedTuple):
     mean: float
     stddev: float
+    instructions: float
 
 
 class CodegenUnits(enum.IntEnum):
@@ -185,6 +190,13 @@ def _sanity_checks(args: argparse.Namespace) -> None:
             )
             raise SystemExit(1)
 
+    # Fail before the long builds if hardware counters are off (perf_event_paranoid > 2)
+    _run(
+        ["hyperfine", "--runs", "1", "--metrics", "instructions", "true"],
+        capture_output=True,
+        text=True,
+    )
+
     if not CARGO_TOML_PATH.exists():
         raise FileNotFoundError(
             "Cargo.toml not found. Please run this script from your project root."
@@ -274,6 +286,8 @@ def run_benchmarks(files_list_path: str) -> dict[Profile, BenchResult]:
             str(BENCHMARK_RUNS),
             "--export-json",
             f.name,
+            "--metrics",
+            "time_wall_clock,instructions",
             "--show-output",
         ]
         for profile in ALL_PROFILES:
@@ -282,13 +296,14 @@ def run_benchmarks(files_list_path: str) -> dict[Profile, BenchResult]:
 
         _run(" ".join(benchmark_cmd), shell=True)
 
-        summaries = [
-            result["summary"]["time_wall_clock"]
-            for result in json.loads(f.read())["results"]
-        ]
+        summaries = [result["summary"] for result in json.loads(f.read())["results"]]
 
         return {
-            profile: BenchResult(summary["mean"], summary["stddev"])
+            profile: BenchResult(
+                summary["time_wall_clock"]["mean"],
+                summary["time_wall_clock"]["stddev"],
+                summary["instructions"]["mean"],
+            )
             for profile, summary in zip(ALL_PROFILES, summaries, strict=True)
         }
 
@@ -306,6 +321,7 @@ def output_rich_table(
     table.add_column("Wheel Size (MB)", justify="right")
     table.add_column("Benchmark Time Avg (ms)", justify="right")
     table.add_column("Benchmark Time ±σ (ms)", justify="right")
+    table.add_column("Instructions (M)", justify="right")
 
     # Add content
     table_data = []
@@ -319,11 +335,12 @@ def output_rich_table(
                 f"{build_info.wheel_size_mb:.2f}",
                 f"{bench_results[profile].mean * 1000:.2f}",
                 f"{bench_results[profile].stddev * 1000:.2f}",
+                f"{bench_results[profile].instructions / 1e6:.1f}",
             ]
         )
 
-    # Add rows to table, sorted by benchmark time
-    for row in sorted(table_data, key=lambda x: float(x[4])):
+    # Sort by instruction count, far less noisy than wall time
+    for row in sorted(table_data, key=lambda x: float(x[6])):
         table.add_row(*row)
 
     Console().print(table)

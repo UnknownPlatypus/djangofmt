@@ -67,7 +67,7 @@ playground-dev: playground-wasm-build
 [group('bench')]
 setup-bench-py:
     cargo build --release -p djangofmt
-    uv sync --project ./python/benchmarks -p 3.11
+    uv sync --project ./python/benchmarks -p 3.12
     npm ci --prefix ./python/benchmarks
 
 # Run python benchmarks on a directory of templates
