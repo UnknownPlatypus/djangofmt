@@ -47,6 +47,7 @@ impl Violation for EmptyAttrValue<'_> {
     }
 }
 
+/// The caller guarantees the attribute is `id` or `class`.
 pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>, element: &Element<'_>) {
     if is_cotton_component(checker, element.tag_name) {
         return;
@@ -60,10 +61,6 @@ pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>, element: &Elemen
     else {
         return;
     };
-
-    if !name.eq_ignore_ascii_case("id") && !name.eq_ignore_ascii_case("class") {
-        return;
-    }
 
     if !value_str.is_empty() {
         return;
