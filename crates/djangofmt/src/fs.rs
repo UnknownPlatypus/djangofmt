@@ -22,7 +22,7 @@ pub fn relativize_path<P: AsRef<Path>>(path: P) -> String {
 }
 
 /// Convert a path to absolute against `root`, resolving `.` and `..` lexically without
-/// touching the filesystem. Mirrors ruff's `fs::normalize_path_to`.
+/// touching the filesystem.
 pub fn normalize_path_to<P: AsRef<Path>, R: AsRef<Path>>(path: P, root: R) -> PathBuf {
     let path = path.as_ref();
     let mut normalized = if path.is_absolute() {
@@ -42,15 +42,15 @@ pub fn normalize_path_to<P: AsRef<Path>, R: AsRef<Path>>(path: P, root: R) -> Pa
     normalized
 }
 
-/// Convert a path to an absolute path, based on the cwd. Mirrors ruff's `fs::normalize_path`.
+/// Convert a path to an absolute path, based on the cwd.
 pub fn normalize_path<P: AsRef<Path>>(path: P) -> PathBuf {
     normalize_path_to(path, get_cwd())
 }
 
-/// Anchor a ruff-style glob at the (already glob-escaped) project root.
+/// Anchor a glob at the (already glob-escaped) project root.
 ///
 /// Resolves `.` and `..` lexically; absolute patterns are cleaned but kept as-is.
-/// Mirrors ruff's `GlobPath::normalize`. Shared by file discovery and per-file-ignores.
+/// Shared by file discovery and per-file-ignores.
 #[must_use]
 pub fn normalize_glob(escaped_root: &str, pattern: &str) -> String {
     normalize_path_to(pattern, escaped_root)

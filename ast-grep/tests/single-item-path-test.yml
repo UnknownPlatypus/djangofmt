@@ -1,0 +1,18 @@
+id: single-item-path
+valid:
+  - |
+    mod settings;
+    pub use settings::{LintConfiguration, Settings};
+  - |
+    pub mod settings;
+    pub use other::settings::Settings;
+invalid:
+  - |
+    pub mod settings;
+    pub use settings::{LintConfiguration, Settings};
+  - |
+    pub mod fix;
+    pub use fix::apply::apply_fixes;
+  - |
+    pub mod rule_set;
+    pub use crate::rule_set::RuleSet;

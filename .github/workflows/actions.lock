@@ -16,6 +16,7 @@ workflows:
         - 'swatinem/rust-cache@v2.9.3'
     '.github/workflows/pr-comment-ecosystem.yml':
         - 'dawidd6/action-download-artifact@v28'
+    '.github/workflows/pr-title.yml': []
     '.github/workflows/publish-playground-and-docs.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'

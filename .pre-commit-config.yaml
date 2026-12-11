@@ -145,11 +145,10 @@ repos:
     hooks:
       - id: uv-lock
       - id: uv-sync
-  - repo: local
+  - repo: https://github.com/boidolr/ast-grep-pre-commit
+    rev: c0d74f483c613beb32e530be5623c8608526ceb3  # frozen: 0.51.3
     hooks:
-      - id: single-item-path
-        name: "no `pub use` of a `pub mod` (item reachable via two paths)"
-        language: pygrep
-        entry: '^pub mod (\w+);.*^pub use (crate::|self::)?\1::'
-        args: [--multiline]
-        types: [rust]
+      - id: ast-grep
+      - id: ast-grep-rule-tests
+        args: ["--skip-snapshot-tests"]
+        files: ^(sgconfig\.yml|ast-grep/)

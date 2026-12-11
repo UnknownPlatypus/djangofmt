@@ -93,9 +93,8 @@ pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>, element: &Elemen
     };
     // Browsers strip surrounding ASCII whitespace when resolving URL attributes.
     let value = value_str.trim_ascii();
-    // Only literal text can be judged: the prefix tells a route from a value that may resolve
-    // anywhere (`{{ url }}`), the tail tells a route (`/items/{{ pk }}/`) from a file
-    // (`/img/{{ name }}.png`).
+    // The literal prefix tells a route from a value that may resolve anywhere (`{{ url }}`),
+    // the tail a route (`/items/{{ pk }}/`) from a file (`/img/{{ name }}.png`).
     let (prefix, tail) = literal_ends(value);
     if is_hardcoded_internal_path(prefix) && !last_segment_has_dot(tail) {
         checker.report_diagnostic(
@@ -171,9 +170,8 @@ fn is_hardcoded_internal_path(value: &str) -> bool {
         return false;
     }
 
-    // A value pointing at a file — its last path segment carries an extension (`/favicon.ico`,
-    // `/assets/app.js`, `logo.png`) — is a static asset served via `{% static %}`, not a named
-    // route. This holds for root-relative and relative paths alike.
+    // A last path segment with an extension (`/favicon.ico`, `logo.png`) is a static asset
+    // served via `{% static %}`, not a named route, for relative paths too.
     if last_segment_has_dot(value) {
         return false;
     }

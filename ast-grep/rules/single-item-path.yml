@@ -1,0 +1,21 @@
+id: single-item-path
+language: rust
+severity: error
+message: "`pub use` of a `pub mod` makes its items reachable through two paths: make the module private."
+rule:
+  pattern: pub mod $M;
+  precedes:
+    stopBy: end
+    kind: use_declaration
+    regex: ^pub use
+    has:
+      stopBy: end
+      kind: identifier
+      pattern: $M
+      any:
+        - inside: { field: path, kind: scoped_identifier }
+        - inside: { field: path, kind: scoped_use_list }
+        - inside:
+            field: name
+            kind: scoped_identifier
+            has: { field: path, regex: ^(crate|self)$ }

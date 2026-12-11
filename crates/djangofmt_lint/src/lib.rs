@@ -180,8 +180,8 @@ fn check_rules(
     settings: &Settings,
     path: Option<&Path>,
 ) -> Vec<LintDiagnostic> {
-    // Like ruff skips its AST rules on a file with syntax errors, a quarantined file
-    // only gets the rules on ignore comments: its leading comment is all that parsed.
+    // A quarantined file only gets the rules on ignore comments:
+    // its leading comment is all that parsed.
     let quarantine_settings = quarantined.then(|| Settings {
         rules: QUARANTINE_RULES
             .into_iter()
@@ -217,7 +217,6 @@ fn check_rules(
 /// [`parse`], falling back to the leading comment alone when that comment quarantines
 /// a file that does not parse.
 ///
-/// The lint equivalent of ruff still running its `noqa` rules on a file with syntax errors.
 /// The AST then borrows a prefix of the file, so spans and fixes stay valid against the whole of it.
 pub(crate) fn parse_or_quarantine<'a>(
     source: &'a str,

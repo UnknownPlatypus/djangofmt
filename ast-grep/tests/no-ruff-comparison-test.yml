@@ -1,0 +1,7 @@
+id: no-ruff-comparison
+valid:
+  - "// A quarantined file still runs its comment rules."
+  - "// See https://github.com/astral-sh/ruff/issues/1"
+invalid:
+  - "// Like ruff's gate on `check_noqa`: there is something to silence, or a rule on the comments is on."
+  - "/// The lint equivalent of ruff still running its `noqa` rules on a file with syntax errors."

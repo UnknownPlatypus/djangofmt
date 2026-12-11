@@ -1,0 +1,27 @@
+# Branches are squash-merged under the PR title, and git-cliff builds the changelog from it,
+# dropping any title without a type it parses (`filter_unconventional` in pyproject.toml).
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, reopened]
+
+permissions: {}
+
+jobs:
+  conventional-prefix:
+    name: "Conventional-commit prefix"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # pre-commit.ci's `[pre-commit.ci] pre-commit autoupdate` stays out of the changelog on purpose.
+    if: ${{ github.event.pull_request.user.type != 'Bot' }}
+    steps:
+      - name: Check the PR title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          re='^(feat|fix|docs?|perf|refactor|style|test|chore|ci|revert)(\([^()]+\))?!?: [^ ]'
+          if [[ ! $TITLE =~ $re ]]; then
+            echo "::error::git-cliff drops \"$TITLE\" from the changelog. Start the title with feat, fix, docs, perf, refactor, style, test, chore, ci or revert, e.g. 'feat(lint): Add ...'."
+            exit 1
+          fi

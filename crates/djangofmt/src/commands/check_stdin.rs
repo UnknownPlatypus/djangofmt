@@ -11,7 +11,7 @@ use crate::resolver::{ResolvedDiscoveryConfig, is_force_excluded};
 
 /// Run the linter over a single template, read from `stdin`.
 pub fn check_stdin(cli: &CheckCommand) -> Result<ExitStatus> {
-    // Like ruff, normalize to an absolute path so it lines up with the discovered files
+    // Normalize to an absolute path so it lines up with the discovered files
     // that `per-file-ignores` globs are anchored against.
     let stdin_filename = cli.stdin_filename.as_deref().map(normalize_path);
     let stdin_filename = stdin_filename.as_deref();

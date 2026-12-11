@@ -1,0 +1,20 @@
+id: comment-length
+valid:
+  - |
+    // Two lines,
+    // at most.
+  - |
+    /// Doc comments are the generated docs.
+    /// They run
+    /// as long as needed.
+  - |
+    const S: &str = r"
+    // inside a string
+    // inside a string
+    // inside a string
+    ";
+invalid:
+  - |
+    // jemalloc is the allocator the CLI ships with,
+    // so the benchmarks measure what users get.
+    // The system allocator would skew the comparison.
