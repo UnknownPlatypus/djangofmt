@@ -1,0 +1,21 @@
+---
+source: crates/djangofmt_lint/tests/check/main.rs
+---
+
+  × Text is not marked for translation
+   ╭─[tests/check/untranslated_text/untranslated_text_loaded.invalid.html:1:5]
+ 1 │ <h1>Welcome</h1>
+   ·     ───┬───
+   ·        ╰── here
+ 2 │ {% load i18n static %}
+   ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+   ╭─[tests/check/untranslated_text/untranslated_text_loaded.invalid.html:4:5]
+ 3 │ <!-- Loaded from here on -->
+ 4 │ <h1>Welcome</h1>
+   ·     ───┬───
+   ·        ╰── here
+   ╰────
+  help: Wrap it in `{% translate %}`

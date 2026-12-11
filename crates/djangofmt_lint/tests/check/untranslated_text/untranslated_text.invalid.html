@@ -1,0 +1,46 @@
+<!-- Text -->
+<h1>Welcome</h1>
+<title>My site</title>
+<p>Tom &amp; Jerry</p>
+{% if cond %}Hello{% endif %}
+
+<!-- Whitespace around the text stays outside the tag, whitespace inside collapses -->
+<h1>
+  Welcome
+  home
+</h1>
+
+<!-- Strings the translate tag holds in other quotes, or cannot hold -->
+<p>Say "hi" to the team</p>
+<p>Say "it's fine"</p>
+<p>Get 100%} off</p>
+<p>Path is C:\temp</p>
+
+<!-- Text next to a variable is one sentence -->
+<p>Hello {{ name }}, you have {{ count }} messages</p>
+<p>From {{ user.name }} to {{ other.name }}, signed {{ user.name }}</p>
+<p>Total: {{ total | floatformat:2 }} per month</p>
+
+<!-- A comment or a tag ends the sentence -->
+<p>Price: {# unit pending #}{{ price }}</p>
+<form>{% csrf_token %}Submit now</form>
+Foo<script>alert('Foo');</script>Bar
+
+<!-- No fix: the expression has no name to bind -->
+<p>Version {{ "1.0"|upper }}</p>
+<p>First: {{ items.0 }}</p>
+
+<!-- Attributes -->
+<img src="cat.jpg" alt="A cat">
+<a title='Home page'>{{ x }}</a>
+<input placeholder="Search">
+<button aria-label="Close">{{ icon }}</button>
+<!-- Regression: amandasaurus/django-template-i18n-lint #17 — flag only the value, not attr boundaries -->
+<input type="submit" value="Confirm" class="btn btn-danger" />
+<img src="pals.jpg" alt="John's 'best' friend">
+
+<!-- No fix: an unquoted value, and strings the translate tag cannot hold -->
+<img src=foo.jpg alt=Photo>
+<input placeholder="100%} left">
+<img src="two.jpg" alt="line one
+line two">

@@ -1,0 +1,12 @@
+---
+source: crates/djangofmt_lint/tests/check/main.rs
+---
+
+  × Text is not marked for translation
+   ╭─[tests/check/untranslated_text/untranslated_text_load.invalid.html:5:24]
+ 4 │ 
+ 5 │ {% block content %}<h1>Welcome</h1>{% endblock content %}
+   ·                        ───┬───
+   ·                           ╰── here
+   ╰────
+  help: Wrap it in `{% translate %}`

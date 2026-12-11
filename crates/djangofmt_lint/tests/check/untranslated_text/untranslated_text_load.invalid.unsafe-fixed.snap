@@ -1,0 +1,9 @@
+---
+source: crates/djangofmt_lint/tests/check/main.rs
+---
+{% extends "base.html" %}
+
+{% load i18n %}
+{% load static %}
+
+{% block content %}<h1>{% translate "Welcome" %}</h1>{% endblock content %}

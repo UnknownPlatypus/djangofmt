@@ -1,0 +1,8 @@
+---
+source: crates/djangofmt_lint/tests/check/main.rs
+---
+{% load i18n %}
+<h1>{% translate "Welcome" %}</h1>
+{% load i18n static %}
+<!-- Loaded from here on -->
+<h1>{% translate "Welcome" %}</h1>

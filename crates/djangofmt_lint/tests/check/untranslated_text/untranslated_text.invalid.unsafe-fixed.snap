@@ -1,0 +1,49 @@
+---
+source: crates/djangofmt_lint/tests/check/main.rs
+---
+{% load i18n %}
+<!-- Text -->
+<h1>{% translate "Welcome" %}</h1>
+<title>{% translate "My site" %}</title>
+<p>{% translate "Tom &amp; Jerry" %}</p>
+{% if cond %}{% translate "Hello" %}{% endif %}
+
+<!-- Whitespace around the text stays outside the tag, whitespace inside collapses -->
+<h1>
+  {% translate "Welcome home" %}
+</h1>
+
+<!-- Strings the translate tag holds in other quotes, or cannot hold -->
+<p>{% translate 'Say "hi" to the team' %}</p>
+<p>{% blocktranslate trimmed %}Say "it's fine"{% endblocktranslate %}</p>
+<p>{% blocktranslate trimmed %}Get 100%} off{% endblocktranslate %}</p>
+<p>{% blocktranslate trimmed %}Path is C:\temp{% endblocktranslate %}</p>
+
+<!-- Text next to a variable is one sentence -->
+<p>{% blocktranslate trimmed %}Hello {{ name }}, you have {{ count }} messages{% endblocktranslate %}</p>
+<p>{% blocktranslate trimmed with name=user.name name_2=other.name %}From {{ name }} to {{ name_2 }}, signed {{ name }}{% endblocktranslate %}</p>
+<p>{% blocktranslate trimmed with total=total|floatformat:2 %}Total: {{ total }} per month{% endblocktranslate %}</p>
+
+<!-- A comment or a tag ends the sentence -->
+<p>{% translate "Price:" %} {# unit pending #}{{ price }}</p>
+<form>{% csrf_token %}{% translate "Submit now" %}</form>
+{% translate "Foo" %}<script>alert('Foo');</script>{% translate "Bar" %}
+
+<!-- No fix: the expression has no name to bind -->
+<p>Version {{ "1.0"|upper }}</p>
+<p>First: {{ items.0 }}</p>
+
+<!-- Attributes -->
+<img src="cat.jpg" alt="{% translate 'A cat' %}">
+<a title='{% translate "Home page" %}'>{{ x }}</a>
+<input placeholder="{% translate 'Search' %}">
+<button aria-label="{% translate 'Close' %}">{{ icon }}</button>
+<!-- Regression: amandasaurus/django-template-i18n-lint #17 — flag only the value, not attr boundaries -->
+<input type="submit" value="{% translate 'Confirm' %}" class="btn btn-danger" />
+<img src="pals.jpg" alt="{% translate "John's 'best' friend" %}">
+
+<!-- No fix: an unquoted value, and strings the translate tag cannot hold -->
+<img src=foo.jpg alt=Photo>
+<input placeholder="100%} left">
+<img src="two.jpg" alt="line one
+line two">

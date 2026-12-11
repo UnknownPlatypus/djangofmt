@@ -8,6 +8,7 @@ use miette::SourceSpan;
 use smallvec::SmallVec;
 
 use crate::django_version::DjangoVersion;
+use crate::fix::Edit;
 use crate::lint_context::{DiagnosticGuard, LintContext};
 use crate::registry::Rule;
 use crate::rules;
@@ -24,6 +25,11 @@ pub struct Checker<'a> {
     block_names: SmallVec<[&'a str; 8]>,
     /// Inside a Jinja `{% raw %}` body, where template tags are literal text.
     in_raw: bool,
+    /// Inside a body `untranslated-text` leaves alone: a raw text or code element, a
+    /// `{% blocktranslate %}` block, or a block the parser keeps as text.
+    in_untranslatable: bool,
+    /// The edit loading `i18n`, until a `{% load i18n %}` is visited.
+    i18n_load: Option<Edit>,
 }
 
 impl<'a> Checker<'a> {
@@ -33,6 +39,8 @@ impl<'a> Checker<'a> {
             context,
             block_names: SmallVec::new_const(),
             in_raw: false,
+            in_untranslatable: false,
+            i18n_load: None,
         }
     }
 
@@ -59,6 +67,12 @@ impl<'a> Checker<'a> {
     #[must_use]
     pub fn block_names(&self) -> &[&'a str] {
         &self.block_names
+    }
+
+    /// The edit loading `i18n`, for a fix that adds a translation tag where it is not loaded yet.
+    #[must_use]
+    pub fn i18n_load(&self) -> Option<Edit> {
+        self.i18n_load.clone()
     }
 
     /// Compute the byte offset of a string slice within the source.
@@ -117,13 +131,31 @@ impl<'a> Checker<'a> {
             rules::style::missing_doctype::check(self, root);
         }
 
-        for node in &root.children {
-            self.visit_node(node);
+        if self.is_rule_enabled(Rule::UntranslatedText) && self.is_django() {
+            self.i18n_load = Some(rules::pedantic::untranslated_text::load_i18n_edit(
+                self, root,
+            ));
         }
+
+        self.visit_children(&root.children);
 
         // Cross-node finalize: now that every `{% block %}` has been recorded, flag duplicates.
         if self.is_rule_enabled(Rule::DuplicateBlockName) {
             rules::correctness::duplicate_block_name::check(self);
+        }
+    }
+
+    fn visit_children(&mut self, children: &[Node<'a>]) {
+        let check_text = self.is_rule_enabled(Rule::UntranslatedText)
+            && self.is_django()
+            && !self.in_untranslatable;
+        let mut checked = 0;
+        for (index, child) in children.iter().enumerate() {
+            if check_text && index == checked {
+                checked +=
+                    rules::pedantic::untranslated_text::check_text(self, &children[index..]).max(1);
+            }
+            self.visit_node(child);
         }
     }
 
@@ -196,14 +228,20 @@ impl<'a> Checker<'a> {
                     rules::style::same_file_partial_include::check(self, tag, path);
                 }
             }
-            "load"
+            "load" => {
                 if self.is_rule_enabled(Rule::DeprecatedStaticLibrary)
                     && self.is_django()
                     && self
                         .target_version()
-                        .is_some_and(|version| version >= DjangoVersion::new(2, 1)) =>
-            {
-                rules::suspicious::deprecated_static_library::check(self, tag);
+                        .is_some_and(|version| version >= DjangoVersion::new(2, 1))
+                {
+                    rules::suspicious::deprecated_static_library::check(self, tag);
+                }
+                if self.i18n_load.is_some()
+                    && tag.content.split(dtl::is_space).any(|bit| bit == "i18n")
+                {
+                    self.i18n_load = None;
+                }
             }
             _ => {}
         }
@@ -246,15 +284,19 @@ impl<'a> Checker<'a> {
             self.visit_attribute(attr, element);
         }
 
-        for child in &element.children {
-            self.visit_node(child);
-        }
-
         // The parser keeps these bodies as raw text, but Django still reads the tags in them.
-        if ["script", "style", "pre", "textarea"]
+        let is_raw_text = ["script", "style", "pre", "textarea"]
             .iter()
-            .any(|tag| element.tag_name.eq_ignore_ascii_case(tag))
-        {
+            .any(|tag| element.tag_name.eq_ignore_ascii_case(tag));
+
+        let outer_untranslatable = self.in_untranslatable;
+        self.in_untranslatable |= is_raw_text
+            || (self.is_rule_enabled(Rule::UntranslatedText)
+                && rules::pedantic::untranslated_text::is_code_element(element.tag_name));
+        self.visit_children(&element.children);
+        self.in_untranslatable = outer_untranslatable;
+
+        if is_raw_text {
             for child in &element.children {
                 if let NodeKind::Text(text) = &child.kind {
                     self.record_text_block_names(text.raw);
@@ -301,6 +343,13 @@ impl<'a> Checker<'a> {
             rules::suspicious::use_https::check(self, attr);
         }
 
+        if self.is_rule_enabled(Rule::UntranslatedText)
+            && self.is_django()
+            && !self.in_untranslatable
+        {
+            rules::pedantic::untranslated_text::check_attr(self, attr, element);
+        }
+
         if element.tag_name.eq_ignore_ascii_case("form") {
             if self.is_rule_enabled(Rule::UppercaseFormMethod) {
                 rules::style::uppercase_form_method::check(self, attr);
@@ -319,15 +368,15 @@ impl<'a> Checker<'a> {
 
     fn visit_jinja_block(&mut self, block: &JinjaBlock<'a, Node<'a>>) {
         let outer_raw = self.in_raw;
+        let outer_untranslatable = self.in_untranslatable;
         self.visit_opener(block);
         for item in &block.body {
             if let JinjaTagOrChildren::Children(children) = item {
-                for child in children {
-                    self.visit_node(child);
-                }
+                self.visit_children(children);
             }
         }
         self.in_raw = outer_raw;
+        self.in_untranslatable = outer_untranslatable;
     }
 
     /// Shared by both block visitors, which differ only in how they visit children.
@@ -348,6 +397,10 @@ impl<'a> Checker<'a> {
         if self.is_rule_enabled(Rule::EndblockLabel) {
             rules::style::endblock_label::check(self, block, name);
         }
+        self.in_untranslatable |= matches!(
+            name,
+            "blocktranslate" | "blocktrans" | "comment" | "verbatim" | "cotton:verbatim"
+        );
         // Django has no `raw` tag; only Jinja parses one into a block.
         self.in_raw = !self.is_django() && name == "raw";
     }
@@ -365,6 +418,7 @@ impl<'a> Checker<'a> {
         element: &Element<'a>,
     ) {
         let outer_raw = self.in_raw;
+        let outer_untranslatable = self.in_untranslatable;
         self.visit_opener(block);
         for item in &block.body {
             if let JinjaTagOrChildren::Children(children) = item {
@@ -374,6 +428,7 @@ impl<'a> Checker<'a> {
             }
         }
         self.in_raw = outer_raw;
+        self.in_untranslatable = outer_untranslatable;
     }
 }
 

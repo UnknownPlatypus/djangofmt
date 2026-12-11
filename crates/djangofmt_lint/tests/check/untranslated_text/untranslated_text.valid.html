@@ -1,0 +1,43 @@
+<!-- Already translated -->
+<b>{% trans 'Foo' %}</b>
+<b>{% translate "Foo" %}</b>
+{% blocktrans with name=user.name %}Hello {{ name }}{% endblocktrans %}
+{% blocktranslate %}Text with a <b title="Tooltip">nested</b> element{% endblocktranslate %}
+{% blocktranslate trimmed count counter=list|length %}
+There is {{ counter }} object.
+{% plural %}
+There are {{ counter }} objects.
+{% endblocktranslate %}
+
+<!-- Blocks Django does not render, or renders as written -->
+{% comment %}Draft copy, do not translate{% endcomment %}
+{% verbatim %}<p>Hello {{ vue_binding }}</p>{% endverbatim %}
+<div {% verbatim %}title="Raw tooltip"{% endverbatim %}></div>
+
+<!-- Raw text elements -->
+<script>alert('Untranslated alert');</script>
+<style>.foo { content: "hi"; }</style>
+<pre>raw <span>nested</span> text with {{ var }}</pre>
+<textarea>default content</textarea>
+<code>manage.py migrate</code>
+
+<!-- Tags, comments and interpolations alone -->
+{% csrf_token %}
+{# a template comment #}
+<p>{{ user.name }}</p>
+
+<!-- No letters -->
+<b>123.456,789</b>
+<span>&times; &#8212; &#x2014; · %</span>
+<p>{{ price }} / {{ total }}</p>
+
+<!-- Attribute values holding template syntax -->
+<img alt="{{ photo_description }}">
+<input placeholder="{% trans 'Search' %}">
+
+<!-- Attributes that are not shown to the user -->
+<a href="/about" class="nav-link">{{ label }}</a>
+<!-- Regression: amandasaurus/django-template-i18n-lint PR #28 — valued data-* attributes are not scanned -->
+<div data-id="card">{{ body }}</div>
+<input type="text" value="John">
+<input type="{{ input_type }}" value="Go">
