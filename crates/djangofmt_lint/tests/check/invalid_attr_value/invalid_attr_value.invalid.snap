@@ -127,5 +127,34 @@ source: crates/djangofmt_lint/tests/check/main.rs
  38 │ <input inputmode="phone">
     ·                   ──┬──
     ·                     ╰── here
+ 39 │ 
     ╰────
   help: Use one of: decimal, email, none, numeric, search, tel, text, url
+
+  × Invalid value `get&post` for attribute `method`
+    ╭─[tests/check/invalid_attr_value/invalid_attr_value.invalid.html:41:15]
+ 40 │ <!-- Bare `&` is not a character reference -->
+ 41 │ <form method="get&post">Submit</form>
+    ·               ────┬───
+    ·                   ╰── here
+ 42 │ 
+    ╰────
+  help: Use one of: dialog, get, post
+
+  × Invalid value `bogus` for attribute `crossorigin`
+    ╭─[tests/check/invalid_attr_value/invalid_attr_value.invalid.html:44:36]
+ 43 │ <!-- Conditional applicability attributes still enforce their enum -->
+ 44 │ <script src="/app.js" crossorigin="bogus"></script>
+    ·                                    ──┬──
+    ·                                      ╰── here
+ 45 │ <a href="/" referrerpolicy="bogus">Home</a>
+    ╰────
+  help: Use one of: "", anonymous, use-credentials
+
+  × Invalid value `bogus` for attribute `referrerpolicy`
+    ╭─[tests/check/invalid_attr_value/invalid_attr_value.invalid.html:45:29]
+ 44 │ <script src="/app.js" crossorigin="bogus"></script>
+ 45 │ <a href="/" referrerpolicy="bogus">Home</a>
+    ·                             ──┬──
+    ·                               ╰── here
+    ╰────

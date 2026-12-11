@@ -36,3 +36,10 @@
 
 <!-- As many keywords as the help lists -->
 <input inputmode="phone">
+
+<!-- Bare `&` is not a character reference -->
+<form method="get&post">Submit</form>
+
+<!-- Conditional applicability attributes still enforce their enum -->
+<script src="/app.js" crossorigin="bogus"></script>
+<a href="/" referrerpolicy="bogus">Home</a>

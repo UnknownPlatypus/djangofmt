@@ -42,12 +42,10 @@ pub fn main(args: &Args) -> Result<()> {
 
 #[derive(Default)]
 struct Tables<'a> {
-    /// Static name to its keywords.
-    statics: BTreeMap<String, Vec<&'a str>>,
-    /// Attribute to tag to the static holding its keywords on that element.
-    attrs: BTreeMap<&'a str, BTreeMap<&'a str, String>>,
-    /// The static of each enum in `#HTMLGlobalAttrs`.
-    globals: BTreeMap<&'a str, String>,
+    /// Attribute to tag to its keywords on that element.
+    attrs: BTreeMap<&'a str, BTreeMap<&'a str, Vec<&'a str>>>,
+    /// Enum attributes in `#HTMLGlobalAttrs` and their keywords.
+    globals: BTreeMap<&'a str, Vec<&'a str>>,
     /// Elements that take every `#HTMLGlobalAttrs` attribute.
     global_tags: BTreeSet<&'a str>,
 }
@@ -61,8 +59,7 @@ impl<'a> Tables<'a> {
         let html_globals = categories.get(HTML_GLOBAL_ATTRS).and_then(Value::as_object);
         for (name, attr) in html_globals.into_iter().flatten() {
             if let Some(keywords) = keywords(attr)? {
-                let static_name = tables.register(name, &keywords)?;
-                tables.globals.insert(name, static_name);
+                tables.globals.insert(name, keywords);
                 tables.attrs.entry(name).or_default();
             }
         }
@@ -75,7 +72,6 @@ impl<'a> Tables<'a> {
             if tag.contains(':') {
                 continue;
             }
-            // Attribute to the name its static would take and its keywords, if an enum.
             let mut element_attrs = BTreeMap::new();
             for (category, selection) in element["globalAttrs"].as_object().into_iter().flatten() {
                 let whole_category = selection.as_bool() == Some(true);
@@ -89,18 +85,22 @@ impl<'a> Tables<'a> {
                         .as_array()
                         .is_some_and(|names| names.iter().any(|n| n.as_str() == Some(name)));
                     if whole_category || listed {
-                        element_attrs.insert(name.as_str(), (name.clone(), keywords(attr)?));
+                        element_attrs.insert(name.as_str(), keywords(attr)?);
                     }
                 }
             }
             for (name, attr) in element["attributes"].as_object().into_iter().flatten() {
-                // An entry that only documents the attribute keeps the global definition.
-                if attr.get("type").is_none() && attr.get("condition").is_none() {
+                // An entry without a `type` (docs or applicability condition) keeps the global enum.
+                if attr.get("type").is_none() {
                     continue;
                 }
-                element_attrs.insert(name.as_str(), (format!("{tag}_{name}"), keywords(attr)?));
+                // `http-equiv` is extensible via WHATWG pragma extensions (e.g. `content-language`).
+                if tag == "meta" && name == "http-equiv" {
+                    continue;
+                }
+                element_attrs.insert(name.as_str(), keywords(attr)?);
             }
-            for (name, (static_name, keywords)) in element_attrs {
+            for (name, keywords) in element_attrs {
                 let Some(keywords) = keywords else {
                     ensure!(
                         !tables.global_tags.contains(tag) || !tables.globals.contains_key(name),
@@ -108,40 +108,42 @@ impl<'a> Tables<'a> {
                     );
                     continue;
                 };
-                let static_name = tables.register(&static_name, &keywords)?;
-                tables
-                    .attrs
-                    .entry(name)
-                    .or_default()
-                    .insert(tag, static_name);
+                tables.attrs.entry(name).or_default().insert(tag, keywords);
             }
         }
         Ok(tables)
     }
 
-    /// Name the static holding `keywords`, failing when another definition already took the name.
-    fn register(&mut self, name: &str, keywords: &[&'a str]) -> Result<String> {
-        let name = name.to_ascii_uppercase().replace(['-', ':'], "_");
-        if let Some(previous) = self.statics.insert(name.clone(), keywords.to_vec()) {
-            ensure!(
-                previous == keywords,
-                "two definitions would be named `{name}`"
-            );
-        }
-        Ok(name)
-    }
-
     fn render(&self, version: &str, copyright: &str) -> String {
+        let mut statics: BTreeMap<String, &[&'a str]> = BTreeMap::new();
         let mut rows = String::new();
         for (name, tags) in &self.attrs {
+            let global_keywords = self.globals.get(name);
+            let mut all_keywords = global_keywords.into_iter().chain(tags.values());
+            let shared = tags.len() > 1
+                && all_keywords
+                    .next()
+                    .is_none_or(|first| all_keywords.all(|kw| kw == first));
+            let global = global_keywords.map_or_else(
+                || "None".to_owned(),
+                |keywords| {
+                    let static_name = const_name(name);
+                    statics.insert(static_name.clone(), keywords);
+                    format!("Some({static_name})")
+                },
+            );
             let elements: Vec<_> = tags
                 .iter()
-                .map(|(tag, static_name)| format!("({tag:?}, {static_name})"))
+                .map(|(tag, keywords)| {
+                    let static_name = if shared {
+                        const_name(name)
+                    } else {
+                        const_name(&format!("{tag}_{name}"))
+                    };
+                    statics.insert(static_name.clone(), keywords);
+                    format!("({tag:?}, {static_name})")
+                })
                 .collect();
-            let global = self.globals.get(name).map_or_else(
-                || "None".to_owned(),
-                |static_name| format!("Some({static_name})"),
-            );
             let _ = writeln!(
                 rows,
                 "Attr {{ name: {name:?}, elements: &[{}], global: {global} }},",
@@ -159,22 +161,23 @@ impl<'a> Tables<'a> {
              pub static HTML_GLOBAL_ATTR_TAGS: &[&str] = &{:?};\n\n",
             self.global_tags.iter().collect::<Vec<_>>()
         );
-        for (name, keywords) in &self.statics {
+        for (name, keywords) in &statics {
             let _ = writeln!(output, "pub static {name}: &[&str] = &{keywords:?};");
         }
         output
     }
 }
 
-/// The keywords of `attr`, when it is an enum that applies unconditionally.
+fn const_name(name: &str) -> String {
+    name.to_ascii_uppercase().replace(['-', ':'], "_")
+}
+
+/// The keywords of `attr`, when it is a fixed enum (not a union or conditional type array).
 fn keywords(attr: &Value) -> Result<Option<Vec<&str>>> {
     let ty = &attr["type"];
     let Some(values) = ty["enum"].as_array() else {
         return Ok(None);
     };
-    if attr.get("condition").is_some() {
-        return Ok(None);
-    }
     let mut values = values
         .iter()
         .map(|value| value.as_str().context("enum value is not a string"))

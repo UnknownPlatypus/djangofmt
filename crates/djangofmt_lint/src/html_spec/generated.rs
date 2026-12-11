@@ -27,8 +27,18 @@ pub static ATTRS: &[Attr] = &[
         global: Some(AUTOCORRECT),
     },
     Attr {
+        name: "charset",
+        elements: &[("meta", META_CHARSET)],
+        global: None,
+    },
+    Attr {
         name: "closedby",
         elements: &[("dialog", DIALOG_CLOSEDBY)],
+        global: None,
+    },
+    Attr {
+        name: "colorspace",
+        elements: &[("input", INPUT_COLORSPACE)],
         global: None,
     },
     Attr {
@@ -42,6 +52,7 @@ pub static ATTRS: &[Attr] = &[
             ("audio", CROSSORIGIN),
             ("img", CROSSORIGIN),
             ("link", CROSSORIGIN),
+            ("script", CROSSORIGIN),
             ("video", CROSSORIGIN),
         ],
         global: None,
@@ -77,6 +88,7 @@ pub static ATTRS: &[Attr] = &[
             ("iframe", FETCHPRIORITY),
             ("img", FETCHPRIORITY),
             ("link", FETCHPRIORITY),
+            ("script", FETCHPRIORITY),
         ],
         global: None,
     },
@@ -127,12 +139,27 @@ pub static ATTRS: &[Attr] = &[
     },
     Attr {
         name: "popovertargetaction",
-        elements: &[("button", BUTTON_POPOVERTARGETACTION)],
+        elements: &[
+            ("button", POPOVERTARGETACTION),
+            ("input", POPOVERTARGETACTION),
+        ],
         global: None,
     },
     Attr {
         name: "preload",
         elements: &[("audio", PRELOAD), ("video", PRELOAD)],
+        global: None,
+    },
+    Attr {
+        name: "referrerpolicy",
+        elements: &[
+            ("a", REFERRERPOLICY),
+            ("area", REFERRERPOLICY),
+            ("iframe", REFERRERPOLICY),
+            ("img", REFERRERPOLICY),
+            ("link", REFERRERPOLICY),
+            ("script", REFERRERPOLICY),
+        ],
         global: None,
     },
     Attr {
@@ -311,7 +338,6 @@ pub static AREA_SHAPE: &[&str] = &["circle", "default", "poly", "rect"];
 pub static AUTOCAPITALIZE: &[&str] = &["characters", "none", "off", "on", "sentences", "words"];
 pub static AUTOCORRECT: &[&str] = &["", "off", "on"];
 pub static BDO_DIR: &[&str] = &["ltr", "rtl"];
-pub static BUTTON_POPOVERTARGETACTION: &[&str] = &["hide", "show", "toggle"];
 pub static BUTTON_TYPE: &[&str] = &["button", "reset", "submit"];
 pub static CONTENTEDITABLE: &[&str] = &["", "false", "plaintext-only", "true"];
 pub static CROSSORIGIN: &[&str] = &["", "anonymous", "use-credentials"];
@@ -339,6 +365,7 @@ pub static IMG_DECODING: &[&str] = &["async", "auto", "sync"];
 pub static INPUTMODE: &[&str] = &[
     "decimal", "email", "none", "numeric", "search", "tel", "text", "url",
 ];
+pub static INPUT_COLORSPACE: &[&str] = &["display-p3", "limited-srgb"];
 pub static INPUT_TYPE: &[&str] = &[
     "button",
     "checkbox",
@@ -364,9 +391,22 @@ pub static INPUT_TYPE: &[&str] = &[
     "week",
 ];
 pub static LOADING: &[&str] = &["eager", "lazy"];
+pub static META_CHARSET: &[&str] = &["utf-8"];
 pub static OL_TYPE: &[&str] = &["1", "a", "A", "i", "I"];
 pub static POPOVER: &[&str] = &["", "auto", "hint", "manual"];
+pub static POPOVERTARGETACTION: &[&str] = &["hide", "show", "toggle"];
 pub static PRELOAD: &[&str] = &["", "auto", "metadata", "none"];
+pub static REFERRERPOLICY: &[&str] = &[
+    "",
+    "no-referrer",
+    "no-referrer-when-downgrade",
+    "origin",
+    "origin-when-cross-origin",
+    "same-origin",
+    "strict-origin",
+    "strict-origin-when-cross-origin",
+    "unsafe-url",
+];
 pub static SPELLCHECK: &[&str] = &["", "false", "true"];
 pub static TEMPLATE_SHADOWROOTMODE: &[&str] = &["closed", "open"];
 pub static TEMPLATE_SHADOWROOTSLOTASSIGNMENT: &[&str] = &["manual", "named"];

@@ -74,7 +74,6 @@ impl Violation for InvalidAttrValue<'_> {
 }
 
 /// Check a single attribute for a value outside its keywords.
-#[inline]
 pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>, element: &Element<'_>) {
     let NativeAttribute {
         name,
@@ -84,16 +83,42 @@ pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>, element: &Elemen
     else {
         return;
     };
-    if let Some(keywords) = html_spec::keywords(element.tag_name, name) {
-        check_value(checker, name, value, keywords);
+    if let Some(candidate) = html_spec::candidate(name) {
+        check_candidate(checker, candidate, element.tag_name, name, value);
     }
 }
 
-/// Few attributes take keywords, so this stays out of the path every attribute goes through.
+/// Out of line so the common non-keyword attribute path needs no stack frame.
+#[inline(never)]
+fn check_candidate(
+    checker: &Checker<'_>,
+    candidate: &'static html_spec::Attr,
+    tag: &str,
+    name: &str,
+    value: &str,
+) {
+    let Some(keywords) = candidate.keywords(tag, name) else {
+        return;
+    };
+    if is_keyword(keywords, value) {
+        return;
+    }
+    report_invalid(checker, name, value, keywords);
+}
+
 #[cold]
-fn check_value(checker: &Checker<'_>, name: &str, value: &str, keywords: &'static [&'static str]) {
+fn report_invalid(
+    checker: &Checker<'_>,
+    name: &str,
+    value: &str,
+    keywords: &'static [&'static str],
+) {
     // A character reference such as `la&#122;y` may decode to a keyword.
-    if is_keyword(keywords, value) || contains_interpolation(value) || value.contains('&') {
+    if contains_interpolation(value)
+        || value
+            .split_once('&')
+            .is_some_and(|(_, rest)| rest.contains(';'))
+    {
         return;
     }
 
