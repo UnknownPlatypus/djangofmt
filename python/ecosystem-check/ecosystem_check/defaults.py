@@ -632,6 +632,7 @@ DEFAULT_TARGETS: Final[list[Project]] = [
                     "mvp/templates/cotton/mvp/form/formset/index.html",
                     "mvp/templates/cotton/mvp/form/formset/row.html",
                     "mvp/templates/cotton/title.html",
+                    "mvp/templates/mvp/base.html",
                 ),
             },
         ),
