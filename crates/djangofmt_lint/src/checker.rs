@@ -10,6 +10,7 @@ use smallvec::SmallVec;
 use crate::django_version::DjangoVersion;
 use crate::lint_context::{DiagnosticGuard, LintContext};
 use crate::registry::Rule;
+use crate::rule_set::RuleSet;
 use crate::rules;
 use crate::violation::Violation;
 use djangofmt_syntax::dtl;
@@ -273,12 +274,31 @@ impl<'a> Checker<'a> {
     }
 
     fn visit_native_attribute(&self, attr: &NativeAttribute<'a>, element: &Element<'a>) {
-        if self.is_rule_enabled(Rule::InvalidAttrValue) {
-            rules::correctness::invalid_attr_value::check(self, attr, element);
+        if self.context.settings().rules == RuleSet::empty() {
+            return;
+        }
+        if attr.value.is_none() {
+            return;
+        }
+        // `class` and `id` dominate real templates and overlap no other attribute rule.
+        if attr.name.eq_ignore_ascii_case("class") {
+            if self.is_rule_enabled(Rule::EmptyAttrValue) {
+                rules::style::empty_attr_value::check(self, attr, element);
+            }
+            if self.is_rule_enabled(Rule::UnsortedTailwindClasses) {
+                rules::pedantic::unsorted_tailwind_classes::check(self, attr);
+            }
+            return;
+        }
+        if attr.name.eq_ignore_ascii_case("id") {
+            if self.is_rule_enabled(Rule::EmptyAttrValue) {
+                rules::style::empty_attr_value::check(self, attr, element);
+            }
+            return;
         }
 
-        if self.is_rule_enabled(Rule::EmptyAttrValue) {
-            rules::style::empty_attr_value::check(self, attr, element);
+        if self.is_rule_enabled(Rule::InvalidAttrValue) {
+            rules::correctness::invalid_attr_value::check(self, attr, element);
         }
 
         if self.is_rule_enabled(Rule::RedundantTypeAttr) {
@@ -308,12 +328,6 @@ impl<'a> Checker<'a> {
             if self.is_rule_enabled(Rule::FormActionWhitespace) {
                 rules::style::form_action_whitespace::check(self, attr);
             }
-        }
-
-        if self.is_rule_enabled(Rule::UnsortedTailwindClasses)
-            && attr.name.eq_ignore_ascii_case("class")
-        {
-            rules::pedantic::unsorted_tailwind_classes::check(self, attr);
         }
     }
 

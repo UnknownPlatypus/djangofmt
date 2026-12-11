@@ -494,6 +494,7 @@ dependencies = [
  "clap",
  "djangofmt",
  "djangofmt_lint",
+ "serde_json",
  "strum",
 ]
 

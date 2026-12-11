@@ -16,3 +16,21 @@
 
 <!-- Form with method attr but no value - should not trigger -->
 <form method>Submit</form>
+
+<!-- Keywords match regardless of case -->
+<img loading="LAZY" src="hero.webp" alt="">
+
+<!-- Empty keyword -->
+<img crossorigin="" src="hero.webp" alt="">
+
+<!-- Character references are not decoded -->
+<img loading="la&#122;y" src="hero.webp" alt="">
+
+<!-- Custom elements have no spec -->
+<my-widget dir="sideways"></my-widget>
+
+<!-- Keywords that depend on another attribute are not checked -->
+<link rel="preload" as="bogus" href="/app.js">
+
+<!-- Extensible pragma directive is not checked -->
+<meta http-equiv="x-pjax-version" content="abc">
