@@ -521,7 +521,6 @@ dependencies = [
  "djangofmt_syntax",
  "insta",
  "markup_fmt",
- "memchr",
  "oxc-miette",
  "rstest",
  "rustc-hash",
@@ -549,6 +548,7 @@ version = "1.2.0"
 dependencies = [
  "clap",
  "markup_fmt",
+ "memchr",
  "oxc-miette",
  "regex",
  "rstest",
