@@ -1,9 +1,5 @@
 ## Conventions
 
-- Use comments sparingly — only when they explain hidden behavior — and keep them to 1-2 lines. Rule doc comments (`## What it does` …) are the generated docs and exempt.
-- Core lint and format infrastructure mirrors ruff's design upfront, even before a rule needs it. Peripheral features (editorconfig, ecosystem-check tooling) stay minimal and match a reference tool's scope, not the full spec.
-- Every new CLI flag must also be readable from `pyproject.toml`: add it to `PyprojectSettings`/`LintSettings` in `pyproject.rs` and resolve it with CLI args taking precedence.
-- Keep tests lean: one case per behaviour, and a case another case already exercises is deleted.
 - Adding or porting a lint rule: follow `.agents/skills/add-lint-rule/SKILL.md` end to end.
 - Babysitting a PR to green (conflicts, failing CI jobs, review threads, CodSpeed, ecosystem check): follow `.agents/skills/babysit-pr/SKILL.md`.
 - Reuse before writing: std and the existing helpers (`rules/helpers.rs`) over a hand-rolled copy. A value two places need gets one owner the other reads, never a comment asking to keep them in sync.
@@ -17,19 +13,9 @@
 
 ## Commands
 
-```bash
-just                                  # List every recipe (coverage, benchmarks, ecosystem checks, fuzzing, docs)
-just pre-mr-check                     # Full pre-merge check: pre-commit, clippy, all tests, docs build
-uv run --only-dev cargo insta review  # Accept/reject snapshot mismatches
-```
+`just pre-mr-check` runs every check before a merge; `just` lists the other recipes. Review snapshot mismatches with `uv run --only-dev cargo insta review`.
 
-## Architecture
-
-`djangofmt_syntax` sits at the bottom and depends on neither the formatter nor the linter. `djangofmt_formatter` and `djangofmt_lint` build on it independently. The `djangofmt` CLI, wasm and benchmark crates combine them; the CLI holds no formatting or lint logic of its own.
-
-Formatter fixes get a fixture in `crates/djangofmt/tests/fmt/`: the harness formats every fixture twice, so it also catches unstable output.
-
-### `markup_fmt`
+## `markup_fmt`
 
 The HTML/Jinja2 parser and formatter that provides the AST, pinned to a git rev of the `UnknownPlatypus/markup_fmt` fork in the root `Cargo.toml`. Fixes to it go in a local checkout of the fork as two branches: one on top of `django/baseline`, which djangofmt then pins, and a cherry-pick of the same commits on top of `g-plane/main` for the upstream PR.
 
