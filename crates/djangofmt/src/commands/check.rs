@@ -428,8 +428,8 @@ pub(crate) fn check_source(
 
     let outcome = lint_text(&text, settings, profile.into(), custom_blocks, fix, path);
 
-    // Like ruff, `--fix` on stdin always echoes the source (fixed, unchanged or even
-    // unparsable) so editors piping it back never end up with an empty buffer.
+    // `--fix` on stdin always echoes the source (fixed, unchanged or even unparsable)
+    // so editors piping it back never end up with an empty buffer.
     if matches!(source, Source::Stdin(_)) && fix.is_some() {
         let echoed = outcome
             .as_ref()

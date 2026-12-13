@@ -1,0 +1,7 @@
+id: no-ruff-comparison
+language: rust
+severity: error
+message: "Comments explain djangofmt on its own terms, not by comparison to ruff"
+rule:
+  kind: line_comment
+  regex: (?i)(^|[^/])\bruff\b

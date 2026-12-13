@@ -17,7 +17,6 @@ pub fn main(args: &Args) -> Result<()> {
 
 const INTRO: &str = include_str!("../docs/lint-rules-intro.md");
 
-// Same legend as ruff's rules table.
 const FIX_SYMBOL: &str = "🛠️";
 const PREVIEW_SYMBOL: &str = "🧪";
 const REMOVED_SYMBOL: &str = "❌";

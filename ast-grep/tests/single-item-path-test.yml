@@ -1,0 +1,90 @@
+id: single-item-path
+valid:
+  - |
+    mod foo;
+    pub use foo::Bar;
+  - |
+    pub(crate) mod foo;
+    pub use foo::Bar;
+  - |
+    pub mod foo;
+    use foo::Bar;
+  - |
+    pub mod foo;
+    pub(crate) use foo::Bar;
+  - |
+    pub mod foo;
+    pub use super::foo::Bar;
+  - |
+    pub mod foo;
+    pub use other::foo::Bar;
+  - |
+    pub mod foo;
+    pub use other::{foo::Bar};
+  - |
+    pub mod foo;
+    pub use other::Bar as foo;
+  - |
+    pub mod foo;
+    pub use ::foo::Bar;
+  - |
+    pub mod foo;
+    mod inner {
+        pub use foo::Bar;
+    }
+  - |
+    mod foo { pub struct Bar; }
+    mod inner {
+        pub mod foo {}
+        pub use crate::foo::Bar;
+    }
+  - |
+    mod foo { pub struct Bar; }
+    mod inner {
+        pub mod foo {}
+        pub use crate::{foo::Bar};
+    }
+  - |
+    // pub mod foo;
+    // pub use foo::Bar;
+invalid:
+  - |
+    pub mod foo;
+    pub use foo::Bar;
+  - |
+    pub use foo::Bar;
+    pub mod foo;
+  - |
+    pub mod foo;
+    pub use self::foo::Bar;
+  - |
+    pub mod foo;
+    pub use crate::foo::{Bar, Baz};
+  - |
+    pub mod foo;
+    pub use foo::sub::Bar;
+  - |
+    pub mod foo;
+    pub use foo::*;
+  - |
+    pub mod foo;
+    pub use foo as bar;
+  - |
+    pub mod other;
+    pub mod foo;
+    pub use {other_crate::A, foo::Bar};
+  - |
+    pub mod foo {
+        pub struct Bar;
+    }
+    pub use self::{other::A, foo::Bar};
+  - |
+    mod inner {
+        pub mod foo;
+        pub use foo::Bar;
+    }
+  - |
+    mod inner {
+        pub mod foo {}
+        pub use self::foo::Bar;
+    }
