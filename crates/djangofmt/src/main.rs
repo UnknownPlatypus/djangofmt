@@ -28,6 +28,13 @@ fn main() -> ExitCode {
 
     let args = Args::parse();
 
+    // The parsers recurse per nesting level, so give workers the main thread's 8 MiB stack,
+    // not rayon's 2 MiB default that aborts on templates a single-file run handles.
+    rayon::ThreadPoolBuilder::new()
+        .stack_size(8 * 1024 * 1024)
+        .build_global()
+        .expect("the global rayon pool is built only here");
+
     match run(args) {
         Ok(exit_status) => exit_status.into(),
         Err(err) => {
