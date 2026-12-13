@@ -168,7 +168,7 @@ pub fn format_text(
     config: &FormatterConfig,
     profile: Profile,
     path: Option<&Path>,
-) -> Result<Option<String>, markup_fmt::FormatError> {
+) -> Result<Option<String>, markup_fmt::SyntaxError> {
     let ignores = FileIgnores::parse(source);
     if ignores.format {
         return Ok(None);
@@ -261,9 +261,13 @@ pub fn format_text(
         },
     );
     match result {
+        Ok(formatted) => Ok(Some(formatted)),
         // `file-ignore[invalid-syntax]` quarantines the file instead of reporting.
         Err(markup_fmt::FormatError::Syntax(_)) if ignores.invalid_syntax => Ok(None),
-        other => other.map(Some),
+        Err(markup_fmt::FormatError::Syntax(err)) => Err(err),
+        Err(markup_fmt::FormatError::External(_)) => {
+            unreachable!("the external formatter never fails")
+        }
     }
 }
 
