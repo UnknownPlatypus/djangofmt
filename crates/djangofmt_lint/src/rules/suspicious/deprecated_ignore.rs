@@ -15,9 +15,9 @@ use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 /// Checks for the formatter's legacy bare ignore directive, in either comment style.
 ///
 /// ## Why is this bad?
-/// `{# djangofmt:ignore #}` and `<!-- djangofmt:ignore -->` are the deprecated spellings of `{#
-/// djangofmt: ignore[format] #}`, which names what it suppresses and shares its grammar with every
-/// other suppression. The HTML form is also shipped to the client.
+/// `{# djangofmt:ignore #}` and `<!-- djangofmt:ignore -->` are the deprecated spellings of
+/// `{# djangofmt: ignore[format] #}`, which names what it suppresses and shares its grammar with
+/// every other suppression. The HTML form is also shipped to the client.
 ///
 /// ## Example
 /// ```html

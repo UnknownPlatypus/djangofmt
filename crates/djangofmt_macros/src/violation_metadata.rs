@@ -226,8 +226,9 @@ fn check_what_it_does(body: &[(String, &LitStr)], heading: &LitStr) -> syn::Resu
 }
 
 /// A prose line ends after punctuation, or once the next word no longer fits `DOC_WIDTH`.
+/// An inline code span counts as one word, so it is never split across lines.
 fn check_fill(line: &str, next: Option<&str>, lit: &LitStr) -> syn::Result<()> {
-    let Some(next_word) = next.and_then(|next| next.split_whitespace().next()) else {
+    let Some(next_word) = next.map(first_word).filter(|word| !word.is_empty()) else {
         return Ok(());
     };
     let starts_block = |text: &str| text.starts_with(['-', '#', '|']) || text.starts_with("```");
@@ -249,6 +250,18 @@ fn check_fill(line: &str, next: Option<&str>, lit: &LitStr) -> syn::Result<()> {
         ));
     }
     Ok(())
+}
+
+fn first_word(text: &str) -> &str {
+    let text = text.trim_start();
+    let mut in_code = false;
+    let end = text
+        .find(|c: char| {
+            in_code ^= c == '`';
+            c.is_whitespace() && !in_code
+        })
+        .unwrap_or(text.len());
+    &text[..end]
 }
 
 pub fn collect_docs(attrs: &[Attribute]) -> String {

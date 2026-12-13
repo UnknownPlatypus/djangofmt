@@ -387,9 +387,8 @@ mod tests {
         let flags = |command: &clap::Command, prefix: &'static str| {
             command
                 .get_arguments()
-                .filter(|arg| !arg.is_hide_set())
                 .filter_map(clap::Arg::get_long)
-                .filter(|flag| !CLI_ONLY.contains(flag))
+                .filter(|flag| !flag.starts_with("no-") && !CLI_ONLY.contains(flag))
                 .map(move |flag| (prefix, flag.to_owned()))
                 .collect::<Vec<_>>()
         };
