@@ -192,13 +192,19 @@ pub fn format_text(
                     .unwrap_or(Cow::Borrowed(code)))
                 }
                 "css" | "scss" | "sass" | "less" => {
+                    // Not `Sass`: the single-line join below would collapse its indented syntax.
+                    let syntax = match hints.ext {
+                        "scss" => malva::Syntax::Scss,
+                        "less" => malva::Syntax::Less,
+                        _ => malva::Syntax::Css,
+                    };
                     let mut malva_config = config.malva.clone();
                     malva_config.layout.print_width = hints.print_width;
 
                     // malva can return nothing at all: `single_line_top_level_declarations` drops
                     // comments, and an unterminated `/*` swallows the sheet. Keep the source.
                     let Some(formatted_css) = format_or_fallback("CSS", path, || {
-                        malva::format_text(code, malva::Syntax::Css, &malva_config)
+                        malva::format_text(code, syntax, &malva_config)
                     })
                     .filter(|css| !css.trim().is_empty()) else {
                         return Ok(code.into());
