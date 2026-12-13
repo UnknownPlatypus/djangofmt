@@ -5,6 +5,15 @@ message: "Do not `pub use` from `pub mod $MOD`: each item should be reachable th
 note: |
   Make `mod $MOD` private when re-exporting its items with `pub use`, or keep `pub mod $MOD` without re-exporting.
 utils:
+  # `crate::` names a sibling module only at the crate root, not inside a nested `mod`.
+  sibling-qualifier:
+    any:
+      - kind: self
+      - kind: crate
+        not:
+          inside:
+            kind: mod_item
+            stopBy: end
   sibling-pub-mod:
     kind: mod_item
     all:
@@ -41,9 +50,7 @@ utils:
                 kind: scoped_use_list
                 has:
                   field: path
-                  any:
-                    - kind: self
-                    - kind: crate
+                  matches: sibling-qualifier
                 matches: in-root-use
   in-use-path-prefix:
     any:
@@ -68,7 +75,5 @@ rule:
         kind: scoped_identifier
         has:
           field: path
-          any:
-            - kind: self
-            - kind: crate
+          matches: sibling-qualifier
         matches: in-use-path-prefix

@@ -33,6 +33,18 @@ valid:
         pub use foo::Bar;
     }
   - |
+    mod foo { pub struct Bar; }
+    mod inner {
+        pub mod foo {}
+        pub use crate::foo::Bar;
+    }
+  - |
+    mod foo { pub struct Bar; }
+    mod inner {
+        pub mod foo {}
+        pub use crate::{foo::Bar};
+    }
+  - |
     // pub mod foo;
     // pub use foo::Bar;
 invalid:
@@ -70,4 +82,9 @@ invalid:
     mod inner {
         pub mod foo;
         pub use foo::Bar;
+    }
+  - |
+    mod inner {
+        pub mod foo {}
+        pub use self::foo::Bar;
     }
