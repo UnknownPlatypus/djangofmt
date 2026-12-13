@@ -234,6 +234,8 @@ pub enum FormatResult {
     Skipped,
 }
 
+const LONGEST_SUMMARY_LEN: usize = 96;
+
 #[must_use]
 pub fn build_summary<'a>(
     results: impl IntoIterator<Item = &'a FormatResult>,
@@ -253,7 +255,7 @@ pub fn build_summary<'a>(
     } else {
         ("reformatted", "left unchanged")
     };
-    let mut summary = String::new();
+    let mut summary = String::with_capacity(LONGEST_SUMMARY_LEN);
     for (count, label) in [
         (changed, changed_label),
         (unchanged, unchanged_label),
