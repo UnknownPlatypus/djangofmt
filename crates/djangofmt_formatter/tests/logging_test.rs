@@ -1,4 +1,3 @@
-use djangofmt_formatter::line_width::{IndentWidth, LineLength, SelfClosing};
 use djangofmt_formatter::{FormatterConfig, format_text};
 use djangofmt_syntax::Profile;
 use tracing_test::traced_test;
@@ -13,13 +12,7 @@ font-size: 1em;
 invalid-css-property;
 }
 </style>";
-    let config = FormatterConfig::new(
-        LineLength::default(),
-        IndentWidth::default(),
-        None,
-        SelfClosing::default(),
-        false,
-    );
+    let config = FormatterConfig::default();
     let profile = Profile::Django;
 
     format_text(input, &config, profile, None).unwrap();

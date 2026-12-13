@@ -1,6 +1,5 @@
 use djangofmt_benchmark::{profile, warmup};
 use djangofmt_corpus::{ALL_TEMPLATES, Template};
-use djangofmt_formatter::line_width::{IndentWidth, LineLength, SelfClosing};
 use djangofmt_formatter::{FormatterConfig, format_text};
 
 fn main() {
@@ -9,13 +8,7 @@ fn main() {
 
 #[divan::bench(args = ALL_TEMPLATES)]
 fn format_templates(bencher: divan::Bencher, template: &'static Template) {
-    let config = FormatterConfig::new(
-        LineLength::default(),
-        IndentWidth::default(),
-        None,
-        SelfClosing::default(),
-        false,
-    );
+    let config = FormatterConfig::default();
 
     let profile = profile(template);
     let run = || {
