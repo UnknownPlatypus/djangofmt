@@ -6,7 +6,6 @@ ci:
     - cargo-doc
     - cargo-fmt
     - renovate-config-validator
-    - tombi-format
     - uv-lock
     - uv-sync
 
