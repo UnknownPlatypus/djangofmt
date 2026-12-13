@@ -207,15 +207,15 @@ pub fn format_text(
                     // Workaround a bug in malva -> https://github.com/g-plane/malva/issues/44
                     // Tries to keep on formatting style attr on a single line like expected with
                     // single_line_top_level_declarations = true
-                    if code.contains('{') {
-                        Ok(formatted_css.into())
-                    } else {
+                    if hints.attr {
                         Ok(formatted_css
                             .lines()
                             .map(str::trim)
                             .collect::<Vec<_>>()
                             .join(" ")
                             .into())
+                    } else {
+                        Ok(formatted_css.into())
                     }
                 }
                 // markup_fmt trims what these return and wraps it in one space on each side.
