@@ -43,6 +43,10 @@ static ATTR_INDICES: [[u8; SLOTS]; MAX_NAME_LEN - MIN_NAME_LEN + 1] = {
         ATTRS.len() <= EMPTY as usize,
         "`ATTRS` outgrew the `u8` slots, widen the slot type"
     );
+    assert!(
+        SLOTS <= ASCII_CASE_BIT as usize,
+        "the `slot` mask must drop the ASCII case bit to stay case-insensitive"
+    );
     let mut table = [[EMPTY; SLOTS]; MAX_NAME_LEN - MIN_NAME_LEN + 1];
     let mut index: u8 = 0;
     while (index as usize) < ATTRS.len() {
@@ -63,8 +67,7 @@ const EMPTY: u8 = u8::MAX;
 const ASCII_CASE_BIT: u8 = 0x20;
 
 const fn slot(name: &[u8]) -> usize {
-    let mixed = (name[0] ^ name[2]) & !ASCII_CASE_BIT;
-    (mixed as usize) & (SLOTS - 1)
+    ((name[0] ^ name[2]) as usize) & (SLOTS - 1)
 }
 
 #[must_use]

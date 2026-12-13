@@ -71,14 +71,6 @@ pub fn build_markup_options(
             svg_self_closing: Some(true),
             mathml_self_closing: Some(true),
             html_normal_self_closing: Some(false),
-            // This is actually nice to keep this setting false, it makes it possible to control wrapping
-            // of props semi manually by inserting or not a newline before the first prop.
-            // See https://github.com/g-plane/markup_fmt/issues/10 that showcase this.
-            // <div
-            //     class="foo"
-            //     id="bar">
-            // </div>
-            prefer_attrs_single_line: false,
             custom_blocks,
             preserve_unquoted_attrs,
             ignore_comment_directive: FORMAT_IGNORE_DIRECTIVES

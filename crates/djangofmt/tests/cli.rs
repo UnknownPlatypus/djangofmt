@@ -295,6 +295,17 @@ fn format_stdin_check_reports_through_exit_code() {
 
     ----- stderr -----
     ");
+    assert_cmd_snapshot!(
+        cli()
+            .args(["--check", "-"])
+            .pass_stdin("<div class=\"foo\"></div>\n"),
+        @"
+    success: true
+    exit_code: 0
+    ----- stdout -----
+
+    ----- stderr -----
+    ");
 }
 
 #[test]

@@ -16,8 +16,8 @@ exclude_re = [
   "replace match guard .* with true in jinja_tag_name",
   "replace match guard .* with false in tag_name",
   "replace \\+ with \\* in siblings_after",
-  "replace < with <= in (siblings_after|guarded_ranges)",
-  "replace > with >= in guarded_ranges",
+  "replace < with <= in (siblings_after|target_own_ranges)",
+  "replace > with >= in target_own_ranges",
   "replace && with \\|\\| in Settings::all",
   "replace \\* with / in <impl Iterator for RuleSetIterator>::next",
 ]
