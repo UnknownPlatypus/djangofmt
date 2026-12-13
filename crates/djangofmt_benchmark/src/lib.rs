@@ -3,8 +3,9 @@
 use djangofmt_corpus::{Syntax, Template};
 use djangofmt_syntax::Profile;
 
-// The CLI's allocator minus page purging and the tcache GC, which flush in random samples.
-// 1TiB disables the GC: jemalloc clips `tcache_gc_incr_bytes` to 1KiB, so 0 fires it 64x more.
+// Benchmark the allocator the CLI ships with, minus its deferred work: page purging, and the
+// tcache GC, whose flush lands inside a random measurement window. 1TiB, not 0, disables the GC:
+// jemalloc clips `tcache_gc_incr_bytes` up to a 1KiB floor, so 0 would fire it 64x more often.
 #[cfg(all(
     not(target_os = "macos"),
     not(target_os = "windows"),

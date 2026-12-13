@@ -206,9 +206,15 @@ define_rules {
             }
         }
 
-        // Fails to compile unless each violation implements `Violation` with this rule's `RULE`.
+        // Compile-time verification:
+        // 1. The violation struct exists and implements Violation
+        // 2. The violation's RULE matches this rule
         const _: () = {
             $(
+                // This will fail if:
+                // - $violation doesn't exist
+                // - $violation doesn't implement Violation
+                // - $violation::RULE != Rule::$rule
                 const _: () = assert!(
                     matches!(
                         <$violation as Violation>::RULE,
@@ -224,7 +230,14 @@ define_rules {
     };
 }
 
-// `(RuleName, path::to::Violation)`; strum derives the code, e.g. `invalid-attr-value`.
+// ============================================================================
+// RULE DEFINITIONS
+// ============================================================================
+//
+// Format: (RuleName, path::to::ViolationStruct)
+//
+// The rule name becomes a kebab-case string automatically via strum.
+// Example: InvalidAttrValue -> "invalid-attr-value"
 
 define_rules! {
     (InvalidAttrValue, rules::correctness::invalid_attr_value::InvalidAttrValue),
