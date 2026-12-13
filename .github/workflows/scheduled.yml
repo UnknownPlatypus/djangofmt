@@ -45,8 +45,9 @@ jobs:
         with:
           persist-credentials: false
       # External links only, the strict docs build already catches broken internal ones.
+      # 429 is rate limiting, not a dead link.
       - uses: lycheeverse/lychee-action@v2.9.0
         with:
           args: >-
-            --no-progress --scheme https --scheme http
+            --no-progress --scheme https --scheme http --accept '100..=103,200..=299,429'
             docs README.md CONTRIBUTING.md 'crates/djangofmt_lint/src/rules/**/*.rs'
