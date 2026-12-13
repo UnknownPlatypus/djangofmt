@@ -458,7 +458,6 @@ dependencies = [
  "serde",
  "similar-asserts",
  "tempfile",
- "textwrap",
  "thiserror",
  "tikv-jemallocator",
  "toml",

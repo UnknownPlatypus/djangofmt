@@ -6,7 +6,7 @@ use std::process::ExitCode;
 use std::sync::LazyLock;
 
 use clap::CommandFactory;
-use miette::{Diagnostic, MietteHandler, MietteHandlerOpts, ReportHandler};
+use miette::{Diagnostic, MietteHandler, ReportHandler};
 use tracing::warn;
 
 use crate::args::Args;
@@ -50,11 +50,7 @@ impl From<ExitStatus> for ExitCode {
 pub fn install_report_hook() {
     // Built once: `miette` calls the hook per `Report`, and each build probes the terminal.
     static HANDLER: LazyLock<MietteHandler> = LazyLock::new(|| {
-        // Match the wrap policy of `djangofmt_syntax::graphical_handler`, keeping URLs unbroken.
-        let opts = MietteHandlerOpts::new()
-            .word_separator(textwrap::WordSeparator::AsciiSpace)
-            .word_splitter(textwrap::WordSplitter::NoHyphenation)
-            .break_words(false);
+        let opts = djangofmt_syntax::handler_opts();
         // Unlike `miette`, a non-empty `NO_COLOR` beats `FORCE_COLOR`,
         // and `CLICOLOR=0` disables color on color terminals unless forced.
         let var = std::env::var_os;
