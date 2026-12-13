@@ -165,7 +165,8 @@ impl<'a> Checker<'a> {
     }
 
     /// Django names a tag by its first bit; Jinja strips whitespace-control markers first.
-    fn tag_name(&self, tag: &JinjaTag<'a>) -> &'a str {
+    #[must_use]
+    pub fn tag_name(&self, tag: &JinjaTag<'a>) -> &'a str {
         if self.is_django() {
             dtl::tag_name(tag.content)
         } else {

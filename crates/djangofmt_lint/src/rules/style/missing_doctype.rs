@@ -1,7 +1,6 @@
 use std::borrow::Cow;
 
 use markup_fmt::ast::{NodeKind, Root};
-use markup_fmt::parser::parse_jinja_tag_name;
 
 use crate::Checker;
 use crate::fix::{Edit, Fix, FixAvailability};
@@ -70,17 +69,13 @@ impl Violation for MissingDoctype {
     }
 }
 
-pub fn check(checker: &Checker<'_>, root: &Root<'_>) {
+pub fn check<'a>(checker: &Checker<'a>, root: &Root<'a>) {
     // The first of these nodes settles the file: a DOCTYPE declared after the `<html>` tag comes
     // too late, and a `{% %}` block before it may be the one emitting the DOCTYPE.
     for node in &root.children {
         match &node.kind {
             NodeKind::Doctype(_) | NodeKind::JinjaBlock(_) => return,
-            NodeKind::JinjaTag(tag)
-                if parse_jinja_tag_name(tag, checker.context().language()) == "extends" =>
-            {
-                return;
-            }
+            NodeKind::JinjaTag(tag) if checker.tag_name(tag) == "extends" => return,
             NodeKind::Element(el) if el.tag_name.eq_ignore_ascii_case("html") => {
                 let mut guard =
                     checker.report_diagnostic(&MissingDoctype, checker.source_span(el.tag_name));
