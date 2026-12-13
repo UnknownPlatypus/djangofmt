@@ -1,7 +1,7 @@
-use miette::{Diagnostic, NamedSource, SourceCode, SourceSpan, SpanContents};
+use miette::{Diagnostic, NamedSource, SourceSpan};
 use thiserror::Error;
 
-use crate::diagnostic::span;
+use crate::diagnostic::{line_column, span};
 
 /// Build a span that miette can always draw a caret under.
 /// If the parse error is at EOF, place the caret just before.
@@ -107,11 +107,7 @@ impl ParseError {
     /// 1-based line and column the error points at.
     #[must_use]
     pub fn location(&self) -> (usize, usize) {
-        self.src
-            .read_span(&self.span, 0, 0)
-            .map_or((0, 0), |contents| {
-                (contents.line() + 1, contents.column() + 1)
-            })
+        line_column(&self.src, self.span)
     }
 }
 

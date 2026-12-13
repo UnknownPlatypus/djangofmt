@@ -1,4 +1,6 @@
-use miette::{GraphicalReportHandler, GraphicalTheme, MietteHandlerOpts, SourceSpan};
+use miette::{
+    GraphicalReportHandler, GraphicalTheme, MietteHandlerOpts, SourceCode, SourceSpan, SpanContents,
+};
 use textwrap::{WordSeparator, WordSplitter};
 
 /// Narrow a `usize` byte offset or length to the `u32` `oxc-miette` stores.
@@ -35,4 +37,12 @@ pub fn handler_opts() -> MietteHandlerOpts {
 #[must_use]
 pub fn span(start: usize, len: usize) -> SourceSpan {
     SourceSpan::new(clamp_offset(start).into(), clamp_offset(len))
+}
+
+/// 1-based line and column where `span` starts in `source`.
+#[must_use]
+pub fn line_column(source: &impl SourceCode, span: SourceSpan) -> (usize, usize) {
+    source.read_span(&span, 0, 0).map_or((0, 0), |contents| {
+        (contents.line() + 1, contents.column() + 1)
+    })
 }
