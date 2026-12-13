@@ -288,7 +288,7 @@ impl ignore::ParallelVisitor for FileVisitor<'_> {
     fn visit(&mut self, entry: Result<ignore::DirEntry, ignore::Error>) -> ignore::WalkState {
         match entry {
             // `filter_entry` already matched non-directories against the include set.
-            Ok(entry) if entry.file_type().is_some_and(|ft| !ft.is_dir()) => {
+            Ok(entry) if is_regular_file(&entry) => {
                 debug!("Discovered: {}", entry.path().display());
                 self.local_files.push(entry.into_path());
             }
@@ -299,6 +299,13 @@ impl ignore::ParallelVisitor for FileVisitor<'_> {
         }
         ignore::WalkState::Continue
     }
+}
+
+/// Skips FIFOs, sockets and devices, which would block or fail on read.
+/// Dangling symlinks are kept so reading them reports the error.
+fn is_regular_file(entry: &ignore::DirEntry) -> bool {
+    entry.file_type().is_some_and(|ft| !ft.is_dir())
+        && entry.path().metadata().map_or(true, |meta| meta.is_file())
 }
 
 impl Drop for FileVisitor<'_> {
@@ -871,5 +878,24 @@ mod tests {
         let files = resolve_files(&[dir.path().to_path_buf()], &config).unwrap();
 
         assert_eq!(file_names(&files), ["link.html", "template.html"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn resolve_files_skips_fifos() {
+        let dir = tempdir().unwrap();
+        create_file(dir.path(), "ok.html");
+        let fifo = dir.path().join("pipe.html");
+        let status = std::process::Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .unwrap();
+        assert!(status.success());
+        std::os::unix::fs::symlink(&fifo, dir.path().join("link.html")).unwrap();
+
+        let config = ResolvedDiscoveryConfig::new(&default_cli(), &default_pyproject(), dir.path());
+        let files = resolve_files(&[dir.path().to_path_buf()], &config).unwrap();
+
+        assert_eq!(file_names(&files), ["ok.html"]);
     }
 }
