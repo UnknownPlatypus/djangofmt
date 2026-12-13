@@ -1,21 +1,74 @@
 id: single-item-path
 language: rust
 severity: error
-message: "`pub use` of a `pub mod` makes its items reachable through two paths: make the module private."
-rule:
-  pattern: pub mod $M;
-  precedes:
-    stopBy: end
+message: "Do not `pub use` from `pub mod $MOD`: each item should be reachable through a single path."
+note: |
+  Make `mod $MOD` private when re-exporting its items with `pub use`, or keep `pub mod $MOD` without re-exporting.
+utils:
+  sibling-pub-mod:
+    kind: mod_item
+    all:
+      - has:
+          kind: visibility_modifier
+          regex: "^pub$"
+      - has:
+          field: name
+          pattern: $MOD
+  pub-use-with-sibling-mod:
     kind: use_declaration
-    regex: ^pub use
-    has:
-      stopBy: end
-      kind: identifier
-      pattern: $M
-      any:
-        - inside: { field: path, kind: scoped_identifier }
-        - inside: { field: path, kind: scoped_use_list }
-        - inside:
-            field: name
-            kind: scoped_identifier
-            has: { field: path, regex: ^(crate|self)$ }
+    all:
+      - has:
+          kind: visibility_modifier
+          regex: "^pub$"
+      - any:
+          - follows:
+              stopBy: end
+              matches: sibling-pub-mod
+          - precedes:
+              stopBy: end
+              matches: sibling-pub-mod
+  in-root-use:
+    any:
+      - inside:
+          field: argument
+          matches: pub-use-with-sibling-mod
+      - inside:
+          kind: use_list
+          any:
+            - matches: in-root-use
+            - inside:
+                field: list
+                kind: scoped_use_list
+                has:
+                  field: path
+                  any:
+                    - kind: self
+                    - kind: crate
+                matches: in-root-use
+  in-use-path-prefix:
+    any:
+      - matches: in-root-use
+      - inside:
+          field: path
+          any:
+            - kind: scoped_identifier
+            - kind: scoped_use_list
+            - kind: use_as_clause
+          matches: in-use-path-prefix
+      - inside:
+          kind: use_wildcard
+          matches: in-root-use
+rule:
+  kind: identifier
+  pattern: $MOD
+  any:
+    - matches: in-use-path-prefix
+    - inside:
+        field: name
+        kind: scoped_identifier
+        has:
+          field: path
+          any:
+            - kind: self
+            - kind: crate
+        matches: in-use-path-prefix

@@ -1,18 +1,73 @@
 id: single-item-path
 valid:
   - |
-    mod settings;
-    pub use settings::{LintConfiguration, Settings};
+    mod foo;
+    pub use foo::Bar;
   - |
-    pub mod settings;
-    pub use other::settings::Settings;
+    pub(crate) mod foo;
+    pub use foo::Bar;
+  - |
+    pub mod foo;
+    use foo::Bar;
+  - |
+    pub mod foo;
+    pub(crate) use foo::Bar;
+  - |
+    pub mod foo;
+    pub use super::foo::Bar;
+  - |
+    pub mod foo;
+    pub use other::foo::Bar;
+  - |
+    pub mod foo;
+    pub use other::{foo::Bar};
+  - |
+    pub mod foo;
+    pub use other::Bar as foo;
+  - |
+    pub mod foo;
+    pub use ::foo::Bar;
+  - |
+    pub mod foo;
+    mod inner {
+        pub use foo::Bar;
+    }
+  - |
+    // pub mod foo;
+    // pub use foo::Bar;
 invalid:
   - |
-    pub mod settings;
-    pub use settings::{LintConfiguration, Settings};
+    pub mod foo;
+    pub use foo::Bar;
   - |
-    pub mod fix;
-    pub use fix::apply::apply_fixes;
+    pub use foo::Bar;
+    pub mod foo;
   - |
-    pub mod rule_set;
-    pub use crate::rule_set::RuleSet;
+    pub mod foo;
+    pub use self::foo::Bar;
+  - |
+    pub mod foo;
+    pub use crate::foo::{Bar, Baz};
+  - |
+    pub mod foo;
+    pub use foo::sub::Bar;
+  - |
+    pub mod foo;
+    pub use foo::*;
+  - |
+    pub mod foo;
+    pub use foo as bar;
+  - |
+    pub mod other;
+    pub mod foo;
+    pub use {other_crate::A, foo::Bar};
+  - |
+    pub mod foo {
+        pub struct Bar;
+    }
+    pub use self::{other::A, foo::Bar};
+  - |
+    mod inner {
+        pub mod foo;
+        pub use foo::Bar;
+    }
