@@ -1,4 +1,3 @@
-//! Shared filesystem helpers for tests.
 #![allow(
     dead_code,
     reason = "each test binary uses only a subset of these shared helpers"

@@ -15,8 +15,6 @@ from typing import Final, Self
 from ecosystem_check.log import logger
 from ecosystem_check.types import HunkDetail, Serializable
 
-# The checks only read `*templates/**/*.html` files, and djangofmt reads its config from the project root.
-# Checking out only these downloads ~25x less than the full trees.
 SPARSE_CHECKOUT: Final[tuple[str, ...]] = (
     "*.html",
     "/pyproject.toml",
@@ -74,38 +72,19 @@ class ExcludeReason(enum.StrEnum):
     # so no tree can be built. https://github.com/g-plane/markup_fmt/issues/97
     TAG_SPANS_TEMPLATE_BLOCK = enum.auto()
 
-    # A templated element name, e.g. `<{% if href %}a{% else %}button{% endif %}>`.
     DYNAMIC_TAG_NAME = enum.auto()
-
-    # A template tag standing in for an attribute name, e.g. `{% formaction %}="{{ url }}"`.
     TEMPLATE_TAG_AS_ATTRIBUTE = enum.auto()
-
-    # An end tag HTML5 allows omitting (`</li>`, `</p>`, `</tr>`, `</body>`, ...).
-    # Legal, but discouraged enough that we keep requiring it.
     MISSING_END_TAG = enum.auto()
-
-    # A self-closing non-void element (`<div />`), which browsers read as an opening tag.
-    # A common JSX/Vue habit, rejected since djangofmt 1.0.
     SELF_CLOSING_NON_VOID = enum.auto()
-
-    # Malformed markup in the upstream project.
     INVALID_SOURCE_HTML = enum.auto()
-
-    # The file is not valid UTF-8, so it can't be read at all.
     INVALID_ENCODING = enum.auto()
-
-    # Upstream fixture that is deliberately unparsable.
     INTENTIONALLY_INVALID = enum.auto()
-
-    # A Jinja/Sphinx template living in a project checked under the Django profile,
-    # using syntax Django has no equivalent for (`{%- -%}` whitespace control).
     FOREIGN_TEMPLATE_ENGINE = enum.auto()
-
-    # Parses fine but formatting never converges.
     UNSTABLE_FORMATTING = enum.auto()
-
-    # Root cause not identified yet.
     UNKNOWN = enum.auto()
+
+
+MAX_DJANGO_VERSION: Final[str] = "255.255"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -115,7 +94,7 @@ class CliOptions(Serializable):
     """
 
     profile: Profile = Profile.DJANGO
-    custom_blocks: str = ""  # Comma-separated list of custom blocks
+    custom_blocks: str = ""
     exclude: dict[ExcludeReason, tuple[str, ...]] = field(default_factory=dict)
 
     def to_args(self, executable_name: str, *, command: Command) -> list[str]:
@@ -124,15 +103,13 @@ class CliOptions(Serializable):
             if self.custom_blocks:
                 args.extend(("--custom-blocks", self.custom_blocks))
             if command is Command.CHECK:
-                # Select every rule, including preview and version-gated ones, for maximum
-                # ecosystem coverage. Fixes are applied so they can be reviewed as a source diff.
                 args.extend(
                     (
                         "--select",
                         "category:all",
                         "--preview",
                         "--target-version",
-                        "255.255",  # `DjangoVersion::MAX`, above every release
+                        MAX_DJANGO_VERSION,
                         "--fix",
                         "--unsafe-fixes",
                         "--output-format",
@@ -210,7 +187,6 @@ class Repository(Serializable):
             return cloned_repo
 
         logger.debug(f"Cloning {self.owner}:{self.name} to {checkout_dir}")
-        # Set up aside and move into place last, so an interrupted setup is never reused as the cache.
         setup_dir = checkout_dir.with_name(f"{checkout_dir.name}.partial")
         shutil.rmtree(setup_dir, ignore_errors=True)
         command = [
@@ -261,7 +237,6 @@ class Repository(Serializable):
                 f"Failed to sparse checkout {self.fullname}: {stderr.decode()}"
             )
 
-        # Configure git user — needed for `self.commit` to work
         await (
             await create_subprocess_exec(
                 *["git", "config", "user.email", "thibaut.decombe+bot@gmail.com"],

@@ -54,7 +54,6 @@ def markdown_format_result(result: Result, title: str) -> str:
     Render a `djangofmt` ecosystem check result as markdown.
     """
     error_count = len(result.errored)
-    # Format results only contain Diff or HistoriesForHunks
     diffs: list[Diff | HistoriesForHunks] = [
         comp.diff
         for _, comp in result.completed
@@ -83,11 +82,10 @@ def markdown_format_result(result: Result, title: str) -> str:
             )
     lines = [f"\u2139\ufe0f {title}: {summary}", ""]
 
-    # Then per-project changes
     for project, comparison in result.completed:
         diff = comparison.diff
         if not diff or not isinstance(diff, (Diff, HistoriesForHunks)):
-            continue  # Skip empty diffs
+            continue
 
         files = diff.modified_files
         section_title = f"+{diff.lines_added} -{diff.lines_removed} lines across {files} file{add_s(files)}"
@@ -146,7 +144,6 @@ async def format_and_format(
     options: CliOptions,
     cloned_repo: ClonedRepository,
 ) -> Diff:
-    # Run format without diff to get the baseline
     await format(
         executable=baseline_executable.resolve(),
         path=cloned_repo.path,
@@ -154,14 +151,11 @@ async def format_and_format(
         options=options,
     )
 
-    # Commit the changes
     commit = await cloned_repo.commit(
         message=f"Formatted with baseline {baseline_executable}"
     )
-    # Then reset
     await cloned_repo.reset(cloned_repo.path)
 
-    # Then run format again
     await format(
         executable=comparison_executable.resolve(),
         path=cloned_repo.path,
@@ -169,7 +163,6 @@ async def format_and_format(
         options=options,
     )
 
-    # Then get the diff from the commit
     return Diff(await cloned_repo.diff(commit))
 
 
@@ -179,7 +172,6 @@ async def format_then_format(
     options: CliOptions,
     cloned_repo: ClonedRepository,
 ) -> Diff:
-    # Run format to get the baseline
     await format(
         executable=baseline_executable.resolve(),
         path=cloned_repo.path,
@@ -187,12 +179,10 @@ async def format_then_format(
         options=options,
     )
 
-    # Commit the changes
     commit = await cloned_repo.commit(
         message=f"Formatted with baseline {baseline_executable}"
     )
 
-    # Then run format again
     await format(
         executable=comparison_executable.resolve(),
         path=cloned_repo.path,
@@ -200,7 +190,6 @@ async def format_then_format(
         options=options,
     )
 
-    # Then get the diff from the commit
     return Diff(await cloned_repo.diff(commit))
 
 
@@ -227,12 +216,10 @@ async def format_then_format_converge(
             message=f"Formatted with {executable.name} - #{i}"
         )
         if i <= 2:
-            # Skip the 2 first runs that are just setting the baseline
             continue
 
         diff = Diff(await cloned_repo.diff(f"{commit}^", commit))
         if not diff:
-            # Great! We converged!
             break
 
         changed_files = {patch_file.path for patch_file in diff.patch_set}
@@ -240,7 +227,6 @@ async def format_then_format_converge(
             need_two_passes_to_converge.update(changed_files)
         else:
             for patch_file in diff.patch_set:
-                # Avoid reporting a warning + the full diff
                 need_two_passes_to_converge.discard(patch_file.path)
                 hunk_details.update(
                     HunkDetail(
@@ -342,7 +328,6 @@ def _is_stale(executable: Path, path: Path, args: list[str], file: str) -> bool:
     if not source.is_file():
         return True
 
-    # Format through stdin so the excluded file isn't rewritten
     def format_code(code: bytes) -> bytes | None:
         proc = run(
             [executable.absolute(), *args, "--stdin-filename", file],
@@ -358,14 +343,8 @@ def _is_stale(executable: Path, path: Path, args: list[str], file: str) -> bool:
 
 
 class FormatComparison(StrEnum):
-    # Run baseline executable then reset and run comparison executable.
-    # Checks changes in behavior when formatting "unformatted" code
     BASE_AND_COMP = "base-and-comp"
 
-    # Run baseline executable then comparison executable.
-    # Checks for changes in behavior when formatting previously "formatted" code
     BASE_THEN_COMP = "base-then-comp"
 
-    # Run baseline executable then comparison executable.
-    # Do that multiple time to ensure it converges.
     BASE_THEN_COMP_CONVERGE = "base-then-comp-converge"

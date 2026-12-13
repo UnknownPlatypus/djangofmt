@@ -1,9 +1,3 @@
-//! [`LintContext`] and [`DiagnosticGuard`].
-//!
-//! The `LintContext` owns the diagnostic buffer and is shared by reference with every pass.
-//! Reporting a diagnostic returns a guard that buffers a partial diagnostic; on Drop the guard
-//! pushes it into the context's buffer.
-
 use std::cell::{Ref, RefCell};
 use std::path::Path;
 
@@ -184,7 +178,6 @@ impl DiagnosticGuard<'_, '_> {
 impl Drop for DiagnosticGuard<'_, '_> {
     fn drop(&mut self) {
         if std::thread::panicking() {
-            // Don't push half-built diagnostics if we're unwinding.
             return;
         }
         if let Some(diag) = self.diagnostic.take() {

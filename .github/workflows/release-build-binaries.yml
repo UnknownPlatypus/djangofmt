@@ -1,10 +1,3 @@
-# Build djangofmt on all platforms.
-#
-# Generates both wheels (for PyPI) and archived binaries (for GitHub releases).
-#
-# Should be part of `local-artifacts-jobs` in `dist-workspace.toml` configuration.
-# See https://opensource.axo.dev/cargo-dist/book/reference/config.html#local-artifacts-jobs
-# Most of this was adapted from `maturin generate-ci GitHub` output, adding test steps.
 name: "[djangofmt] Build release binaries"
 
 on:
@@ -15,12 +8,10 @@ on:
         type: string
   pull_request:
     paths:
-      # When we change project metadata, we want to ensure that the maturin builds still work.
       - Cargo.toml
       - Cargo.lock
       - rust-toolchain.toml
       - .cargo/config.toml
-      # And when we change this workflow itself...
       - .github/workflows/release-build-binaries.yml
 
 permissions:
@@ -31,7 +22,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # Release artifacts must not be built from caches that other workflows can write.
   ACTIONS_CACHE_MODE: none
   PACKAGE_NAME: djangofmt
   PYTHON_VERSION: "3.13"
@@ -474,7 +464,6 @@ jobs:
           - target: i686-pc-windows-msvc
             arch: x86
           - target: aarch64-pc-windows-msvc
-            arch: x64 # not relevant here
     steps:
       - uses: actions/checkout@v7.0.1
         with:

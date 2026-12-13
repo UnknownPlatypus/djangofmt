@@ -21,7 +21,6 @@ class Serializable:
     """
 
     def jsonable(self) -> Any:
-        # Default implementation for dataclasses
         if is_dataclass(self) and not isinstance(self, type):
             return dataclasses.asdict(self)
 
@@ -34,19 +33,16 @@ class Diff(Serializable):
     def __init__(self, lines: Iterable[str], leading_spaces: int = 0) -> None:
         self.lines = list(lines)
 
-        # Compute added and removed lines once
         self.added = [
             line[2:]
             for line in self.lines
             if line.startswith(f"+{' ' * leading_spaces}")
-            # Do not include patch headers
             and not line.startswith("+++")
         ]
         self.removed = [
             line[2:]
             for line in self.lines
             if line.startswith(f"-{' ' * leading_spaces}")
-            # Do not include patch headers
             and not line.startswith("---")
         ]
 
@@ -124,7 +120,6 @@ class CheckDiff(Serializable):
     ) -> None:
         self.fix_diff = fix_diff
 
-        # Sort lines before diffing, diagnostic output order is not guaranteed
         self._diff_lines = list(
             difflib.unified_diff(
                 sorted(baseline_output.splitlines(keepends=True)),

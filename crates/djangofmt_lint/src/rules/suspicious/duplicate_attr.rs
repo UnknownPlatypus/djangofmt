@@ -48,22 +48,28 @@ impl Violation for DuplicateAttr<'_> {
 }
 
 pub fn check(checker: &Checker<'_>, element: &Element<'_>) {
-    // Fast path: a lone attribute collides with nothing, unless it is a block holding several.
     if element.attrs.len() < 2 && !matches!(element.attrs.first(), Some(Attribute::JinjaBlock(_))) {
         return;
     }
 
     let mut seen = SmallVec::<[(&str, usize); 8]>::new();
-    visit(checker, &element.attrs, 0, &mut 0, &mut seen);
+    let mut last_scope = ELEMENT_SCOPE;
+    visit(
+        checker,
+        &element.attrs,
+        ELEMENT_SCOPE,
+        &mut last_scope,
+        &mut seen,
+    );
 }
 
-/// Scope 0 is the element itself; every branch of a Jinja block gets its own id, so an attribute
-/// collides with the element's own attributes and with its branch, never with a sibling branch.
+const ELEMENT_SCOPE: usize = 0;
+
 fn visit<'s>(
     checker: &Checker<'_>,
     attrs: &[Attribute<'s>],
     scope: usize,
-    next_scope: &mut usize,
+    last_scope: &mut usize,
     seen: &mut SmallVec<[(&'s str, usize); 8]>,
 ) {
     for attr in attrs {
@@ -71,7 +77,9 @@ fn visit<'s>(
             Attribute::Native(NativeAttribute { name, .. }) => {
                 let is_duplicate = seen.iter().any(|&(prior, prior_scope)| {
                     prior.eq_ignore_ascii_case(name)
-                        && (prior_scope == 0 || scope == 0 || prior_scope == scope)
+                        && (prior_scope == ELEMENT_SCOPE
+                            || scope == ELEMENT_SCOPE
+                            || prior_scope == scope)
                 });
                 if is_duplicate {
                     checker.report_diagnostic(&DuplicateAttr { name }, checker.source_span(name));
@@ -81,8 +89,8 @@ fn visit<'s>(
             Attribute::JinjaBlock(block) => {
                 for item in &block.body {
                     if let JinjaTagOrChildren::Children(children) = item {
-                        *next_scope += 1;
-                        visit(checker, children, *next_scope, next_scope, seen);
+                        *last_scope += 1;
+                        visit(checker, children, *last_scope, last_scope, seen);
                     }
                 }
             }

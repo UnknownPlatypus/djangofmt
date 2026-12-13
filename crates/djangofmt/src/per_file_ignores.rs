@@ -6,10 +6,7 @@
 //!
 //! Every pattern is matched both against the file's basename and against the pattern
 //! normalized to the project root, and `*` crosses `/` (`templates/*.html` also covers
-//! nested files). Each of the two families compiles into one `GlobSet`, so match cost does
-//! not grow with the number of patterns.
-
-use std::path::Path;
+//! nested files).
 
 use globset::{Candidate, Glob, GlobSet, GlobSetBuilder, escape};
 use std::collections::BTreeMap;
@@ -17,14 +14,13 @@ use std::collections::BTreeMap;
 use djangofmt_lint::{RuleSelector, RuleSet};
 
 use crate::error::{Error, Result};
+use crate::fs::NormalizedPath;
 
 /// Per-file-ignore globs compiled into two matchers, each paired index-for-index
 /// with the rule set its glob removes.
 #[derive(Debug)]
 pub struct PerFileIgnores {
-    /// Patterns matched against a file's basename.
     basenames: GlobSet,
-    /// The same patterns anchored at the project root, matched against the full path.
     absolutes: GlobSet,
     /// Rules to ignore, parallel to the globs registered in both sets.
     ignored: Vec<RuleSet>,
@@ -32,10 +28,10 @@ pub struct PerFileIgnores {
 
 impl PerFileIgnores {
     /// Compile `patterns` (glob -> selectors to ignore) anchored at `root`.
-    pub fn new(patterns: &BTreeMap<String, Vec<RuleSelector>>, root: &Path) -> Result<Self> {
-        // Files are discovered as lexically-normalized absolute paths, so anchor the
-        // globs at the root normalized the same way.
-        let root = crate::fs::normalize_path(root);
+    pub fn new(
+        patterns: &BTreeMap<String, Vec<RuleSelector>>,
+        root: &NormalizedPath,
+    ) -> Result<Self> {
         let escaped_root = escape(&root.to_string_lossy());
 
         let mut basenames = GlobSetBuilder::new();
@@ -58,7 +54,7 @@ impl PerFileIgnores {
 
     /// Effective rule set for `path`: `base` minus every matching glob's ignored rules.
     #[must_use]
-    pub fn rules_for(&self, path: &Path, base: RuleSet) -> RuleSet {
+    pub fn rules_for(&self, path: &NormalizedPath, base: RuleSet) -> RuleSet {
         let full = Candidate::new(path);
         let name = path.file_name().map(Candidate::new);
 
@@ -87,7 +83,6 @@ impl PerFileIgnores {
     }
 }
 
-/// Compile one glob, reporting `pattern` (the user's spelling) on failure.
 fn compile(glob: &str, pattern: &str) -> Result<Glob> {
     Glob::new(glob)
         .map_err(|e| Error::Resolve(format!("Invalid per-file-ignores pattern '{pattern}': {e}")))
@@ -114,12 +109,9 @@ mod tests {
         for (pattern, rule) in patterns {
             map.insert((*pattern).to_string(), vec![RuleSelector::Rule(*rule)]);
         }
-        PerFileIgnores::new(&map, Path::new("/proj")).unwrap()
+        PerFileIgnores::new(&map, &normalize_path("/proj")).unwrap()
     }
 
-    /// Worked example: a bare glob ignores by basename at any depth, a path glob is
-    /// anchored at the root, ignores union across matches, and a rule listed for one
-    /// glob is untouched on files that don't match it.
     #[test]
     fn per_file_ignores_worked_example() {
         let pfi = ignores(&[
@@ -130,25 +122,20 @@ mod tests {
         // Normalized like discovered files, which gives `/proj` a drive on Windows.
         let rules = |path| pfi.rules_for(&normalize_path(path), base);
 
-        // Bare glob: a `.jinja` nested anywhere drops `use-https` only.
         let nested = rules("/proj/app/templates/x.jinja");
         assert!(!nested.contains(Rule::UseHttps));
         assert!(nested.contains(Rule::InvalidAttrValue));
 
-        // A root-level admin `.jinja` matches both globs: the ignore sets union.
         let admin = rules("/proj/templates/admin/page.jinja");
-        assert!(!admin.contains(Rule::UseHttps)); // from `*.jinja`
-        assert!(!admin.contains(Rule::InvalidAttrValue)); // from `templates/admin/**`
+        assert!(!admin.contains(Rule::UseHttps));
+        assert!(!admin.contains(Rule::InvalidAttrValue));
 
-        // `templates/admin/**` is anchored: the same dir nested under `app/` doesn't match.
         let not_admin = rules("/proj/app/templates/admin/page.html");
         assert!(not_admin.contains(Rule::InvalidAttrValue));
 
-        // A file matching nothing keeps the full set.
         assert_eq!(rules("/proj/index.html"), base);
     }
 
-    /// `*` crosses `/`: `templates/*.html` covers nested files too.
     #[test]
     fn star_crosses_separators() {
         let pfi = ignores(&[("templates/*.html", Rule::UseHttps)]);
@@ -169,6 +156,6 @@ mod tests {
     fn invalid_pattern_errors() {
         let mut patterns = BTreeMap::new();
         patterns.insert("[unclosed".to_string(), vec![]);
-        PerFileIgnores::new(&patterns, Path::new("/proj")).unwrap_err();
+        PerFileIgnores::new(&patterns, &normalize_path("/proj")).unwrap_err();
     }
 }

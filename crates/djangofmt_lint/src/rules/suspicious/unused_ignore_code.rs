@@ -35,9 +35,7 @@ use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 #[derive(Debug, PartialEq, Eq, ViolationMetadata)]
 #[violation_metadata(stable_since = "1.0.0")]
 pub struct UnusedIgnoreCode {
-    /// The unused codes, grouped by reason: `` `a`; `b`, `c` (disabled rule) ``.
     pub codes: String,
-    /// Whether every listed code is unused, so the fix removes the whole comment.
     pub whole_comment: bool,
 }
 
@@ -60,19 +58,14 @@ impl Violation for UnusedIgnoreCode {
     }
 }
 
-/// Why a listed code silences nothing.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Unused {
-    /// The rule is enabled but reported nothing where the comment applies.
     Unmatched,
-    /// The rule is not enabled, so it could not have reported anything.
     Disabled,
-    /// An earlier code of the same comment already covers it.
     Duplicated,
 }
 
 impl Unused {
-    /// In message order: the unmatched codes lead, unlabeled, as the common case.
     const ALL: [Self; 3] = [Self::Unmatched, Self::Disabled, Self::Duplicated];
 
     const fn label(self) -> &'static str {
@@ -84,7 +77,6 @@ impl Unused {
     }
 }
 
-/// Report the unused codes of every comment, once per comment.
 pub fn check(context: &LintContext<'_>, comments: &[IgnoreComment<'_>]) {
     for comment in comments {
         check_comment(context, comment);
@@ -92,18 +84,15 @@ pub fn check(context: &LintContext<'_>, comments: &[IgnoreComment<'_>]) {
 }
 
 fn check_comment(context: &LintContext<'_>, comment: &IgnoreComment<'_>) {
-    // Malformed and misplaced directives are `invalid-ignore-comment`'s to report.
     if comment.scope.is_none() {
         return;
     }
     let codes = comment.directive.codes();
-    // A comment silencing this very rule is left alone, whatever else it lists.
     let own_code: &str = Rule::UnusedIgnoreCode.into();
     if codes.contains(&own_code) {
         return;
     }
 
-    // One slot per code, so of a repeated code only the repeat is dropped.
     let unused: Vec<Option<Unused>> = (0..codes.len())
         .map(|index| classify(context, comment, index))
         .collect();
@@ -119,7 +108,6 @@ fn check_comment(context: &LintContext<'_>, comment: &IgnoreComment<'_>) {
     deletion.report(context, &violation);
 }
 
-/// Why the code at `index` is unused, `None` when it is used or not this rule's to judge.
 fn classify(
     context: &LintContext<'_>,
     comment: &IgnoreComment<'_>,
@@ -140,18 +128,13 @@ fn classify(
         };
     }
     match ReservedCode::from_str(code) {
-        // `invalid-syntax` on a node is `invalid-ignore-comment`'s, repeated or not.
         Ok(ReservedCode::InvalidSyntax) if comment.scope == Some(IgnoreScope::Node) => None,
         Ok(_) if earlier.contains(&code) => Some(Unused::Duplicated),
-        // The file parsed, so there is no syntax error left to suppress.
         Ok(ReservedCode::InvalidSyntax) => Some(Unused::Unmatched),
-        // `format` speaks to the formatter, which the linter cannot see,
-        // and a code naming no rule is `invalid-ignore-code`'s to report.
         Ok(ReservedCode::Format) | Err(_) => None,
     }
 }
 
-/// The unused codes grouped by reason, `; ` between groups: `` `a`; `b`, `c` (disabled rule) ``.
 fn format_by_reason(codes: &[&str], unused: &[Option<Unused>]) -> String {
     Unused::ALL
         .iter()

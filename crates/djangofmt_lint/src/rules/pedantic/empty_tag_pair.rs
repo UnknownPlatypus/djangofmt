@@ -50,32 +50,34 @@ impl Violation for EmptyTagPair {
     }
 }
 
-/// Tags whose empty form is legitimate rather than suspicious, aligned with djlint's `H020`.
-///
-/// - `td`, `th`, `tr`, `li`, `dt`, `dd`, `tbody`, `thead`, `tfoot`, `colgroup`, `optgroup`:
-///   kept empty to preserve table or list structure, or as a script's insertion target.
-/// - `textarea`, `select`, `output`, `option`: form controls whose empty or script-populated
-///   state is their normal initial state (`<option></option>` is a common blank placeholder).
-/// - `canvas`, `template`, `noscript`, `iframe`, `video`, `audio`, `object`, `picture`:
-///   filled in at runtime, or by their own resource rather than by child content.
-/// - `svg` and its container children: drawing surfaces that are empty until drawn.
-/// - `slot`: the default slot of a web component.
-/// - `body`, `head`: a base template's skeleton, filled by the templates extending it.
-/// - `pre`:  a whitespace-only `<pre>` renders meaningful content and is not "empty".
-const EXCLUDED_TAGS: &[&str] = &[
+const TABLE_AND_LIST_STRUCTURE: &[&str] = &[
     "td", "th", "tr", "li", "dt", "dd", "tbody", "thead", "tfoot", "colgroup", "optgroup",
-    "textarea", "select", "output", "option", "canvas", "template", "noscript", "iframe", "video",
-    "audio", "object", "picture", "svg", "g", "defs", "mask", "marker", "symbol", "pattern",
-    "clipPath", "slot", "body", "head", "pre",
 ];
+const FORM_CONTROLS: &[&str] = &["textarea", "select", "output", "option"];
+const FILLED_AT_RUNTIME: &[&str] = &[
+    "canvas", "template", "noscript", "iframe", "video", "audio", "object", "picture", "slot",
+];
+const SVG_CONTAINERS: &[&str] = &[
+    "svg", "g", "defs", "mask", "marker", "symbol", "pattern", "clipPath",
+];
+const TEMPLATE_SKELETON: &[&str] = &["body", "head"];
+const WHITESPACE_SIGNIFICANT: &[&str] = &["pre"];
 
 /// A hyphen marks a custom element (`<my-widget>`).
 /// See <https://html.spec.whatwg.org/multipage/custom-elements.html#valid-custom-element-name>.
 fn is_excluded_tag(tag: &str) -> bool {
     tag.contains('-')
-        || EXCLUDED_TAGS
-            .iter()
-            .any(|excluded| tag.eq_ignore_ascii_case(excluded))
+        || [
+            TABLE_AND_LIST_STRUCTURE,
+            FORM_CONTROLS,
+            FILLED_AT_RUNTIME,
+            SVG_CONTAINERS,
+            TEMPLATE_SKELETON,
+            WHITESPACE_SIGNIFICANT,
+        ]
+        .into_iter()
+        .flatten()
+        .any(|excluded| tag.eq_ignore_ascii_case(excluded))
 }
 
 /// Returns `true` when `children` is either empty or contains only whitespace-only text nodes.

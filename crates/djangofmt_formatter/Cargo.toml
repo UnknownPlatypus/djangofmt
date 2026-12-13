@@ -7,6 +7,9 @@ repository.workspace = true
 license.workspace = true
 publish = false
 
+[features]
+clap = ["dep:clap", "djangofmt_syntax/clap"]
+
 [lib]
 doctest = false
 
@@ -20,11 +23,7 @@ serde = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
-rstest = { workspace = true }
 tracing-test = { workspace = true }
-
-[features]
-clap = ["dep:clap", "djangofmt_syntax/clap"]
 
 [lints]
 workspace = true

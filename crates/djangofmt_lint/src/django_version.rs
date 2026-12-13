@@ -1,11 +1,7 @@
-//! The Django version templates target, used to gate version-specific rules.
-
 use std::fmt;
 use std::str::FromStr;
 
 /// A `major.minor` Django release, e.g. `5.2`.
-///
-/// Any `major.minor` pair is accepted so a new Django release needs no code change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DjangoVersion {
     pub major: u8,
@@ -41,8 +37,6 @@ impl FromStr for DjangoVersion {
     }
 }
 
-/// Deserialize from the string form, reusing [`FromStr`] so `pyproject.toml` and the CLI
-/// accept exactly the same syntax.
 impl<'de> serde::Deserialize<'de> for DjangoVersion {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where

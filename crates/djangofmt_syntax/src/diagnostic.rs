@@ -1,4 +1,5 @@
-use miette::{GraphicalReportHandler, GraphicalTheme, SourceSpan};
+use miette::{GraphicalReportHandler, GraphicalTheme, MietteHandlerOpts, SourceSpan};
+use textwrap::{WordSeparator, WordSplitter};
 
 /// Narrow a `usize` byte offset or length to the `u32` `oxc-miette` stores.
 ///
@@ -13,9 +14,18 @@ pub fn clamp_offset(value: usize) -> u32 {
 #[must_use]
 pub fn graphical_handler(theme: GraphicalTheme) -> GraphicalReportHandler {
     GraphicalReportHandler::new_themed(theme)
-        .with_word_separator(textwrap::WordSeparator::AsciiSpace)
-        .with_word_splitter(textwrap::WordSplitter::NoHyphenation)
+        .with_word_separator(WordSeparator::AsciiSpace)
+        .with_word_splitter(WordSplitter::NoHyphenation)
         .with_break_words(false)
+}
+
+/// The terminal-probing builder for [`graphical_handler`]'s wrap policy.
+#[must_use]
+pub fn handler_opts() -> MietteHandlerOpts {
+    MietteHandlerOpts::new()
+        .word_separator(WordSeparator::AsciiSpace)
+        .word_splitter(WordSplitter::NoHyphenation)
+        .break_words(false)
 }
 
 /// Build a [`SourceSpan`] from `usize` byte offsets.

@@ -4,7 +4,6 @@ use thiserror::Error;
 use crate::diagnostic::span;
 
 /// Build a span that miette can always draw a caret under.
-/// If the parse error is at EOF, place the caret just before.
 fn eof_aware_span(source: &str, pos: usize) -> SourceSpan {
     if pos < source.len() {
         span(pos, 0)
@@ -16,7 +15,6 @@ fn eof_aware_span(source: &str, pos: usize) -> SourceSpan {
     }
 }
 
-/// Where a jinja tag name starts after `{%`, skipping whitespace-trim markers.
 fn jinja_name_pos(source: &str, after_brace: usize) -> usize {
     let rest = &source[after_brace..];
     after_brace + (rest.len() - rest.trim_start_matches(['+', '-']).trim_start().len())
@@ -44,7 +42,6 @@ const OPTIONAL_END_TAG_ELEMENTS: [&str; 19] = [
     "rp", "rt", "tbody", "td", "tfoot", "th", "thead", "tr",
 ];
 
-/// A missing close tag has two very different causes, so point each one at its own limitation.
 fn close_tag_hint(tag_name: &str) -> String {
     if OPTIONAL_END_TAG_ELEMENTS
         .iter()
@@ -111,7 +108,6 @@ impl ParseError {
             message,
             src: NamedSource::new(name, source),
             span,
-            // Every parse error offers a way out, unless the kind had something better to say.
             hint: hint.unwrap_or_else(|| SKIP_FILE_HINT.to_string()),
         }
     }
@@ -131,7 +127,6 @@ impl ParseError {
 mod tests {
     use super::*;
 
-    /// The parse error fixtures end in a newline, never in a multibyte character.
     #[test]
     fn eof_span_covers_the_whole_last_char() {
         assert_eq!(eof_aware_span("<p>é", 5), span(3, 2));

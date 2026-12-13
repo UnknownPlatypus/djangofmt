@@ -3,12 +3,6 @@ source: crates/djangofmt/tests/fmt/main.rs
 ---
 <script type="application/ld+json">
     {
-      "uploadDate": "2022-01
-    -01T00:00:00"
+        "uploadDate": "2022-01\n-01T00:00:00"
     }
-</script>
-
-<!-- A space is no control character, so this snippet is formatted -->
-<script type="application/ld+json">
-    { "name": "Jane Doe" }
 </script>

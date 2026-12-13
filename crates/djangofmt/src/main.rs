@@ -5,7 +5,6 @@ use clap::Parser;
 use djangofmt::args::Args;
 use djangofmt::{ExitStatus, install_report_hook, run};
 
-// We use jemalloc for performance reasons.
 // This has to be kept in sync with the Cargo.toml file section that declares a dependency on tikv-jemallocator.
 #[cfg(all(
     not(target_os = "macos"),
@@ -33,7 +32,6 @@ fn main() -> ExitCode {
         Err(err) => {
             #[expect(clippy::print_stderr, reason = "last-resort error output before exit")]
             {
-                // Unhandled error from djangofmt.
                 eprintln!("djangofmt failed");
                 eprintln!("  Error: {err}");
             }

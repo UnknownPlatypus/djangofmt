@@ -58,7 +58,6 @@ pub fn resolve_lint_configuration(
     let target_version = args
         .target_version
         .or_else(|| lint.and_then(|l| l.target_version));
-    // Per-rule config is pyproject-only, it has no CLI flags.
     let endblock_label = lint
         .and_then(|l| l.endblock_label.clone())
         .map_or_default(EndblockLabelOptions::into_settings);
@@ -83,19 +82,15 @@ mod tests {
     #[test]
     fn profile_precedence() {
         let jinja_path = Some(Path::new("t.jinja"));
-        // CLI beats everything.
         assert_eq!(
             resolve_profile(Some(Profile::Django), Some(Profile::Jinja), jinja_path),
             Profile::Django
         );
-        // pyproject beats the file extension.
         assert_eq!(
             resolve_profile(None, Some(Profile::Django), jinja_path),
             Profile::Django
         );
-        // The extension is used when nothing is configured.
         assert_eq!(resolve_profile(None, None, jinja_path), Profile::Jinja);
-        // Django is the default.
         assert_eq!(resolve_profile(None, None, None), Profile::Django);
     }
 }

@@ -1,3 +1,4 @@
+use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -21,9 +22,34 @@ pub fn relativize_path<P: AsRef<Path>>(path: P) -> String {
     path.display().to_string()
 }
 
+/// An absolute path with `.` and `..` resolved lexically, as [`normalize_path_to`] builds it.
+#[derive(Debug, PartialEq, Eq)]
+pub struct NormalizedPath(PathBuf);
+
+impl NormalizedPath {
+    #[must_use]
+    pub fn as_path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Deref for NormalizedPath {
+    type Target = Path;
+
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl AsRef<Path> for NormalizedPath {
+    fn as_ref(&self) -> &Path {
+        &self.0
+    }
+}
+
 /// Convert a path to absolute against `root`, resolving `.` and `..` lexically without
 /// touching the filesystem.
-pub fn normalize_path_to<P: AsRef<Path>, R: AsRef<Path>>(path: P, root: R) -> PathBuf {
+pub fn normalize_path_to<P: AsRef<Path>, R: AsRef<Path>>(path: P, root: R) -> NormalizedPath {
     let path = path.as_ref();
     let mut normalized = if path.is_absolute() {
         PathBuf::new()
@@ -39,11 +65,11 @@ pub fn normalize_path_to<P: AsRef<Path>, R: AsRef<Path>>(path: P, root: R) -> Pa
             component => normalized.push(component),
         }
     }
-    normalized
+    NormalizedPath(normalized)
 }
 
 /// Convert a path to an absolute path, based on the cwd.
-pub fn normalize_path<P: AsRef<Path>>(path: P) -> PathBuf {
+pub fn normalize_path<P: AsRef<Path>>(path: P) -> NormalizedPath {
     normalize_path_to(path, get_cwd())
 }
 

@@ -8,6 +8,5 @@ export default defineConfig({
     build: { chunkSizeWarningLimit: 4000 },
     server: { watch: { ignored: ["**/pkg/**"] } },
   },
-  // PR previews deploy under `/djangofmt/pr-preview/pr-<N>/`.
   base: (process.env.PLAYGROUND_BASE || "/djangofmt/").replace(/\/?$/, "/"),
 });

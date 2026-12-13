@@ -10,9 +10,7 @@ use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum ScopeViolation {
-    /// No `scope` attribute, or one with an empty/valueless value.
     MissingOrEmpty,
-    /// A `scope` attribute whose value is not one of its keywords.
     InvalidValue { value: String },
 }
 
@@ -74,7 +72,6 @@ impl Violation for TableHeaderMissingScope {
     }
 }
 
-/// The caller guarantees `element` is a `<th>`.
 pub fn check(checker: &Checker<'_>, element: &Element<'_>) {
     let native_scope = element.attrs.iter().find_map(|attr| match attr {
         Attribute::Native(native) if native.name.eq_ignore_ascii_case("scope") => Some(native),
@@ -108,7 +105,6 @@ pub fn check(checker: &Checker<'_>, element: &Element<'_>) {
                 checker.source_span(value),
             );
         }
-        // `scope=""` or a valueless `scope`: present but with no usable value.
         _ => {
             checker.report_diagnostic(
                 &TableHeaderMissingScope {

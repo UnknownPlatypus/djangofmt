@@ -39,11 +39,8 @@ use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 #[derive(Debug, PartialEq, Eq, ViolationMetadata)]
 #[violation_metadata(stable_since = "1.0.0")]
 pub struct InvalidIgnoreCode {
-    /// The invalid codes, comma-separated.
     pub codes: String,
-    /// The known code a lone invalid one is close enough to be a typo for.
     pub suggestion: Option<&'static str>,
-    /// Whether every listed code is invalid, so the fix removes the whole comment.
     pub whole_comment: bool,
 }
 
@@ -71,7 +68,6 @@ impl Violation for InvalidIgnoreCode {
     }
 }
 
-/// Report the codes naming neither a rule nor a reserved code, once per comment.
 pub fn check(context: &LintContext<'_>, comments: &[IgnoreComment<'_>]) {
     for comment in comments {
         check_comment(context, comment);
@@ -83,7 +79,6 @@ fn check_comment(context: &LintContext<'_>, comment: &IgnoreComment<'_>) {
     let mut invalid: Vec<&str> = Vec::new();
     for &code in codes {
         let unknown = Rule::from_str(code).is_err() && ReservedCode::from_str(code).is_err();
-        // The same code twice is one mistake, and the fix drops every occurrence of it.
         if unknown && !invalid.contains(&code) {
             invalid.push(code);
         }
@@ -98,8 +93,6 @@ fn check_comment(context: &LintContext<'_>, comment: &IgnoreComment<'_>) {
             .map(|code| format!("`{code}`"))
             .collect::<Vec<_>>()
             .join(", "),
-        // With several invalid codes the diagnostic spans the comment, so a lone suggestion
-        // would not say which code it is about.
         suggestion: match invalid.as_slice() {
             [code] => closest_known_code(code),
             _ => None,
@@ -109,7 +102,6 @@ fn check_comment(context: &LintContext<'_>, comment: &IgnoreComment<'_>) {
     deletion.report(context, &violation);
 }
 
-/// The known code `code` was likely meant to be, when one is close enough to name.
 fn closest_known_code(code: &str) -> Option<&'static str> {
     closest_match(
         code,

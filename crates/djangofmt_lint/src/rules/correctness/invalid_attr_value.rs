@@ -8,7 +8,6 @@ use crate::registry::{Rule, RuleCategory};
 use crate::rules::helpers::{closest_match, contains_interpolation};
 use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 
-/// The most keywords the help lists, so it stays under a dozen words.
 const MAX_LISTED_KEYWORDS: usize = 8;
 
 /// ## What it does
@@ -73,7 +72,6 @@ impl Violation for InvalidAttrValue<'_> {
     }
 }
 
-/// Check a single attribute for a value outside its keywords.
 pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>, element: &Element<'_>) {
     let NativeAttribute {
         name,
@@ -83,27 +81,16 @@ pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>, element: &Elemen
     else {
         return;
     };
-    if let Some(candidate) = html_spec::candidate(name) {
-        check_candidate(checker, candidate, element.tag_name, name, value);
+    if let Some(keywords) = html_spec::keywords(element.tag_name, name) {
+        check_value(checker, name, value, keywords);
     }
 }
 
-/// Out of line so the common non-keyword attribute path needs no stack frame.
 #[inline(never)]
-fn check_candidate(
-    checker: &Checker<'_>,
-    candidate: &'static html_spec::Attr,
-    tag: &str,
-    name: &str,
-    value: &str,
-) {
-    let Some(keywords) = candidate.keywords(tag, name) else {
-        return;
-    };
-    if is_keyword(keywords, value) {
-        return;
+fn check_value(checker: &Checker<'_>, name: &str, value: &str, keywords: &'static [&'static str]) {
+    if !is_keyword(keywords, value) {
+        report_invalid(checker, name, value, keywords);
     }
-    report_invalid(checker, name, value, keywords);
 }
 
 #[cold]

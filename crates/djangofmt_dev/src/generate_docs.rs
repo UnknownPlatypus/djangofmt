@@ -1,5 +1,3 @@
-//! Generate per-rule Markdown documentation under `docs/rules/`.
-
 use std::fmt::Write as _;
 
 use anyhow::{Result, bail};
@@ -12,13 +10,10 @@ use djangofmt_lint::{FixAvailability, Rule, RuleGroup};
 use crate::generate_all::{AUTOGEN_HEADER, Args, Mode, apply};
 use crate::{REPO_BRANCH, REPO_URL, root_dir};
 
-/// Substituted with the next release version by release tooling. Until then
-/// we render it as plain text rather than building a broken `tag/v…` URL.
 const NEXT_VERSION_PLACEHOLDER: &str = "NEXT_DJANGOFMT_VERSION";
 
 pub fn main(args: &Args) -> Result<()> {
     let dir = root_dir().join("docs").join("rules");
-    // Start clean so a renamed or removed rule doesn't leave its old page in the site.
     if args.mode == Mode::Write && dir.exists() {
         std::fs::remove_dir_all(&dir)?;
     }
@@ -29,9 +24,6 @@ pub fn main(args: &Args) -> Result<()> {
     Ok(())
 }
 
-/// Render the "Added in / Preview / Deprecated / Removed (since X)" header
-/// fragment. Wrap `since` in a release-tag link when it's a real version,
-/// or leave it as plain text for the `NEXT_DJANGOFMT_VERSION` placeholder.
 fn since_link(since: &str) -> String {
     if since == NEXT_VERSION_PLACEHOLDER {
         since.to_string()
@@ -97,9 +89,6 @@ fn render(rule: Rule, explanation: &str) -> Result<String> {
     Ok(output)
 }
 
-/// Turn the option bullets of a rule's `## Options` section into links to the settings reference,
-/// so rules never restate an option's documentation. Unknown options are an error: they would
-/// otherwise render as dead links once the option is renamed.
 fn link_options(rule: Rule, explanation: &str) -> Result<String> {
     let mut output = String::with_capacity(explanation.len());
     let mut in_options = false;
@@ -130,9 +119,6 @@ fn link_options(rule: Rule, explanation: &str) -> Result<String> {
     Ok(output)
 }
 
-/// Insert a blank line after any ATX heading (`#`, `##`, …) that is immediately
-/// followed by non-empty content, so the rendered Markdown matches the usual
-/// convention. Lines inside fenced code blocks are left alone.
 fn ensure_blank_after_headings(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut in_code_fence = false;

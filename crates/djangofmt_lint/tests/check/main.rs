@@ -15,7 +15,6 @@ use std::fs;
 use std::path::Path;
 use strum::IntoEnumIterator;
 
-/// Asserts every `*.valid.html` fixture produces zero diagnostics.
 #[test]
 fn check_valid() {
     glob!("**/*.valid.{html,jinja}", |path| {
@@ -33,7 +32,6 @@ fn check_valid() {
     });
 }
 
-/// Snapshots the rendered diagnostics produced for each `*.invalid.html` fixture.
 #[test]
 fn check_invalid() {
     glob!("**/*.invalid.{html,jinja}", |path| {
@@ -57,10 +55,6 @@ fn check_invalid() {
     });
 }
 
-/// Snapshots the post-fix source for each `*.invalid.html` fixture that produces a fix.
-///
-/// Safe fixes are snapshot as `{stem}.fixed`;
-/// Unsafe fixes are snapshot as `{stem}.unsafe-fixed`.
 #[test]
 fn fix_snapshot() {
     glob!("**/*.invalid.{html,jinja}", |path| {
@@ -106,7 +100,6 @@ fn assert_fix_snapshot(path: &Path, name: &str, applied: bool, output: &str) {
     }
 }
 
-/// Every runnable rule has a non-empty fixture directory named after it.
 #[test]
 fn every_rule_has_a_fixture_directory() {
     for rule in Rule::iter().filter(|rule| !rule.is_deprecated() && !rule.is_removed()) {
@@ -124,8 +117,6 @@ fn every_rule_has_a_fixture_directory() {
 
 const MANIFEST_DIR: &str = env!("CARGO_MANIFEST_DIR");
 
-/// The fixture directory names the rule under test; only that rule runs, so
-/// fixtures and snapshots stay local to it.
 fn settings_for(path: &Path) -> Settings {
     let dir = path
         .parent()
@@ -141,11 +132,8 @@ fn settings_for(path: &Path) -> Settings {
         .parse::<Rule>()
         .unwrap_or_else(|_| panic!("fixture directory `{dir}` does not name a rule"));
     let mut rules = RuleSet::from_rule(rule);
-    // `unused-ignore-code` judges what other rules reported, so its fixtures also run the two
-    // rules their comments list; a comment naming any other rule stands for a non-enabled one.
-    if rule == Rule::UnusedIgnoreCode {
-        rules.insert(Rule::InvalidAttrValue);
-        rules.insert(Rule::EmptyAttrValue);
+    for &suppressed in suppressed_rules(rule) {
+        rules.insert(suppressed);
     }
     Settings {
         rules,
@@ -153,6 +141,15 @@ fn settings_for(path: &Path) -> Settings {
             custom_blocks: custom_blocks(),
         },
         ..Settings::all()
+    }
+}
+
+/// Rules run besides the directory's own, so its ignore comments have diagnostics to suppress.
+fn suppressed_rules(rule: Rule) -> &'static [Rule] {
+    if rule == Rule::UnusedIgnoreCode {
+        &[Rule::InvalidAttrValue, Rule::EmptyAttrValue]
+    } else {
+        &[]
     }
 }
 
@@ -167,12 +164,10 @@ fn collect_diagnostics(path: &Path, input: &str) -> Vec<LintDiagnostic> {
     .expect("Failed to parse AST in test")
 }
 
-/// Fixtures may use `{% stage %}` as a `custom-blocks` entry.
 fn custom_blocks() -> Vec<String> {
     vec!["stage".to_owned()]
 }
 
-/// `.jinja` fixtures run under Jinja, the only profile allowing whitespace-control markers.
 fn language_for(path: &Path) -> Language {
     Profile::from_path(path).unwrap_or_default().into()
 }

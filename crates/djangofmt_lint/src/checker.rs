@@ -20,10 +20,7 @@ use djangofmt_syntax::{CommentDelimiters, HTML_COMMENT, TEMPLATE_COMMENT};
 #[derive(Debug)]
 pub struct Checker<'a> {
     context: &'a LintContext<'a>,
-    /// Block names collected during the traversal.
-    /// Inline-backed: templates rarely exceed a handful of blocks, so the common case never allocates.
     block_names: SmallVec<[&'a str; 8]>,
-    /// Inside a Jinja `{% raw %}` body, where template tags are literal text.
     in_raw: bool,
 }
 
@@ -49,8 +46,6 @@ impl<'a> Checker<'a> {
         matches!(self.context.language(), Language::Django)
     }
 
-    /// The Django version the templates target, [`None`] when it is neither set nor inferred;
-    /// no version-gated rule can fire without one.
     #[must_use]
     const fn target_version(&self) -> Option<DjangoVersion> {
         self.context.settings().target_version
@@ -122,7 +117,6 @@ impl<'a> Checker<'a> {
             self.visit_node(node);
         }
 
-        // Cross-node finalize: now that every `{% block %}` has been recorded, flag duplicates.
         if self.is_rule_enabled(Rule::DuplicateBlockName) {
             rules::correctness::duplicate_block_name::check(self);
         }
@@ -145,8 +139,6 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// Only node-position `{{ }}` reaches here: in an attribute value it stays part of the
-    /// value string.
     fn visit_jinja_interpolation(&self, interpolation: &JinjaInterpolation<'_>) {
         if self.is_rule_enabled(Rule::RedundantJsonScriptId)
             && self.is_django()
@@ -164,7 +156,6 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// Django names a tag by its first bit; Jinja strips whitespace-control markers first.
     fn tag_name(&self, tag: &JinjaTag<'a>) -> &'a str {
         if self.is_django() {
             dtl::tag_name(tag.content)
@@ -173,7 +164,6 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// The caller reads `name`, so a block's opener shares it with the block rules.
     fn visit_jinja_tag(&mut self, tag: &JinjaTag<'a>, name: &'a str) {
         if self.in_raw {
             return;
@@ -190,7 +180,6 @@ impl<'a> Checker<'a> {
                 }
             }
             "include" => {
-                // Same-file detection needs the linted file's path (absent in e.g. the WASM playground).
                 if let Some(path) = self.context.path()
                     && self.is_rule_enabled(Rule::SameFilePartialInclude)
                 {
@@ -280,7 +269,6 @@ impl<'a> Checker<'a> {
         if attr.value.is_none() {
             return;
         }
-        // `class` and `id` dominate real templates and overlap no other attribute rule.
         if attr.name.eq_ignore_ascii_case("class") {
             if self.is_rule_enabled(Rule::EmptyAttrValue) {
                 rules::style::empty_attr_value::check(self, attr, element);
@@ -288,45 +276,42 @@ impl<'a> Checker<'a> {
             if self.is_rule_enabled(Rule::UnsortedTailwindClasses) {
                 rules::pedantic::unsorted_tailwind_classes::check(self, attr);
             }
-            return;
-        }
-        if attr.name.eq_ignore_ascii_case("id") {
+        } else if attr.name.eq_ignore_ascii_case("id") {
             if self.is_rule_enabled(Rule::EmptyAttrValue) {
                 rules::style::empty_attr_value::check(self, attr, element);
             }
-            return;
-        }
-
-        if self.is_rule_enabled(Rule::InvalidAttrValue) {
-            rules::correctness::invalid_attr_value::check(self, attr, element);
-        }
-
-        if self.is_rule_enabled(Rule::RedundantTypeAttr) {
-            rules::complexity::redundant_type_attr::check(self, attr, element);
-        }
-
-        if self.is_rule_enabled(Rule::DjangoStaticUrl) {
-            rules::suspicious::django_static_url::check(self, attr, element);
-        }
-
-        if self.is_rule_enabled(Rule::DjangoUrlPattern) {
-            rules::suspicious::django_url_pattern::check(self, attr, element);
-        }
-
-        if self.is_rule_enabled(Rule::JavascriptUrl) {
-            rules::suspicious::javascript_url::check(self, attr, element);
-        }
-
-        if self.is_rule_enabled(Rule::UseHttps) {
-            rules::suspicious::use_https::check(self, attr);
-        }
-
-        if element.tag_name.eq_ignore_ascii_case("form") {
-            if self.is_rule_enabled(Rule::UppercaseFormMethod) {
-                rules::style::uppercase_form_method::check(self, attr);
+        } else {
+            if self.is_rule_enabled(Rule::InvalidAttrValue) {
+                rules::correctness::invalid_attr_value::check(self, attr, element);
             }
-            if self.is_rule_enabled(Rule::FormActionWhitespace) {
-                rules::style::form_action_whitespace::check(self, attr);
+
+            if self.is_rule_enabled(Rule::RedundantTypeAttr) {
+                rules::complexity::redundant_type_attr::check(self, attr, element);
+            }
+
+            if self.is_rule_enabled(Rule::DjangoStaticUrl) {
+                rules::suspicious::django_static_url::check(self, attr, element);
+            }
+
+            if self.is_rule_enabled(Rule::DjangoUrlPattern) {
+                rules::suspicious::django_url_pattern::check(self, attr, element);
+            }
+
+            if self.is_rule_enabled(Rule::JavascriptUrl) {
+                rules::suspicious::javascript_url::check(self, attr, element);
+            }
+
+            if self.is_rule_enabled(Rule::UseHttps) {
+                rules::suspicious::use_https::check(self, attr);
+            }
+
+            if element.tag_name.eq_ignore_ascii_case("form") {
+                if self.is_rule_enabled(Rule::UppercaseFormMethod) {
+                    rules::style::uppercase_form_method::check(self, attr);
+                }
+                if self.is_rule_enabled(Rule::FormActionWhitespace) {
+                    rules::style::form_action_whitespace::check(self, attr);
+                }
             }
         }
     }
@@ -344,7 +329,6 @@ impl<'a> Checker<'a> {
         self.in_raw = outer_raw;
     }
 
-    /// Shared by both block visitors, which differ only in how they visit children.
     fn visit_opener<T>(&mut self, block: &JinjaBlock<'a, T>) {
         let Some(JinjaTagOrChildren::Tag(opener)) = block.body.first() else {
             return;
@@ -362,7 +346,6 @@ impl<'a> Checker<'a> {
         if self.is_rule_enabled(Rule::EndblockLabel) {
             rules::style::endblock_label::check(self, block, name);
         }
-        // Django has no `raw` tag; only Jinja parses one into a block.
         self.in_raw = !self.is_django() && name == "raw";
     }
 
@@ -391,8 +374,6 @@ impl<'a> Checker<'a> {
     }
 }
 
-/// `parse_jinja_tag_name` on bytes: the name is the run of `[A-Za-z0-9_]` past the
-/// whitespace-control markers and the whitespace. The fork decodes non-ASCII whitespace.
 fn jinja_tag_name<'s>(tag: &JinjaTag<'s>, language: Language) -> &'s str {
     let rest = tag
         .content

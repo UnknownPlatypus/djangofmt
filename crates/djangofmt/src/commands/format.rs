@@ -62,7 +62,6 @@ pub fn formatter_config_from_args(
     )
 }
 
-/// Merge custom blocks from CLI arguments and pyproject.toml settings, deduplicating entries.
 pub(crate) fn merge_custom_blocks(
     cli: Option<Vec<String>>,
     pyproject: Option<Vec<String>>,
@@ -78,12 +77,10 @@ pub(crate) fn merge_custom_blocks(
     }
 }
 
-/// Per-run inputs used to derive a per-file [`FormatterConfig`] and [`Profile`].
 struct FormatContext<'a> {
     args: &'a FormatCommand,
     pyproject: &'a PyprojectSettings,
     editorconfig: Option<&'a EditorConfig>,
-    /// Built once when `.editorconfig` can't vary per file (no config, or only `[*]`).
     config: Option<FormatterConfig>,
 }
 
@@ -93,17 +90,14 @@ impl<'a> FormatContext<'a> {
         pyproject: &'a PyprojectSettings,
         editorconfig: Option<&'a EditorConfig>,
     ) -> Self {
-        let mut context = Self {
+        let config = editorconfig::shared_settings(editorconfig)
+            .map(|settings| formatter_config_from_args(args, pyproject, &settings));
+        Self {
             args,
             pyproject,
             editorconfig,
-            config: None,
-        };
-        if !editorconfig::has_per_file_sections(editorconfig) {
-            // Any filename resolves the same settings here, so build the config once.
-            context.config = Some(context.build_config(Path::new("any")));
+            config,
         }
-        context
     }
 
     fn profile_for(&self, path: &Path) -> Profile {
@@ -114,7 +108,6 @@ impl<'a> FormatContext<'a> {
         )
     }
 
-    /// The config for `path`: the shared one when set, otherwise built for this file.
     fn config_for(&self, path: &Path) -> Cow<'_, FormatterConfig> {
         self.config
             .as_ref()
@@ -127,7 +120,6 @@ impl<'a> FormatContext<'a> {
     }
 }
 
-/// Warn here, once per run, rather than in [`formatter_config_from_args`], which may run per file.
 pub(crate) fn warn_deprecated_options(args: &FormatCommand, pyproject: &PyprojectSettings) {
     if args.preserve_unquoted_attrs
         || args.no_preserve_unquoted_attrs
@@ -146,13 +138,12 @@ pub fn format(args: &FormatCommand) -> Result<ExitStatus> {
     let editorconfig = editorconfig::load_editorconfig_from_cwd();
     let context = FormatContext::new(args, &resolved.pyproject, editorconfig.as_ref());
 
-    // Format files in parallel
     let start = Instant::now();
     let (results, errors): (Vec<_>, Vec<_>) = resolved
         .files
         .par_iter()
         .map(|entry| {
-            super::catch_file_panic(Some(entry), || format_path(entry, &context))
+            super::catch_file_panic(Some(entry.as_path()), || format_path(entry, &context))
                 .map(|fmt_res| (entry.as_path(), fmt_res))
         })
         .partition_map(|result| match result {
@@ -168,8 +159,6 @@ pub fn format(args: &FormatCommand) -> Result<ExitStatus> {
 
     let nb_errors = super::report_errors(errors, "format", OutputFormat::Full);
 
-    // In check mode, list what would change instead of writing it.
-    // `resolved.files` is sorted and rayon keeps that order, so the listing is deterministic.
     let mut would_reformat = false;
     if args.check {
         for (path, res) in &results {
@@ -180,7 +169,6 @@ pub fn format(args: &FormatCommand) -> Result<ExitStatus> {
         }
     }
 
-    // Report on the formatting changes.
     let summary = build_summary(results.iter().map(|(_, res)| res), args.check);
     if !summary.is_empty() {
         info!("{} !", summary);
@@ -195,7 +183,6 @@ pub fn format(args: &FormatCommand) -> Result<ExitStatus> {
     Ok(ExitStatus::Success)
 }
 
-/// Format the file at the given [`Path`].
 #[tracing::instrument(level="debug", skip_all, fields(path = %path.display()))]
 fn format_path(
     path: &Path,
@@ -218,7 +205,6 @@ fn format_path(
         return Ok(FormatResult::Skipped);
     };
 
-    // Checked if something changed and write to file if necessary
     if formatted == unformatted {
         Ok(FormatResult::Unchanged)
     } else {
@@ -267,8 +253,7 @@ pub fn build_summary<'a>(
     } else {
         ("reformatted", "left unchanged")
     };
-    // Pre-sized so the three parts never reallocate: the longest summary is under 96 bytes.
-    let mut summary = String::with_capacity(96);
+    let mut summary = String::new();
     for (count, label) in [
         (changed, changed_label),
         (unchanged, unchanged_label),

@@ -20,18 +20,18 @@ fix = true
 
 [tool.ruff.lint]
 select = [
-  "E",  # pycodestyle (error)
-  "F",  # pyflakes
-  "B",  # bugbear
+  "E",
+  "F",
+  "B",
   "B9",
-  "C4",  # flake8-comprehensions
-  "SIM",  # flake8-simplify
-  "I",  # isort
-  "UP",  # pyupgrade
-  "PIE",  # flake8-pie
-  "PGH",  # pygrep-hooks
-  "PYI",  # flake8-pyi
-  "RUF",  # Ruff specific
+  "C4",
+  "SIM",
+  "I",
+  "UP",
+  "PIE",
+  "PGH",
+  "PYI",
+  "RUF",
 ]
 ignore = ["E501"]
 preview = true

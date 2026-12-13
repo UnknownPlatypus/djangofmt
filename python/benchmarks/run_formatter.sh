@@ -2,11 +2,9 @@
 
 TARGET_DIR=${1}
 
-# Find template files & set max line length (default to 120)
 find "$TARGET_DIR" -name "*.html" >/tmp/files-list
 LINE_LENGTH=${LINE_LENGTH:-120}
 
-# Setup run commands
 _XARGS_FILES="xargs --max-procs=0 -a /tmp/files-list"
 DJANGOFMT_CMD="$_XARGS_FILES ../../target/release/djangofmt --profile django --line-length $LINE_LENGTH --quiet"
 PRETTIER_CMD="$_XARGS_FILES ./node_modules/.bin/prettier --ignore-unknown --write --print-width $LINE_LENGTH --log-level silent"

@@ -67,7 +67,6 @@ async def main(
             pass
     logger.debug("Checking %s targets", len(targets))
 
-    # Limit parallelism to avoid high memory consumption
     semaphore = asyncio.Semaphore(max_parallelism)
 
     async def limited_parallelism(coroutine: Awaitable[T]) -> T:
@@ -91,7 +90,6 @@ async def main(
         return_exceptions=not raise_on_failure,
     )
 
-    # Split comparisons into errored / completed
     errored: list[tuple[Project, BaseException]] = []
     completed: list[tuple[Project, Comparison]] = []
     for target, comparison in zip(targets, comparisons, strict=True):
@@ -125,7 +123,6 @@ async def main(
         case _:
             raise ValueError(f"Unknown output format {format}")
 
-    # The parse check is the only one that gates CI: a regression fails the job.
     if command is Command.VALIDATE and any(comp.diff for _, comp in result.completed):
         sys.exit(1)
     return None

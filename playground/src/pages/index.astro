@@ -38,8 +38,7 @@ const base = import.meta.env.BASE_URL;
             const lintResult = lintCode($inputCode, $mode);
 
             monacoOutput.editor.setValue(fmtResult.formatted);
-            // innerHTML is safe here because lintCode sanityze inputs.
-            lintOutput.innerHTML = lintResult.text;
+            lintOutput.innerHTML = lintResult.html;
             astOutput.textContent = astView($inputCode, $mode);
             docOutput.textContent = docTreeView($inputCode, $width, $indent, $mode);
 

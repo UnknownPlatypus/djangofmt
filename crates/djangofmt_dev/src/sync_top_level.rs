@@ -1,12 +1,3 @@
-//! Sync top-level Markdown files (README, CONTRIBUTING) into `docs/` so
-//! the Zensical site can render them as first-class pages.
-//!
-//! Each source file is copied with light textual rewrites: GitHub-flavored
-//! alert blockquotes become Material admonitions, top-level README/CONTRIBUTING
-//! links and absolute docs-site URLs are mapped to their docs-site siblings, and CONTRIBUTING references
-//! to repo-relative paths (e.g. `./python/...`) are rewritten as absolute
-//! GitHub URLs so the Zensical site can build under `--strict`.
-
 use std::fmt::Write as _;
 use std::fs;
 
@@ -64,8 +55,6 @@ fn render_contributing(src: &str) -> String {
     out
 }
 
-/// Extract the slice of `src` between `<!-- Begin section: NAME -->` and
-/// `<!-- End section: NAME -->`, exclusive of the markers themselves.
 fn extract_section<'a>(src: &'a str, name: &str) -> Option<&'a str> {
     let begin = format!("<!-- Begin section: {name} -->");
     let end = format!("<!-- End section: {name} -->");
@@ -74,17 +63,11 @@ fn extract_section<'a>(src: &'a str, name: &str) -> Option<&'a str> {
     Some(&src[start..stop])
 }
 
-/// Drop the README's `**Docs** | **Playground**` banner line — the docs site
-/// IS the documentation, so the Docs self-link is redundant there, and the
-/// playground link is already exposed through the Material header. The
-/// surrounding blank line is collapsed so the rendered page doesn't grow an
-/// extra paragraph break.
 fn strip_docs_playground_banner(src: &str) -> String {
     let mut out = String::with_capacity(src.len());
     let mut lines = src.lines().peekable();
     while let Some(line) = lines.next() {
         if line.starts_with("[**Docs**]") {
-            // Also consume one trailing blank line, if any.
             if lines.peek().is_some_and(|next| next.is_empty()) {
                 lines.next();
             }
@@ -96,18 +79,13 @@ fn strip_docs_playground_banner(src: &str) -> String {
     out
 }
 
-/// Top-level README/CONTRIBUTING references become sibling pages inside
-/// the docs site.
 fn rewrite_top_level_md_links(src: &str) -> String {
     src.replace("](CONTRIBUTING.md", "](contributing.md")
         .replace("](README.md", "](index.md")
 }
 
-/// Base URL of the published docs site, as the README links to it.
 const DOCS_SITE_URL: &str = "https://unknownplatypus.github.io/djangofmt/docs/";
 
-/// `](https://…/docs/page/#anchor)` → `](page.md#anchor)`, so the site links to
-/// its own pages relatively instead of jumping to the deployed site.
 fn rewrite_docs_site_links(src: &str) -> String {
     let prefix = format!("]({DOCS_SITE_URL}");
     let mut out = String::with_capacity(src.len());
@@ -143,22 +121,6 @@ fn rewrite_relative_paths_to_github(src: &str) -> String {
     src.replace("](./", &prefix)
 }
 
-/// Rewrite GitHub-flavored alert blockquotes into Material admonitions.
-///
-/// ```text
-/// > [!NOTE]
-/// > body line 1
-/// > body line 2
-/// ```
-///
-/// becomes:
-///
-/// ```text
-/// !!! note
-///
-///     body line 1
-///     body line 2
-/// ```
 fn rewrite_gh_alerts(src: &str) -> String {
     let mut out = String::with_capacity(src.len());
     let mut lines = src.lines().peekable();

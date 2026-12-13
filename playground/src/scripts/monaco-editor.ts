@@ -16,7 +16,6 @@ const defaultTemplate = `\
 `;
 const initialTemplate = parsePermalinkCode() ?? defaultTemplate;
 
-// Setup monaco code editors
 self.MonacoEnvironment = {
   getWorker(_: any, label: String) {
     if (label === "html") {
@@ -38,7 +37,6 @@ const monacoOptions = {
 };
 
 function createEditors() {
-  // Setup input and output editors
   const inputContainer = document.getElementById("monacoInput") as HTMLElement;
   const inputEditor = monaco.editor.create(inputContainer, { value: initialTemplate, ...monacoOptions });
   inputEditor.onDidChangeModelContent(() => {

@@ -77,7 +77,6 @@ async def validate_project(
     def read(file: str) -> str:
         return cloned_repo.path.joinpath(file).read_text("utf8", errors="replace")
 
-    # A template that is already invalid cannot tell us anything about the formatter.
     parseable = sorted(file for file in files if parse(read(file), file) is None)
     await format(
         executable=executable.resolve(),

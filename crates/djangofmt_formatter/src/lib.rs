@@ -67,17 +67,9 @@ pub fn build_markup_options(
             ..markup_fmt::config::LayoutOptions::default()
         },
         language: markup_fmt::config::LanguageOptions {
-            // HTML void elements should not be self-closing by default:
-            // See https://developer.mozilla.org/en-US/docs/Glossary/Void_element#self-closing_tags
-            // <br/> -> <br>
             html_void_self_closing: html_void_self_closing.into(),
-            // SVG elements should be self-closing:
-            // <circle cx="50" cy="50" r="50"></circle> -> <circle cx="50" cy="50" r="50" />
             svg_self_closing: Some(true),
-            // MathML elements should be self-closing:
-            // <mspace width="1em"></mspace> -> <mspace width="1em" />
             mathml_self_closing: Some(true),
-            // HTML normal elements should not be self-closing:
             html_normal_self_closing: Some(false),
             // This is actually nice to keep this setting false, it makes it possible to control wrapping
             // of props semi manually by inserting or not a newline before the first prop.
@@ -87,42 +79,21 @@ pub fn build_markup_options(
             //     id="bar">
             // </div>
             prefer_attrs_single_line: false,
-            // Parse custom Django template blocks:
-            // For ex "stage,cache,flatblock,section,csp_compress"
-            // {% stage %}...{% endstage %}
-            // {% cache %}...{% endcache %}
             custom_blocks,
-            // Preserve unquoted HTML attribute values:
-            // <c-button editable=True /> -> stays as editable=True
             preserve_unquoted_attrs,
-            // Ignore formatting node with comment directive:
-            //  - {# djangofmt: ignore[format] #}
-            //  - {# djangofmt: ignore #} (deprecated)
             ignore_comment_directive: FORMAT_IGNORE_DIRECTIVES
                 .iter()
                 .map(ToString::to_string)
                 .collect(),
-            // Whole-file opt-outs are honored by `FileIgnores::parse` before we get here.
             // Empty so markup_fmt's own default directive stays off.
             ignore_file_comment_directive: vec![],
-            // Indent style tags content:
-            // <style>
-            //     body { color: red }
-            // </style>
             style_indent: true,
-            // Indent script tags content:
-            // <script>
-            //     console.log("hello");
-            // </script>
             script_indent: true,
             ..markup_fmt::config::LanguageOptions::default()
         },
     }
 }
 
-/// Build default `malva` options for CSS/SCSS/SASS/LESS formatting.
-///
-/// The print width is left out: each snippet gets the width `markup_fmt` has left for it.
 fn build_malva_config(indent_width: IndentWidth) -> malva::config::FormatOptions {
     malva::config::FormatOptions {
         layout: malva::config::LayoutOptions {
@@ -144,7 +115,6 @@ fn build_malva_config(indent_width: IndentWidth) -> malva::config::FormatOptions
     }
 }
 
-/// Like [`build_malva_config`], the line width is set per snippet.
 fn build_json_config(
     indent_width: IndentWidth,
 ) -> dprint_plugin_json::configuration::Configuration {
@@ -175,13 +145,6 @@ pub fn format_text(
         |code, hints| {
             match hints.ext {
                 "json" | "jsonc" => {
-                    // dprint mangles such a snippet instead of rejecting it, leaving a string that gains indentation on every pass -> https://github.com/dprint/dprint-plugin-json/issues/63
-                    if json_has_raw_control_char(code) {
-                        debug!(
-                            "JSON string holds a raw control character, leaving it unformatted."
-                        );
-                        return Ok(code.into());
-                    }
                     let fake_filename = PathBuf::from(format!("djangofmt_fmt_stdin.{}", hints.ext));
                     let mut json_config = config.json.clone();
                     json_config.line_width = u32::try_from(hints.print_width).unwrap_or(u32::MAX);
@@ -229,7 +192,6 @@ pub fn format_text(
                 }
                 "markup-fmt-jinja-expr" if profile == Profile::Django => {
                     let expr = code.trim_matches(dtl::is_space);
-                    // Only whitespace around `|` can go, and an expression Django rejects stays verbatim.
                     Ok(
                         if has_spaced_pipe(expr)
                             && let Some(expression) = dtl::filter_expression(expr)
@@ -245,53 +207,21 @@ pub fn format_text(
         },
     );
     match result {
-        // `file-ignore[invalid-syntax]` quarantines the file instead of reporting.
         Err(markup_fmt::FormatError::Syntax(_)) if ignores.invalid_syntax => Ok(None),
         other => other.map(Some),
     }
 }
 
-/// Whether the only whitespace in a tag `body` is single plain spaces.
 fn is_single_spaced(body: &str) -> bool {
     !body.contains("  ") && !body.chars().filter(|&c| c != ' ').any(dtl::is_space)
 }
 
-/// Whether whitespace touches a `|`, the only whitespace [`dtl::FilterExpression`] prints without.
 fn has_spaced_pipe(expr: &str) -> bool {
     expr.match_indices('|').any(|(i, _)| {
         expr[..i].ends_with(dtl::is_space) || expr[i + 1..].starts_with(dtl::is_space)
     })
 }
 
-/// Whether a string literal in `code` holds a raw control character (U+0000-U+001F).
-///
-/// JSON forbids those ([RFC 8259 §7]), so a hit means the snippet is invalid and dprint can't be
-/// trusted with it.
-///
-/// [RFC 8259 §7]: https://www.rfc-editor.org/info/rfc8259/#section-7:~:text=All%20Unicode%20characters%20may%20be%20placed%20within%20the%20quotation%20marks%2C%20except%20for%20the%20characters%20that%20MUST%20be%20escaped%3A%20quotation%20mark%2C%20reverse%20solidus%2C%20and%20the%20control%20characters%20%28U%2B0000%20through%20U%2B001F%29%2E
-fn json_has_raw_control_char(code: &str) -> bool {
-    let mut escaped = false;
-    let mut quote = None;
-    for byte in code.bytes() {
-        let Some(quote_byte) = quote else {
-            // jsonc-parser also accepts single quotes, and dprint mangles those the same way.
-            quote = matches!(byte, b'"' | b'\'').then_some(byte);
-            continue;
-        };
-        if escaped {
-            escaped = false;
-        } else if byte == b'\\' {
-            escaped = true;
-        } else if byte == quote_byte {
-            quote = None;
-        } else if byte < b' ' {
-            return true;
-        }
-    }
-    false
-}
-
-/// Run an embedded formatter, returning `None` when it fails or panics so the caller keeps its source.
 fn format_or_fallback<T, E: Debug>(
     language: &str,
     path: Option<&Path>,
@@ -304,7 +234,6 @@ fn format_or_fallback<T, E: Debug>(
             None
         }
         Err(err) => {
-            // Re-raise under cargo-fuzz, the fallback would hide this bug from the fuzzer.
             if cfg!(fuzzing) {
                 std::panic::resume_unwind(Box::new(err.to_string()));
             }
@@ -325,7 +254,6 @@ fn format_or_fallback<T, E: Debug>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rstest::rstest;
 
     #[test]
     fn format_or_fallback_returns_none_on_panic() {
@@ -333,15 +261,5 @@ mod tests {
             format_or_fallback::<(), ()>("CSS", None, || panic!("boom")),
             None
         );
-    }
-
-    #[rstest]
-    #[case::raw_newline_in_string("{\"a\": \"b\nc\"}", true)]
-    #[case::raw_newline_in_single_quoted_string("{'a': 'b\nc'}", true)]
-    #[case::escaped_newline_in_string(r#"{"a": "b\nc"}"#, false)]
-    #[case::newline_between_tokens("{\n\"a\": \"b\"\n}", false)]
-    #[case::escaped_quote_in_string("{\"a\": \"b\\\"c\",\n\"d\": 1}", false)]
-    fn json_has_raw_control_char_cases(#[case] code: &str, #[case] expected: bool) {
-        assert_eq!(json_has_raw_control_char(code), expected);
     }
 }

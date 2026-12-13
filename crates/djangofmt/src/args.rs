@@ -23,7 +23,6 @@ impl GlobalConfigArgs {
     }
 }
 
-// Configures Clap v3-style help menu colors
 const STYLES: Styles = Styles::styled()
     .header(AnsiColor::Green.on_default().effects(Effects::BOLD))
     .usage(AnsiColor::Green.on_default().effects(Effects::BOLD))
@@ -170,7 +169,6 @@ pub struct RuleSelectionArgs {
     pub no_preview: bool,
 }
 
-/// Parse a single rule selector, surfacing the grammar error as a clap error.
 fn parse_rule_selector(value: &str) -> Result<RuleSelector, String> {
     value
         .trim()

@@ -5,6 +5,7 @@ use tracing::error;
 
 use crate::args::{FileSelectionArgs, OutputFormat};
 use crate::error::{CommandError, Result};
+use crate::fs::NormalizedPath;
 use crate::pyproject::{PyprojectSettings, load_pyproject_from_cwd};
 use crate::resolver::{ResolvedDiscoveryConfig, resolve_files};
 
@@ -13,12 +14,10 @@ pub mod check_stdin;
 pub mod format;
 pub mod format_stdin;
 
-/// Shared preamble of the file commands: loads pyproject settings and discovers files.
 pub(crate) struct ResolvedCommand {
     pub pyproject: PyprojectSettings,
-    pub files: Vec<PathBuf>,
-    /// Directory of the nearest `pyproject.toml` (or the cwd), anchoring path-relative config.
-    pub project_root: PathBuf,
+    pub files: Vec<NormalizedPath>,
+    pub project_root: NormalizedPath,
 }
 
 pub(crate) fn resolve_command(
@@ -31,13 +30,15 @@ pub(crate) fn resolve_command(
     Ok(ResolvedCommand {
         pyproject,
         files: resolved_files,
-        project_root,
+        project_root: discovery_config.project_root,
     })
 }
 
-/// Run a per-file task, converting a panic into a [`CommandError::Panic`] so the run survives it.
-///
-/// `path` is [`None`] for a source with no backing file, such as stdin.
+pub(crate) fn echo_stdin() -> std::io::Result<()> {
+    std::io::copy(&mut std::io::stdin().lock(), &mut std::io::stdout().lock())?;
+    Ok(())
+}
+
 pub(crate) fn catch_file_panic<T>(
     path: Option<&Path>,
     f: impl FnOnce() -> std::result::Result<T, Box<CommandError>> + UnwindSafe,
@@ -51,9 +52,6 @@ pub(crate) fn catch_file_panic<T>(
 }
 
 /// Log each error as a report, and return the count.
-/// `verb` fills the summary line, e.g. "Couldn't format N files!".
-///
-/// Errors come in the resolved files' sorted order, which rayon keeps.
 pub(crate) fn report_errors(
     errors: Vec<CommandError>,
     verb: &str,

@@ -32,7 +32,6 @@ function parsePermalinkCode(): string | null {
 
 function openGithubIssue(source: string, mode: string, width: number, indent: number, formatted: string) {
   const fullDiff = createPatch("template", source, formatted, "", "", { context: 3 });
-  // Strip header lines and @@ hunk markers, keep only +/- lines and context
   const diff = fullDiff.split("\n").slice(4).filter((line) => !line.startsWith("@@")).join("\n").trim();
   const link = createPermalink(source, mode, width, indent);
   const body = `### Description

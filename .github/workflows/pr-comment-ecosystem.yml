@@ -1,9 +1,8 @@
 # This is done in a separate workflow because pull_request workflow cannot write comments from forks.
-# This is inspired from various pr-comment jobs in the ruff repo https://github.com/astral-sh/ruff/tree/main/.github/workflows
 # See also https://github.com/peter-evans/create-pull-request/blob/main/docs/concepts-guidelines.md#restrictions-on-repository-forks
 name: Ecosystem Check PR comment
 
-on: # zizmor: ignore[dangerous-triggers] # We mitigate potential issues in `Skip symlinks` step
+on: # zizmor: ignore[dangerous-triggers]
   workflow_run:
     workflows: [CI]
     types: [completed]
@@ -23,7 +22,6 @@ jobs:
   comment:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # CI runs on pushes to main too, but only PRs produce an ecosystem result to comment.
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request' }}
     permissions:
       pull-requests: write
@@ -41,8 +39,6 @@ jobs:
         run: |
           if [[ -f pr-number ]]
           then
-              # This artifact is built by the fork's own CI run, so anything but a
-              # plain number means it was tampered with.
               pr_number="$(<pr-number)"
               if [[ ! "$pr_number" =~ ^[0-9]{1,10}$ ]]
               then
@@ -68,8 +64,6 @@ jobs:
         id: skip-symlink
         if: steps.download-ecosystem-result.outputs.found_artifact == 'true'
         run: |
-          # Guard against malicious ecosystem results that symlink to a secret
-          # file on this runner
           if [[ -L full-comment.txt ]]
           then
               echo "Error: full-comment.txt cannot be a symlink"

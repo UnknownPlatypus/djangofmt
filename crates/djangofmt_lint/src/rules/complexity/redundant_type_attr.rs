@@ -114,7 +114,6 @@ pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>, element: &Elemen
     ));
 }
 
-/// `rel` is a space-separated token list (`rel="alternate stylesheet"`).
 fn is_stylesheet_link(element: &Element<'_>) -> bool {
     native_attrs(&element.attrs).any(|attr| {
         attr.name.eq_ignore_ascii_case("rel")

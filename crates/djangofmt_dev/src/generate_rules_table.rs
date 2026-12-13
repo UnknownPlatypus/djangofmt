@@ -1,5 +1,3 @@
-//! Generate the rules index page at `docs/rules.md`.
-
 use std::fmt::Write as _;
 
 use anyhow::Result;
@@ -42,7 +40,6 @@ fn render() -> String {
             continue;
         }
         let _ = writeln!(&mut out, "## {category:?}\n");
-        // The variant's doc comment doubles as the category blurb.
         if let Some(doc) = category.get_documentation() {
             let _ = writeln!(&mut out, "{}\n", doc.trim());
         }
@@ -83,10 +80,8 @@ fn symbol(symbol: &str, title: &str) -> String {
     format!("<span title='{title}'>{symbol}</span>")
 }
 
-/// The rule's first message format, as the user would read it.
 fn message(rule: Rule) -> String {
     let message = rule.message_formats().first().copied().unwrap_or_default();
-    // The macro captures the raw `format!` string, so undo its brace doubling.
     let message = message.replace("{{", "{").replace("}}", "}");
     // A trailing `{x}` placeholder trips zensical's attr_list parser by being read as HTML
     // attributes. Render it as `{x\}` so the closing brace is escaped.

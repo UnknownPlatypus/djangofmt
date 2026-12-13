@@ -10,7 +10,6 @@ use crate::registry::{Rule, RuleCategory, RuleGroup};
 ///
 /// Implemented automatically by `#[derive(ViolationMetadata)]`, which captures the struct's `///` doc comment as the rule's explanation
 /// and records the source file and line of the struct definition.
-/// Powers the per-rule documentation generator under `djangofmt_dev`.
 pub trait ViolationMetadata {
     /// The rendered rule documentation, taken verbatim from the violation struct's doc comment.
     fn explain() -> &'static str;
@@ -28,18 +27,6 @@ pub trait ViolationMetadata {
 }
 
 /// A trait for lint violations.
-///
-/// This trait is implemented by structs that represent specific lint rules.
-/// Each violation knows its own rule via the associated constant.
-///
-/// The `RULE` constant ties the violation to the registry, enabling:
-/// - `checker.report_diagnostic(&violation, span)` without passing the rule explicitly
-/// - Compile-time verification that every violation has a registered rule
-///
-/// The `CATEGORY` constant declares the functional grouping (e.g., Correctness, Style).
-///
-/// The `FIX_AVAILABILITY` constant declares whether (and how often) the rule
-/// produces a fix. Default is [`FixAvailability::None`] for fixless rules.
 pub trait Violation: Debug {
     /// The rule for this violation (e.g., `Rule::InvalidAttrValue`).
     const RULE: Rule;
@@ -51,8 +38,6 @@ pub trait Violation: Debug {
     const FIX_AVAILABILITY: FixAvailability = FixAvailability::None;
 
     /// The message to be displayed to the user.
-    ///
-    /// Returns a [`Cow`] so the (common) static-message case never allocates.
     fn message(&self) -> Cow<'static, str>;
 
     /// The static format strings that [`message`](Self::message) could return.
@@ -68,8 +53,6 @@ pub trait Violation: Debug {
     }
 
     /// A short, imperative summary of what the fix does (e.g. `"Add trimmed"`).
-    ///
-    /// Set on the diagnostic by [`crate::LintContext::report_diagnostic`].
     fn fix_title(&self) -> Option<&'static str> {
         None
     }

@@ -212,10 +212,8 @@ def build_binaries() -> dict[Profile, BuildResult]:
     """Build all binaries and wheels, measuring build time"""
     rich_print("Building binaries and wheels for each profile")
 
-    # Clean target directory
     _run(["cargo", "clean"])
 
-    # Create target/release directory
     os.makedirs("target/release", exist_ok=True)
 
     results = {}
@@ -223,7 +221,6 @@ def build_binaries() -> dict[Profile, BuildResult]:
     for profile in ALL_PROFILES:
         rich_print(f":wrench: Building profile: {profile}")
 
-        # Build binary and get file size
         process = _run(
             ["cargo", "build", "--profile", str(profile)],
             capture_output=True,
@@ -232,16 +229,12 @@ def build_binaries() -> dict[Profile, BuildResult]:
         binary_src = f"target/{profile}/djangofmt"
         binary_dest = f"target/release/djangofmt-{profile}"
         _run(["cp", binary_src, binary_dest])
-        # shutil.copyfile(binary_src, binary_dest)
-        # os.chmod(binary_dest, 0o777)
 
-        # Parse build time
         build_time_seconds = _parse_build_time_seconds(process.stderr)
         if build_time_seconds is None:
             rich_print(f"Warning: Could not parse build time for profile {profile}")
             build_time_seconds = 0
 
-        # Build wheel
         _run(
             [
                 "maturin",
@@ -250,7 +243,6 @@ def build_binaries() -> dict[Profile, BuildResult]:
                 str(profile),
             ],
         )
-        # Find the wheel file
         if wheel_files := list(Path("target/wheels").glob("djangofmt*.whl")):
             latest_wheel = wheel_files[0]
             wheel_dest = f"target/release/djangofmt-{profile}.whl"
@@ -260,7 +252,6 @@ def build_binaries() -> dict[Profile, BuildResult]:
             rich_print(f"Warning: No wheel found for profile {profile}")
             wheel_size_mb = 0
 
-        # Store results
         results[profile] = BuildResult(
             binary_size_mb=_get_file_size_mb(binary_dest),
             wheel_size_mb=wheel_size_mb,
@@ -314,7 +305,6 @@ def output_rich_table(
     """Generate a formatted rich table with all results"""
     table = Table()
 
-    # Add headers
     table.add_column("Profile", style="cyan")
     table.add_column("Build Time (s)", justify="right")
     table.add_column("Binary Size (MB)", justify="right")
@@ -323,7 +313,6 @@ def output_rich_table(
     table.add_column("Benchmark Time ±σ (ms)", justify="right")
     table.add_column("Instructions (M)", justify="right")
 
-    # Add content
     table_data = []
     for profile in ALL_PROFILES:
         build_info = build_results[profile]
@@ -339,7 +328,6 @@ def output_rich_table(
             ]
         )
 
-    # Sort by instruction count, far less noisy than wall time
     for row in sorted(table_data, key=lambda x: float(x[6])):
         table.add_row(*row)
 
@@ -371,7 +359,6 @@ def main() -> int:
         output_rich_table(build_binaries(), run_benchmarks(args.files_list))
 
     finally:
-        # Reset the cargo toml file to the initial state
         CARGO_TOML_PATH.write_text(initial_cargo_toml_content)
     return 0
 

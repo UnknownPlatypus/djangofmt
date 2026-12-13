@@ -12,12 +12,8 @@ use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum IgnoreCommentViolation {
-    /// The comment starts with `djangofmt:` but does not parse as an ignore directive.
     Malformed(ParseErrorKind),
-    /// A `file-ignore[...]` directive that does not lead the file.
     MisplacedFileIgnore,
-    /// `invalid-syntax` listed in a node-level `ignore[...]`.
-    /// `whole_comment` tells whether dropping it leaves no code behind.
     InvalidSyntaxOnNode { whole_comment: bool },
 }
 
@@ -98,7 +94,6 @@ impl Violation for InvalidIgnoreComment {
     }
 }
 
-/// Lint every ignore comment of the file.
 pub fn check(context: &LintContext<'_>, comments: &[IgnoreComment<'_>]) {
     for comment in comments {
         check_comment(context, comment);
@@ -117,7 +112,6 @@ fn check_comment(context: &LintContext<'_>, comment: &IgnoreComment<'_>) {
         IgnoreDirective::Malformed(error) => {
             remove_comment(IgnoreCommentViolation::Malformed(*error))
         }
-        // A `file-ignore` silences nothing unless it leads the file.
         IgnoreDirective::FileIgnore(_) if comment.scope.is_none() => {
             remove_comment(IgnoreCommentViolation::MisplacedFileIgnore)
         }

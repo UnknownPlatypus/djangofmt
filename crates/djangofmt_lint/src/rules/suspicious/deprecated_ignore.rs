@@ -33,22 +33,15 @@ use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 #[derive(Debug, PartialEq, Eq, ViolationMetadata)]
 #[violation_metadata(stable_since = "1.0.0")]
 pub struct DeprecatedIgnore {
-    /// Whether the directive sits in an HTML comment, the spelling also rendered to the client.
     pub in_html: bool,
-    /// What the directive opts out, which picks its new spelling.
     pub scope: Scope,
-    /// Why the rewrite is left to the author, when it is.
     pub unfixable: Option<Unfixable>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
-    /// The next node, spelled `ignore[format]`.
     Node,
-    /// The whole file, spelled `file-ignore[format]`.
     File,
-    /// A whole file that does not parse,
-    /// spelled `file-ignore[invalid-syntax]` so it gets formatted once it parses.
     Quarantine,
 }
 
@@ -56,12 +49,10 @@ pub enum Scope {
 pub enum Unfixable {
     /// Django's `{# #}` comments are single-line.
     MultiLine,
-    /// A `#}` in the body would end the new comment early.
     ClosesEarly,
 }
 
 impl Unfixable {
-    /// Why the comment body cannot move into a `{# #}` comment as is, if it cannot.
     fn in_body(body: &str) -> Option<Self> {
         if body.contains('\n') {
             Some(Self::MultiLine)
@@ -74,7 +65,6 @@ impl Unfixable {
 }
 
 impl DeprecatedIgnore {
-    /// The `{# #}` comment the directive should be written as, `reason` carried over when any.
     fn rewrite(&self, reason: &str) -> String {
         let (keyword, code) = match self.scope {
             Scope::Node => (IGNORE, ReservedCode::Format),
@@ -127,10 +117,7 @@ impl Violation for DeprecatedIgnore {
     }
 }
 
-/// The free text trailing the directive keyword, empty when it carries none.
 fn reason(body: &str) -> &str {
-    // The keyword is the only `ignore` the body can spell, so the first match is the right one.
-    // HTML comments may pad the reason with dashes, and a `:` may introduce it.
     body.find(IGNORE).map_or("", |keyword| {
         body[keyword + IGNORE.len()..]
             .trim_matches(|c: char| c.is_whitespace() || c == '-')
@@ -139,7 +126,6 @@ fn reason(body: &str) -> &str {
     })
 }
 
-/// Lint a comment of either style, `body` being its text between `delimiters`.
 pub fn check(checker: &Checker<'_>, delimiters: CommentDelimiters, body: &str) {
     if markup_fmt::matches_directive(body, LEGACY_IGNORE_DIRECTIVE) {
         let whole_comment = enclosing_comment(checker.context(), delimiters, body);
@@ -147,7 +133,6 @@ pub fn check(checker: &Checker<'_>, delimiters: CommentDelimiters, body: &str) {
     }
 }
 
-/// Report the whole comment and rewrite it as a coded `{# #}` directive when it fits.
 fn report(checker: &Checker<'_>, comment: &str, comment_body: &str, in_html: bool) {
     let violation = DeprecatedIgnore {
         in_html,
@@ -162,7 +147,6 @@ fn report(checker: &Checker<'_>, comment: &str, comment_body: &str, in_html: boo
     }
 }
 
-/// What the directive opts out: leading the file, it is the formatter's legacy whole-file opt-out.
 fn scope(checker: &Checker<'_>, comment: &str) -> Scope {
     let before = &checker.context().source()[..checker.source_offset(comment)];
     if !strip_bom(before).is_empty() {

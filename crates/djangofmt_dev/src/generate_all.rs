@@ -1,5 +1,3 @@
-//! Mode dispatch shared by every generator subcommand.
-
 use std::fs;
 use std::path::Path;
 
@@ -25,7 +23,6 @@ pub enum Mode {
     DryRun,
 }
 
-/// Apply `content` to `path` according to `mode`.
 pub fn apply(mode: Mode, path: &Path, content: &str) -> Result<()> {
     let display = relativize_path(path);
     match mode {
@@ -58,8 +55,6 @@ pub fn main(args: &Args) -> Result<()> {
 mod tests {
     use super::{Args, Mode, main};
 
-    /// Every generator renders end to end, so a rule doc naming an unknown option or a README
-    /// missing its section markers fails here rather than in the docs build.
     #[test]
     fn generates_every_page() {
         main(&Args { mode: Mode::DryRun }).unwrap();

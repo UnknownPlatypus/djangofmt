@@ -15,20 +15,15 @@ if [ -z "$1" ]; then
 fi
 
 echo "Preparing $1..."
-# update the version in various files
 sed -E -i "s/^version = .*$/version = \"${1#v}\"/" Cargo.toml pyproject.toml
 sed -E -i "s/rev: v.*$/rev: v${1#v}/" README.md
 sed -E -i "s/placeholder: \"[0-9]+\.[0-9]+\.[0-9]+\"$/placeholder: \"${1#v}\"/" .github/ISSUE_TEMPLATE/bug_report.yml
 grep -rlZ NEXT_DJANGOFMT_VERSION crates/djangofmt_lint/src/rules | xargs -0 -r sed -i "s/NEXT_DJANGOFMT_VERSION/${1#v}/g"
-# sync cargo.lock
 cargo build
-# update the changelog
-# `uv run` puts the dev group's typos on PATH for the changelog's commit preprocessor.
 uv run --only-dev git-cliff --tag "$1" -o
 git add -A && pre-commit run || true
 git add -A && pre-commit run
 
-# generate a changelog for the tag message
 export GIT_CLIFF_TEMPLATE="\
 	{% for group, commits in commits | group_by(attribute=\"group\") %}
 	{{ group | upper_first }}\
@@ -38,7 +33,6 @@ export GIT_CLIFF_TEMPLATE="\
 	{% endfor %}"
 changelog=$(uv run --only-dev git-cliff --unreleased --strip all)
 
-# prompt before this
 echo -n "Ready to commit and tag release $1? [y/N] "
 read -r response
 if [[ ! "$response" =~ ^[yY]([eE][sS])?$ ]]; then

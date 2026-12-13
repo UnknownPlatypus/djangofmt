@@ -8,10 +8,11 @@ use crate::ExitStatus;
 use crate::args::FormatCommand;
 use djangofmt_formatter::{FormatterConfig, format_text};
 
-use crate::commands::format::{formatter_config_from_args, warn_deprecated_options};
+use crate::commands::format::{FormatResult, formatter_config_from_args, warn_deprecated_options};
 use crate::config::resolve_profile;
 use crate::editorconfig;
 use crate::error::{CommandError, Result, path_display};
+use crate::fs::normalize_path;
 use crate::pyproject::load_pyproject_from_cwd;
 use crate::resolver::{ResolvedDiscoveryConfig, is_force_excluded};
 
@@ -23,13 +24,11 @@ pub fn format_stdin(cli: &FormatCommand) -> Result<ExitStatus> {
     let discovery_config =
         ResolvedDiscoveryConfig::new(&cli.file_selection, &pyproject, &project_root);
 
-    // If force-exclude matches the (virtual) stdin filename, parrot stdin to
-    // stdout unchanged so editors don't trip on excluded files.
     if let Some(filename) = stdin_filename
-        && is_force_excluded(filename, &discovery_config)?
+        && is_force_excluded(&normalize_path(filename), &discovery_config)?
     {
         if !cli.check {
-            std::io::copy(&mut stdin().lock(), &mut stdout().lock())?;
+            super::echo_stdin()?;
         }
         return Ok(ExitStatus::Success);
     }
@@ -45,7 +44,7 @@ pub fn format_stdin(cli: &FormatCommand) -> Result<ExitStatus> {
     match super::catch_file_panic(stdin_filename, || {
         format_source_code(stdin_filename, &config, profile, cli.check)
     }) {
-        Ok(true) if cli.check => Ok(ExitStatus::Failure),
+        Ok(FormatResult::Formatted) if cli.check => Ok(ExitStatus::Failure),
         Ok(_) => Ok(ExitStatus::Success),
         Err(err) => {
             error!("{:?}", miette::Report::new(*err));
@@ -54,13 +53,12 @@ pub fn format_stdin(cli: &FormatCommand) -> Result<ExitStatus> {
     }
 }
 
-/// Returns whether the source would be reformatted.
 fn format_source_code(
     path: Option<&Path>,
     config: &FormatterConfig,
     profile: Profile,
     check: bool,
-) -> std::result::Result<bool, Box<CommandError>> {
+) -> std::result::Result<FormatResult, Box<CommandError>> {
     let mut source = String::new();
     stdin()
         .lock()
@@ -80,12 +78,15 @@ fn format_source_code(
 
     let output = formatted.as_deref().unwrap_or(&source);
 
-    // Check mode answers through the exit code only, so nothing is echoed back.
     if !check {
         stdout()
             .lock()
             .write_all(output.as_bytes())
             .map_err(|err| CommandError::Write(path.map(Path::to_path_buf), err))?;
     }
-    Ok(output != source)
+    Ok(match formatted {
+        None => FormatResult::Skipped,
+        Some(formatted) if formatted == source => FormatResult::Unchanged,
+        Some(_) => FormatResult::Formatted,
+    })
 }

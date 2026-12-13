@@ -20,8 +20,6 @@ mod generate_rules_table;
 mod generate_settings;
 mod sync_top_level;
 
-/// Workspace root, derived from this crate's manifest dir without `..` segments
-/// so paths joined onto it remain clean for [`djangofmt::fs::relativize_path`].
 fn root_dir() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -49,7 +47,7 @@ enum Command {
     GenerateRulesTable(generate_all::Args),
     /// Generate the settings reference at `docs/settings.md`.
     GenerateSettings(generate_all::Args),
-    /// Sync README, CHANGELOG and CONTRIBUTING into `docs/`.
+    /// Sync README and CONTRIBUTING into `docs/`.
     SyncTopLevel(generate_all::Args),
     /// Generate the lint attribute tables from the HTML spec downloaded by `just html-spec`.
     GenerateHtmlSpec(generate_all::Args),

@@ -8,6 +8,7 @@ use tracing::{debug, warn};
 use crate::args::FileSelectionArgs;
 use crate::config::resolve_bool_arg;
 use crate::error::Error;
+use crate::fs::NormalizedPath;
 use crate::pyproject::PyprojectSettings;
 
 /// Default file patterns to include when discovering files.
@@ -49,7 +50,7 @@ pub struct ResolvedDiscoveryConfig {
     /// Enforce exclusions, even for paths passed to djangofmt directly on the command-line.
     pub force_exclude: bool,
     /// Anchor for path-relative `include`/`exclude` patterns (the `pyproject.toml` directory).
-    pub project_root: PathBuf,
+    pub project_root: NormalizedPath,
 }
 
 impl ResolvedDiscoveryConfig {
@@ -96,14 +97,12 @@ impl ResolvedDiscoveryConfig {
     }
 }
 
-/// Include or exclude patterns: every pattern anchored at the project root, and
-/// separator-free patterns also added bare so they match any basename (or, since `*` crosses `/`, any path for globs like `*.html`).
 struct PathMatcher {
     set: GlobSet,
 }
 
 impl PathMatcher {
-    fn new(patterns: &[String], project_root: &Path, kind: &str) -> Result<Self, Error> {
+    fn new(patterns: &[String], project_root: &NormalizedPath, kind: &str) -> Result<Self, Error> {
         let escaped_root = escape(&project_root.to_string_lossy());
         let compile = |glob: &str, pattern: &str| {
             Glob::new(glob)
@@ -126,24 +125,20 @@ impl PathMatcher {
         })
     }
 
-    /// Matches `include`: the full path against the set.
     fn is_match(&self, path: &Path) -> bool {
         self.set.is_match(path)
     }
 
-    /// Matches `exclude`: the full path or its basename.
     fn is_match_or_basename(&self, path: &Path) -> bool {
         self.set.is_match(path) || path.file_name().is_some_and(|name| self.set.is_match(name))
     }
 
-    /// Whether `path` or any ancestor up to `project_root` matches. The walk prunes excluded
-    /// directories, but explicitly-passed paths never reach it, so they check parents here.
-    fn matches_ancestor(&self, path: &Path, project_root: &Path) -> bool {
+    fn matches_ancestor(&self, path: &NormalizedPath, project_root: &NormalizedPath) -> bool {
         for ancestor in path.ancestors() {
             if self.is_match_or_basename(ancestor) {
                 return true;
             }
-            if ancestor == project_root {
+            if ancestor == project_root.as_path() {
                 break;
             }
         }
@@ -153,14 +148,15 @@ impl PathMatcher {
 
 /// Return `true` if the given filename should be force-excluded based on the resolved configuration.
 /// Returns `false` if `force_exclude` is disabled.
-pub fn is_force_excluded(filename: &Path, config: &ResolvedDiscoveryConfig) -> Result<bool, Error> {
+pub fn is_force_excluded(
+    filename: &NormalizedPath,
+    config: &ResolvedDiscoveryConfig,
+) -> Result<bool, Error> {
     if !config.force_exclude {
         return Ok(false);
     }
     let exclude = PathMatcher::new(&config.exclude, &config.project_root, "exclude")?;
-    // Stdin filenames may be relative to the cwd and may not exist on disk.
-    let path = crate::fs::normalize_path(filename);
-    Ok(exclude.matches_ancestor(&path, &config.project_root))
+    Ok(exclude.matches_ancestor(filename, &config.project_root))
 }
 
 /// Resolve a list of CLI paths (files and/or directories) into a flat,
@@ -168,12 +164,10 @@ pub fn is_force_excluded(filename: &Path, config: &ResolvedDiscoveryConfig) -> R
 pub fn resolve_files(
     paths: &[PathBuf],
     config: &ResolvedDiscoveryConfig,
-) -> Result<Vec<PathBuf>, Error> {
-    let mut files: Vec<PathBuf> = Vec::with_capacity(paths.len());
-    let mut dirs: Vec<PathBuf> = vec![];
+) -> Result<Vec<NormalizedPath>, Error> {
+    let mut files: Vec<NormalizedPath> = Vec::with_capacity(paths.len());
+    let mut dirs: Vec<NormalizedPath> = vec![];
 
-    // Paths are normalized lexically (absolute, `.`/`..` resolved, symlinks untouched)
-    // so they line up with the patterns anchored at the project root.
     for path in paths {
         if !path.exists() {
             return Err(Error::Resolve(format!(
@@ -191,9 +185,8 @@ pub fn resolve_files(
 
     let exclude = PathMatcher::new(&config.exclude, &config.project_root, "exclude")?;
 
-    // When force_exclude is enabled, apply exclude patterns to explicitly-passed paths too.
     if config.force_exclude {
-        let retain = |paths: &mut Vec<PathBuf>| {
+        let retain = |paths: &mut Vec<NormalizedPath>| {
             paths.retain(|path| {
                 let excluded = exclude.matches_ancestor(path, &config.project_root);
                 if excluded {
@@ -206,7 +199,6 @@ pub fn resolve_files(
         retain(&mut dirs);
     }
 
-    // Walk all directories with a single parallel WalkBuilder.
     if let Some((first, rest)) = dirs.split_first() {
         let include = PathMatcher::new(&config.include, &config.project_root, "include")?;
 
@@ -223,19 +215,15 @@ pub fn resolve_files(
                     debug!("Excluded: {}", entry.path().display());
                     return false;
                 }
-                // Directories descend; everything else (symlinks included) is a
-                // file candidate and must match the include set.
                 entry.file_type().is_none_or(|ft| ft.is_dir()) || include.is_match(entry.path())
             });
 
         let state = WalkFilesState::new();
         let mut visitor_builder = FileVisitorBuilder::new(&state);
         builder.build_parallel().visit(&mut visitor_builder);
-        files.extend(state.finish());
+        files.extend(state.finish().into_iter().map(crate::fs::normalize_path));
     }
 
-    // Byte order: `PathBuf::cmp` compares component-wise, a measurable cost before rayon starts.
-    // Every path here is normalized, so byte equality is path equality and dedup can share the key.
     files.sort_unstable_by(|a, b| a.as_os_str().cmp(b.as_os_str()));
     files.dedup_by(|a, b| a.as_os_str() == b.as_os_str());
 
@@ -243,7 +231,6 @@ pub fn resolve_files(
     Ok(files)
 }
 
-/// Shared state across all parallel walk visitors.
 struct WalkFilesState {
     files: Mutex<Vec<PathBuf>>,
 }
@@ -287,7 +274,6 @@ struct FileVisitor<'s> {
 impl ignore::ParallelVisitor for FileVisitor<'_> {
     fn visit(&mut self, entry: Result<ignore::DirEntry, ignore::Error>) -> ignore::WalkState {
         match entry {
-            // `filter_entry` already matched non-directories against the include set.
             Ok(entry) if entry.file_type().is_some_and(|ft| !ft.is_dir()) => {
                 debug!("Discovered: {}", entry.path().display());
                 self.local_files.push(entry.into_path());
@@ -329,12 +315,10 @@ mod tests {
         PyprojectSettings::default()
     }
 
-    /// Config for the merge-precedence tests, which never discover files so we pass a dummy anchor.
     fn resolved(cli: &FileSelectionArgs, pyproject: &PyprojectSettings) -> ResolvedDiscoveryConfig {
         ResolvedDiscoveryConfig::new(cli, pyproject, Path::new("."))
     }
 
-    /// Helper to create a file in a temp dir.
     fn create_file(base: &Path, relative: &str) {
         let path = base.join(relative);
         if let Some(parent) = path.parent() {
@@ -343,7 +327,7 @@ mod tests {
         fs::write(&path, "<div>test</div>").unwrap();
     }
 
-    fn file_names(files: &[PathBuf]) -> Vec<String> {
+    fn file_names(files: &[NormalizedPath]) -> Vec<String> {
         files
             .iter()
             .map(|p| p.file_name().unwrap().to_string_lossy().to_string())
@@ -549,8 +533,6 @@ mod tests {
         result.unwrap_err();
     }
 
-    /// Worked example of the `include` glob semantics: path patterns anchor at the
-    /// project root and `*` crosses `/`, while a bare pattern matches at any depth.
     #[test]
     fn resolve_files_include_glob_semantics() {
         let dir = tempdir().unwrap();
@@ -584,7 +566,6 @@ mod tests {
             found
         };
 
-        // Bare pattern: matches at any depth since `*` crosses `/`.
         assert_eq!(
             matched("*.html"),
             [
@@ -595,10 +576,7 @@ mod tests {
                 "templates/rnested.html"
             ]
         );
-        // Includes match the full path only, so a bare pattern that pins a
-        // leading literal is effectively anchored at the root.
         assert_eq!(matched("r*.html"), ["root.html"]);
-        // Path pattern: anchored at the root, and `*` crosses `/` so nested files match too.
         assert_eq!(
             matched("templates/*.html"),
             [
@@ -607,7 +585,6 @@ mod tests {
                 "templates/rnested.html"
             ]
         );
-        // `**/` still spans directories.
         assert_eq!(matched("**/deep/*.html"), ["templates/deep/page.html"]);
     }
 
@@ -644,28 +621,21 @@ mod tests {
             found
         };
 
-        // Bare pattern: matches the name at any depth, directories included.
         assert_eq!(kept("sub"), ["other/page.html", "root.html"]);
-        // A trailing slash makes it a path pattern anchored at the root.
         assert_eq!(
             kept("sub/"),
             ["other/page.html", "other/sub/page.html", "root.html"]
         );
-        // Path pattern: anchored at the root, and `*` crosses `/` so nested files match too.
         assert_eq!(
             kept("sub/*.html"),
             ["other/page.html", "other/sub/page.html", "root.html"]
         );
-        // Absolute patterns are matched as-is.
         assert_eq!(
             kept(&dir.path().join("sub").display().to_string()),
             ["other/page.html", "other/sub/page.html", "root.html"]
         );
     }
 
-    /// The walk and explicitly-passed paths share one matcher, so a pattern must not
-    /// select differently depending on how the file was reached: patterns anchor at the
-    /// project root even when the walk starts deeper.
     #[test]
     fn resolve_files_exclude_agrees_across_walk_and_explicit_paths() {
         let dir = tempdir().unwrap();
@@ -680,19 +650,18 @@ mod tests {
 
         assert_eq!(
             resolve_files(&[dir.path().to_path_buf()], &config).unwrap(),
-            Vec::<PathBuf>::new()
+            Vec::<NormalizedPath>::new()
         );
         assert_eq!(
             resolve_files(&[dir.path().join("sub/deep/page.html")], &config).unwrap(),
-            Vec::<PathBuf>::new()
+            Vec::<NormalizedPath>::new()
         );
         assert_eq!(
             resolve_files(&[dir.path().join("sub")], &config).unwrap(),
-            Vec::<PathBuf>::new()
+            Vec::<NormalizedPath>::new()
         );
     }
 
-    /// `!` is not negation: the pattern is a literal glob that matches nothing.
     #[test]
     fn resolve_files_negated_exclude_pattern_is_literal() {
         let dir = tempdir().unwrap();
@@ -794,7 +763,6 @@ mod tests {
 
     #[test]
     fn resolve_files_force_exclude_outside_project_root() {
-        // Outside the root, root-anchored patterns can't apply but name ones still do.
         let root = tempdir().unwrap();
         let outside = tempdir().unwrap();
         create_file(outside.path(), ".venv/a.html");
@@ -829,7 +797,7 @@ mod tests {
         let config = ResolvedDiscoveryConfig::new(&cli, &default_pyproject(), dir.path());
         let files = resolve_files(&[dir.path().join(".venv/lib")], &config).unwrap();
 
-        assert_eq!(files, Vec::<PathBuf>::new());
+        assert_eq!(files, Vec::<NormalizedPath>::new());
     }
 
     #[test]
@@ -852,8 +820,6 @@ mod tests {
         assert_eq!(files.len(), 2);
     }
 
-    /// Symlinked directories are not followed, while symlinked files are
-    /// discovered under their own (lexical) path.
     #[cfg(unix)]
     #[test]
     fn resolve_files_symlinks() {

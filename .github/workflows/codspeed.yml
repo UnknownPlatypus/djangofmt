@@ -1,5 +1,3 @@
-# This workflow is based on the example provided by CodSpeedHQ
-# See https://codspeed.io/docs/guides/how-to-benchmark-rust-code
 name: "[djangofmt] CodSpeed Benchmarks"
 
 on:
@@ -18,17 +16,16 @@ on:
   # performance analysis in order to generate initial data.
   workflow_dispatch:
 
-permissions: # optional for public repositories
-  contents: read # required for actions/checkout
+permissions:
+  contents: read
   id-token: write # required for OIDC authentication with CodSpeed
 
 env:
   # renovate: datasource=github-release-attachments depName=astral-sh/uv
   UV_VERSION: 0.13.12
-  UV_CHECKSUM: 33566e9a9736a658745e843cae59e9d749c46b370ec1a96394a1bbae4cfc64bc # aarch64-unknown-linux-gnu
+  UV_CHECKSUM: 33566e9a9736a658745e843cae59e9d749c46b370ec1a96394a1bbae4cfc64bc
 
 concurrency:
-  # A new push supersedes a PR's run, but every main commit keeps its baseline run.
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 

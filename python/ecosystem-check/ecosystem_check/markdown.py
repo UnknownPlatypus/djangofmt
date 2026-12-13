@@ -19,10 +19,6 @@ def format_patchset(
         patch_set, commit_msgs or [""] * len(patch_set), strict=False
     ):
         for hunk in file_patch:
-            # Note:  When used for `format` checks, the line number is not exact because
-            #        we formatted the repository for a baseline; we can't know the exact
-            #        line number in the original
-            #        source file.
             hunk_link = repo.url_for(
                 file_patch.path,
                 hunk.source_start,
@@ -30,13 +26,11 @@ def format_patchset(
             )
             hunk_lines = str(hunk).splitlines()
 
-            # Add a link before the hunk
             title = f"<a href='{hunk_link}'>{file_patch.path}~L{hunk.source_start}</a>"
             if commit_msg:
                 title += f" <span style='white-space: nowrap;'>(`{commit_msg}`)</span>"
             lines.append(title)
 
-            # Wrap the contents of the hunk in a diff code block
             lines.append("```diff")
             min_offset = min(
                 len(line[1:]) - len(line[1:].lstrip(" "))
@@ -56,7 +50,6 @@ def markdown_project_section(
         summary=f'<a href="{project.repo.url}">{project.repo.fullname}</a> ({title})',
         content=content,
         preface=(
-            # Show the command used for the check if the options are non-default
             f"<pre>djangofmt (excluding {' '.join(options.exclude)})</pre>"
             if options.exclude
             else None

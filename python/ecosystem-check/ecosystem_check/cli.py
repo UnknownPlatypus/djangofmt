@@ -26,7 +26,6 @@ def excepthook(
     type: type[BaseException], value: BaseException, tb: TracebackType | None
 ) -> None:
     if hasattr(sys, "ps1") or not sys.stderr.isatty():
-        # we are in interactive mode, or we don't have a tty so call the default
         sys.__excepthook__(type, value, tb)
     else:
         import pdb
@@ -49,12 +48,10 @@ def entrypoint() -> None:
         logging.basicConfig(level=logging.INFO)
 
     baseline_executable = resolve_executable(args.baseline_executable, "baseline")
-    # `validate` takes a single executable, which fills both slots to keep the pipeline uniform.
     comparison_executable = resolve_executable(
         args.comparison_executable or args.baseline_executable, "comparison"
     )
 
-    # Use a temporary directory for caching if no cache is specified
     cache_context = (
         tempfile.TemporaryDirectory()
         if not args.cache_dir
@@ -96,7 +93,6 @@ async def _run_main(
         )
     )
 
-    # https://stackoverflow.com/a/58840987/3549270
     loop = asyncio.get_running_loop()
     for signal in [SIGINT, SIGTERM]:
         with contextlib.suppress(NotImplementedError):
@@ -158,8 +154,8 @@ def parse_args() -> argparse.Namespace:
         nargs="?",
         help="Not used by `validate`, which checks a single executable",
     )
-    # https://docs.python.org/3.14/library/argparse.html#suggest-on-error
-    parser.suggest_on_error = True  # type: ignore[attr-defined, unused-ignore]
+    if sys.version_info >= (3, 14):
+        parser.suggest_on_error = True
     args = parser.parse_args()
     if (args.command == Command.VALIDATE) != (args.comparison_executable is None):
         parser.error("`validate` takes one executable, `format` and `check` take two")
@@ -167,16 +163,13 @@ def parse_args() -> argparse.Namespace:
 
 
 def _get_executable_path(name: str) -> Path | None:
-    # Add suffix for Windows executables
     name += ".exe" if sys.platform == "win32" and not name.endswith(".exe") else ""
 
     path = os.path.join(sysconfig.get_path("scripts"), name)
 
-    # The executable in the current interpreter's scripts directory.
     if os.path.exists(path):
         return Path(path)
 
-    # The executable in the global environment.
     if environment_path := shutil.which(name):
         return Path(environment_path)
 

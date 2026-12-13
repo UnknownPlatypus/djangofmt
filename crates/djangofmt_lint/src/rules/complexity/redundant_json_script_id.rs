@@ -59,9 +59,7 @@ impl Violation for RedundantJsonScriptId {
     }
 }
 
-/// The caller guarantees a Django template and a target version of 4.1 or newer.
 pub fn check(checker: &Checker<'_>, interpolation: &JinjaInterpolation<'_>) {
-    // Every `{{ }}` gets here, so only a filter argument's `:` sends it out of line.
     if interpolation.expr.contains(':') {
         check_filters(checker, interpolation.expr);
     }

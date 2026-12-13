@@ -53,7 +53,6 @@ impl Violation for UnsortedTailwindClasses {
     }
 }
 
-// The caller gates this on the `class` attribute name.
 pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>) {
     let NativeAttribute {
         value: Some((value_str, _)),
@@ -74,7 +73,6 @@ pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>) {
             .unsorted_tailwind_classes
             .prefix
             .clone(),
-        // Keep the original whitespace so multi-line class attributes retain their shape.
         preserve_whitespace: true,
         ..RustyWind::default()
     }

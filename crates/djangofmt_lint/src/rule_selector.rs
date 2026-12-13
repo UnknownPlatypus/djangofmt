@@ -1,12 +1,3 @@
-//! Rule selectors: the user-facing grammar for enabling and disabling lint rules.
-//!
-//! A selector names either:
-//!  - a single rule (e.g. `invalid-attr-value`)
-//!  - a group via the `category:` prefix (e.g. `category:all`, `category:default`, `category:correctness`, …).
-//!
-//! Selectors are parsed from CLI arguments and the `[tool.djangofmt.lint]` config, then resolved
-//! into a [`RuleSet`](crate::rule_set::RuleSet) by [`LintConfiguration`](crate::settings::LintConfiguration).
-
 use std::fmt;
 use std::str::FromStr;
 
@@ -15,13 +6,10 @@ use strum::{IntoEnumIterator, VariantNames};
 use crate::RuleGroup;
 use crate::registry::{Rule, RuleCategory};
 
-/// Prefix that marks a group (a category, or `all`) selector.
 const CATEGORY_PREFIX: &str = "category:";
 
-/// The group name that selects every rule (`category:all`).
 pub const ALL_GROUP: &str = "all";
 
-/// The group name that selects every category enabled by default (`category:default`).
 pub const DEFAULT_GROUP: &str = "default";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -61,17 +49,11 @@ impl RuleSelector {
     /// Returns rules matching the selector, taking into account rule groups like preview and deprecated.
     pub fn rules(self, preview: bool) -> impl Iterator<Item = Rule> {
         let exact = self.is_exact();
-        self.all_rules().filter(move |rule| {
-            match rule.group() {
-                // Always include stable rules
-                RuleGroup::Stable { .. } => true,
-                // Enabling preview includes all preview rules
-                RuleGroup::Preview { .. } => preview,
-                // Deprecated rules are excluded by default unless explicitly selected
-                RuleGroup::Deprecated { .. } => exact,
-                // Never run; the resolver warns for exact selectors
-                RuleGroup::Removed { .. } => false,
-            }
+        self.all_rules().filter(move |rule| match rule.group() {
+            RuleGroup::Stable { .. } => true,
+            RuleGroup::Preview { .. } => preview,
+            RuleGroup::Deprecated { .. } => exact,
+            RuleGroup::Removed { .. } => false,
         })
     }
 
@@ -95,12 +77,9 @@ impl FromStr for RuleSelector {
                     .map_err(|_| SelectorParseError::unknown_category(group)),
             };
         }
-        // A bare token is a rule name.
         Rule::from_str(value).map(Self::Rule).map_err(|_| {
             if value == ALL_GROUP || value == DEFAULT_GROUP || RuleCategory::from_str(value).is_ok()
             {
-                // The common mistake is forgetting the `category:` prefix,
-                // so detect a bare category name and suggest the fix.
                 SelectorParseError::missing_category_prefix(value)
             } else {
                 SelectorParseError::unknown_rule(value)
@@ -109,8 +88,6 @@ impl FromStr for RuleSelector {
     }
 }
 
-/// Deserialize a selector from its string form, reusing [`FromStr`] so the
-/// `[tool.djangofmt.lint]` config and the CLI accept exactly the same grammar.
 impl<'de> serde::Deserialize<'de> for RuleSelector {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
@@ -128,13 +105,11 @@ pub struct SelectorParseError {
 }
 
 impl SelectorParseError {
-    /// An invalid rule selected (e.g. `--select yay`).
     fn unknown_rule(value: &str) -> Self {
         Self {
             message: format!("Unknown rule selector: `{value}`"),
         }
     }
-    /// An invalid category selected (e.g. `--select category:yay`).
     fn unknown_category(value: &str) -> Self {
         Self {
             message: format!(
@@ -144,7 +119,6 @@ impl SelectorParseError {
         }
     }
 
-    /// An invalid rule selected that look like a category (e.g. `--select correctness`, expected `--select category:correctness`).
     fn missing_category_prefix(value: &str) -> Self {
         Self {
             message: format!("Unknown rule `{value}`; did you mean `{CATEGORY_PREFIX}{value}`?"),
@@ -160,7 +134,6 @@ impl fmt::Display for SelectorParseError {
 
 impl std::error::Error for SelectorParseError {}
 
-/// Comma-joined list of valid group names (`all`, `default` plus the categories), for error messages.
 #[must_use]
 pub fn category_list() -> String {
     [ALL_GROUP, DEFAULT_GROUP]
@@ -216,11 +189,8 @@ mod tests {
         );
     }
 
-    /// `all_rules` is total: an exact selector denotes exactly its rule,
-    /// regardless of lifecycle. This is what docs/`--explain` output relies on.
     #[test]
     fn exact_selector_denotes_its_rule() {
-        // A stable rule.
         let stable = RuleSelector::Rule(Rule::InvalidAttrValue);
         assert!(stable.is_exact());
         assert_eq!(
@@ -232,7 +202,6 @@ mod tests {
             vec![Rule::InvalidAttrValue]
         );
 
-        // A preview rule is still denoted by `all_rules`, but only *runs* under preview.
         let preview = RuleSelector::Rule(Rule::DjangoUrlPattern);
         assert_eq!(
             preview.all_rules().collect::<Vec<_>>(),
@@ -245,16 +214,11 @@ mod tests {
         );
     }
 
-    /// Group selectors are not exact, so lifecycle filtering applies: preview
-    /// rules only surface under preview, deprecated rules never (require explicit
-    /// selection).
     #[test]
     fn group_selector_gates_preview() {
         let all = RuleSelector::All;
         assert!(!all.is_exact());
-        // Denotation ignores lifecycle…
         assert!(all.all_rules().any(|rule| rule == Rule::DjangoUrlPattern));
-        // …but a non-preview run excludes the preview rule.
         assert!(!all.rules(false).any(|rule| rule == Rule::DjangoUrlPattern));
         assert!(all.rules(true).any(|rule| rule == Rule::DjangoUrlPattern));
     }

@@ -50,10 +50,6 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
     })
 }
 
-/// Parse the `#[violation_metadata(stable_since = "…")]` helper attribute into a `RuleGroup::Variant` expression.
-///
-/// Errors if more than one lifecycle key is present so a typo like
-/// `(stable_since = "…", preview_since = "…")` can't silently pick whichever key the parser visited last.
 fn collect_rule_group(attrs: &[Attribute]) -> syn::Result<Option<TokenStream>> {
     let mut group = None;
     for attr in attrs {
@@ -86,9 +82,6 @@ fn collect_rule_group(attrs: &[Attribute]) -> syn::Result<Option<TokenStream>> {
     Ok(group)
 }
 
-/// Accept a dotted numeric version (e.g. `"0.2.5"`) or the `NEXT_DJANGOFMT_VERSION` placeholder,
-/// which release tooling rewrites at tag time. Reject everything else — in particular a leading
-/// `v` prefix or stray letters that would later trip the docs URL builder.
 fn parse_version(meta: &ParseNestedMeta) -> syn::Result<LitStr> {
     let lit: LitStr = meta.value()?.parse()?;
     let value = lit.value();

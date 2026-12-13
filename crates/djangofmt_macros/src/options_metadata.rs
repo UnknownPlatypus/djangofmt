@@ -61,8 +61,6 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
     })
 }
 
-/// Build a `record_field` call from a `#[option(default = "…", value_type = "…", example = "…")]`
-/// attribute and the field's doc comment.
 fn record_field(field: &Field, attr: &Attribute) -> syn::Result<TokenStream> {
     let ident = field.ident.as_ref().expect("named field");
     let doc = collect_docs(&field.attrs);
@@ -112,8 +110,6 @@ fn record_field(field: &Field, attr: &Attribute) -> syn::Result<TokenStream> {
     })
 }
 
-/// Build a `record_set` call for an `#[option_group]` field, whose type must be `Option<T>` with
-/// `T` deriving `OptionsMetadata`.
 fn record_set(field: &Field) -> syn::Result<TokenStream> {
     let ident = field.ident.as_ref().expect("named field");
     let inner = option_inner_type(&field.ty).ok_or_else(|| {
@@ -141,8 +137,6 @@ fn option_inner_type(ty: &Type) -> Option<&Type> {
     }
 }
 
-/// Strip the common leading indentation of a multi-line `example`, so it can be written inline
-/// with the surrounding code.
 fn dedent(text: &str) -> String {
     let indent = text
         .lines()

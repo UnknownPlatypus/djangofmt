@@ -54,7 +54,6 @@ impl Violation for UppercaseFormMethod<'_> {
     }
 }
 
-/// The caller guarantees the attribute belongs to a `<form>`.
 pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>) {
     let NativeAttribute {
         name,

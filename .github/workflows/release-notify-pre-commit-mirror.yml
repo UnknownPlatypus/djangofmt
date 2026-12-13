@@ -1,7 +1,3 @@
-# Notify downstream pre-commit repository a new release was published.
-#
-# Should be part of `post-announce-jobs` in `dist-workspace.toml` configuration.
-# See https://opensource.axo.dev/cargo-dist/book/reference/config.html#post-announce-jobs
 name: "[djangofmt] Notify pre-commit mirror"
 
 on:
@@ -10,11 +6,12 @@ on:
       plan:
         required: true
         type: string
+    secrets:
+      DJANGOFMT_PRE_COMMIT_PAT:
+        required: false
 
-# The dispatch is authenticated with a PAT, `GITHUB_TOKEN` is never used.
 permissions: {}
 
-# Release artifacts must not be built from caches that other workflows can write.
 env:
   ACTIONS_CACHE_MODE: none
 

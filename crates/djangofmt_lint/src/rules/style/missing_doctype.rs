@@ -71,8 +71,6 @@ impl Violation for MissingDoctype {
 }
 
 pub fn check(checker: &Checker<'_>, root: &Root<'_>) {
-    // The first of these nodes settles the file: a DOCTYPE declared after the `<html>` tag comes
-    // too late, and a `{% %}` block before it may be the one emitting the DOCTYPE.
     for node in &root.children {
         match &node.kind {
             NodeKind::Doctype(_) | NodeKind::JinjaBlock(_) => return,

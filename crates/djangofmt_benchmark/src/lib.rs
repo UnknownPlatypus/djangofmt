@@ -33,12 +33,9 @@ mod allocator {
         &b"dirty_decay_ms:-1,muzzy_decay_ms:-1,tcache_gc_incr_bytes:1099511627776\0"[0];
 }
 
-/// Directives no corpus template carries: the bare *formatter* one, which the linter must
-/// leave free, and a bracketed lint code list, which it must resolve to a guarded node.
 pub const FORMATTER_DIRECTIVE: &str = "{# djangofmt:ignore #}";
 pub const LINT_DIRECTIVE: &str = "{# djangofmt: ignore[empty-attr-value] #}";
 
-/// A corpus template with `directive` in front of its body, guarding the node that follows.
 #[must_use]
 pub fn with_directive(template: &Template, directive: &str) -> String {
     format!("<p>head</p>\n{directive}\n{}", template.code)
@@ -56,7 +53,6 @@ pub fn warmup<T>(f: impl Fn() -> T) {
     }
 }
 
-/// The profile to parse a corpus template with.
 #[must_use]
 pub const fn profile(template: &Template) -> Profile {
     match template.syntax {

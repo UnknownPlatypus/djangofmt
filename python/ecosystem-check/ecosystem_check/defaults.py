@@ -16,7 +16,6 @@ from ecosystem_check.projects import (
 )
 
 DEFAULT_TARGETS: Final[list[Project]] = [
-    # Jinja templates
     Project(
         repo=Repository(owner="zulip", name="zulip", ref="main"),
         cli_options=CliOptions(
@@ -67,7 +66,6 @@ DEFAULT_TARGETS: Final[list[Project]] = [
             },
         ),
     ),
-    # Django templates
     Project(
         repo=Repository(owner="django", name="django", ref="main"),
         cli_options=CliOptions(
@@ -609,7 +607,6 @@ DEFAULT_TARGETS: Final[list[Project]] = [
             },
         ),
     ),
-    # Django Cotton templates
     Project(repo=Repository(owner="wrabit", name="django-cotton", ref="main")),
     Project(
         repo=Repository(owner="SamuelJennings", name="cotton-bs5", ref="main"),

@@ -107,7 +107,6 @@ async def compare_check(
     options: CliOptions,
     cloned_repo: ClonedRepository,
 ) -> Comparison:
-    # Both runs apply their fixes, so fixable rules are compared as a source diff and only the unfixable diagnostics are compared as text.
     baseline_output = await check(
         executable=baseline_executable.resolve(),
         path=cloned_repo.path,
@@ -178,7 +177,6 @@ async def check(
     if proc.returncode not in [0, 1]:
         raise ToolError(err.decode("utf8"))
 
-    # Diagnostics are reported to stderr, minus the per-run summary line we want to drop here
     return "".join(
         line
         for line in err.decode("utf8").splitlines(keepends=True)

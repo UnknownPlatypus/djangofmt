@@ -93,9 +93,7 @@ impl Violation for EndblockLabel<'_> {
     }
 }
 
-/// The caller passes the opener's name as `tag`.
-pub fn check<T>(checker: &Checker<'_>, block: &JinjaBlock<'_, T>, tag: &str) {
-    // A Django style guide convention, Jinja has none.
+pub fn check<T>(checker: &Checker<'_>, block: &JinjaBlock<'_, T>, opener_name: &str) {
     if !checker.is_django() {
         return;
     }
@@ -104,9 +102,9 @@ pub fn check<T>(checker: &Checker<'_>, block: &JinjaBlock<'_, T>, tag: &str) {
     else {
         return;
     };
-    let django_checks_label = matches!(tag, "block" | "partialdef");
+    let django_checks_label = matches!(opener_name, "block" | "partialdef");
     let custom_blocks = &checker.context().settings().endblock_label.custom_blocks;
-    if !django_checks_label && !custom_blocks.iter().any(|custom| custom == tag) {
+    if !django_checks_label && !custom_blocks.iter().any(|custom| custom == opener_name) {
         return;
     }
 
@@ -115,7 +113,7 @@ pub fn check<T>(checker: &Checker<'_>, block: &JinjaBlock<'_, T>, tag: &str) {
     let (end_tag, label) = end
         .split_once(' ')
         .map_or((end, None), |(end_tag, label)| (end_tag, Some(label)));
-    if end_tag.strip_prefix("end") != Some(tag) {
+    if end_tag.strip_prefix("end") != Some(opener_name) {
         return;
     }
 
@@ -126,9 +124,7 @@ pub fn check<T>(checker: &Checker<'_>, block: &JinjaBlock<'_, T>, tag: &str) {
         return;
     }
 
-    // Django rejects other arities. Only `partialdef` takes a quoted name, which `bits` keeps
-    // whole at the cost of a `Vec`; the other tags split on whitespace like `dtl::tag_name`.
-    let name = if tag == "partialdef" {
+    let name = if opener_name == "partialdef" {
         match bits(opener.content)[..] {
             [_, name] | [_, name, "inline"] => name,
             _ => return,
@@ -148,7 +144,6 @@ pub fn check<T>(checker: &Checker<'_>, block: &JinjaBlock<'_, T>, tag: &str) {
             checker.source_span(end_tag),
             Edit::insertion([" ", name].concat(), tag_end),
         ),
-        // A label naming another block is a Django error, left to the author.
         (_, Some(label)) if django_checks_label && label != name => return,
         (false, Some(label)) => (
             LabelViolation::Redundant,

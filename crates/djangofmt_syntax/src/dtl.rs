@@ -26,7 +26,6 @@ pub fn bits(content: &str) -> Vec<&str> {
         )
         .expect("smart_split pattern is valid")
     });
-    // Without a quote only the `\S+` branch can match, so a plain split gives the same bits faster.
     if !content.contains(['"', '\'']) {
         return content
             .split(is_space)
@@ -62,7 +61,6 @@ fn tag_name_slow(content: &str) -> &str {
 /// A `{{ }}` body: a constant or variable followed by its filters.
 #[derive(Debug)]
 pub struct FilterExpression<'a> {
-    /// The head, a string constant (`"x"`, `_("x")`) or a variable (`user.name`, `1.5`).
     var: &'a str,
     pub filters: Vec<Filter<'a>>,
 }
@@ -107,7 +105,6 @@ pub fn filter_expression(expr: &str) -> Option<FilterExpression<'_>> {
     });
 
     let mut matches = FILTER.captures_iter(expr);
-    // The first match must be the head, which only matches at the start.
     let head = matches.next()?;
     let var = head
         .name("constant")
@@ -164,7 +161,6 @@ mod tests {
     #[case::python_whitespace_unquoted("a\u{a0}b\u{1c}c", &["a", "b", "c"])]
     #[case::python_whitespace_quoted("'a'\u{a0}b\u{1c}c", &["'a'", "b", "c"])]
     #[case::blank(" \t\n", &[])]
-    // The `smart_split` docstring examples.
     #[case::escaped_quote_in_single_quotes(r"Another 'person\'s' test.", &["Another", r"'person\'s'", "test."])]
     #[case::escaped_quotes_at_edge(r#"A "\"funky\" style" test."#, &["A", r#""\"funky\" style""#, "test."])]
     fn bits_cases(#[case] content: &str, #[case] expected: &[&str]) {

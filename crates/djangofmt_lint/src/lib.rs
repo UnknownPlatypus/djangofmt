@@ -74,16 +74,10 @@ pub struct LintDiagnostic {
     /// Stored on the diagnostic; applicability gating happens at apply time.
     pub fix: Option<Fix>,
     /// Optional short imperative summary of the fix.
-    ///
-    /// Stored separately from `help` so the renderer can mark it as fix-related
-    /// (and so a rule's `help()` and `fix_title()` don't fight for the same field).
     pub fix_title: Option<&'static str>,
 }
 
 /// A collection of lint diagnostics for a single file.
-///
-/// The source is held once, behind an [`Arc`], and shared with every
-/// diagnostic at render time.
 #[derive(Debug, Clone)]
 pub struct FileDiagnostics {
     /// The source code of the file.
@@ -107,8 +101,6 @@ impl FileDiagnostics {
     }
 
     /// Create a new empty `FileDiagnostics`.
-    ///
-    /// The empty source is shared: this is on the path of every clean file.
     #[must_use]
     pub fn empty() -> Self {
         static EMPTY: LazyLock<Arc<str>> = LazyLock::new(|| Arc::from(""));
@@ -157,15 +149,12 @@ pub fn check(parsed: &Parsed<'_>, settings: &Settings, path: Option<&Path>) -> V
     check_rules(parsed, false, settings, path)
 }
 
-/// A file as the linter reads it: parsed whole, or quarantined to its leading comment.
 pub(crate) struct LintInput<'a> {
     parsed: Parsed<'a>,
-    /// Why the whole file did not parse, when only its leading comment did, see [`parse_or_quarantine`].
     pub(crate) syntax_error: Option<SyntaxError>,
 }
 
 impl LintInput<'_> {
-    /// Only the leading comment parsed.
     pub(crate) const fn quarantined(&self) -> bool {
         self.syntax_error.is_some()
     }
@@ -181,8 +170,6 @@ fn check_rules(
     settings: &Settings,
     path: Option<&Path>,
 ) -> Vec<LintDiagnostic> {
-    // A quarantined file only gets the rules on ignore comments:
-    // its leading comment is all that parsed.
     let quarantine_settings = quarantined.then(|| Settings {
         rules: QUARANTINE_RULES
             .into_iter()
@@ -199,7 +186,6 @@ fn check_rules(
         quarantined,
     );
     Checker::new(&context).visit_root(parsed.ast());
-    // Only when there is something to silence, or a rule on the comments is on.
     let has_diagnostics = !context.diagnostics().is_empty();
     if has_diagnostics
         || settings
@@ -210,15 +196,10 @@ fn check_rules(
         suppression::check_ignores(&context, parsed.ast());
     }
     let mut diagnostics = context.into_diagnostics();
-    // Passes, and some rules within a pass, report out of source order.
     diagnostics.sort_by_key(|diagnostic| diagnostic.span.offset());
     diagnostics
 }
 
-/// [`parse`], falling back to the leading comment alone when that comment quarantines
-/// a file that does not parse.
-///
-/// The AST then borrows a prefix of the file, so spans and fixes stay valid against the whole of it.
 pub(crate) fn parse_or_quarantine<'a>(
     source: &'a str,
     language: Language,
@@ -255,8 +236,6 @@ pub fn lint_source(
     Ok(parse_or_quarantine(source, language, custom_blocks)?.check(settings, path))
 }
 
-/// The rules checking ignore comments, the only ones run on a quarantined file's leading comment.
-/// `unused-ignore-code` is left out: with the rest of the file unchecked, no code can be unused.
 const QUARANTINE_RULES: [Rule; 3] = [
     Rule::DeprecatedIgnore,
     Rule::InvalidIgnoreComment,
@@ -345,7 +324,6 @@ mod tests {
         let legacy = "{# djangofmt:ignore #}\n<div>";
         let fix = Some(Applicability::Safe);
         let outcome = lint_text(legacy, &Settings::all(), Language::Jinja, &[], fix, None);
-        // Not `file-ignore[format]`, which would surface the parse error the directive was hiding.
         assert_eq!(
             outcome.unwrap().unwrap().fixed.as_deref(),
             Some("{# djangofmt: file-ignore[invalid-syntax] #}\n<div>")

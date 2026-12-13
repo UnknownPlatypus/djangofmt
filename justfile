@@ -91,7 +91,6 @@ bench-chart:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # Both schemes share one spec and differ only by the `labelColor` config param.
     rendered=()
     for scheme in "light:#333333" "dark:#c9d1d9"; do
         svg="benchmark-${scheme%%:*}.svg"
@@ -166,26 +165,20 @@ benchmark-git-repo repo_path:
     DJANGOFMT_DEV="$ROOT_DIR/target/release/djangofmt"
     FILES_LIST="$TEMP_DIR/files.txt"
 
-    # 1. Build release version
     echo "Building release version of djangofmt..."
     cargo build -p djangofmt --release
 
-    # 2. Create clean environment & selectively copy HTML
     echo "Creating lean benchmark environment at $TEMP_DIR..."
     mkdir -p "$TEMP_DIR"
 
-    # Use rsync to mirror ONLY the directory structure and .html files
     rsync -am --include='*.html' --include='*/' --exclude='*' "$REPO_DIR/" "$TEMP_DIR/"
 
     cd "$TEMP_DIR"
 
-    # 3. Initialize a fresh git repo for the benchmark reset logic
-    # This allows 'git checkout .' to work between hyperfine runs
     git init -q
     git add .
     git -c user.email="benchmark@local" -c user.name="benchmark" commit -m "initial" -q
 
-    # 4. Generate the file list for xargs
     find . -type f -name "*.html" -print0 > "$FILES_LIST"
     FILE_COUNT=$(tr -cd '\0' < "$FILES_LIST" | wc -c)
 
@@ -196,17 +189,13 @@ benchmark-git-repo repo_path:
 
     echo "Found $FILE_COUNT HTML files to benchmark"
 
-    # 5. Setup commands
     DEV_CMD="xargs -0 -a \"$FILES_LIST\" \"$DJANGOFMT_DEV\" --profile django --line-length 120"
     SYS_CMD="xargs -0 -a \"$FILES_LIST\" djangofmt --profile django --line-length 120"
-    # Get versions
     DEV_VERSION=$("$DJANGOFMT_DEV" --version | cut -d" " -f2)
     SYS_VERSION=$(djangofmt --version 2>/dev/null | cut -d" " -f2 || echo "not found")
 
     echo "Benchmarking dev ($DEV_VERSION) vs system ($SYS_VERSION)"
 
-    # 6. Run benchmark
-    # We reset files to unformatted state before every single run
     hyperfine --ignore-failure \
         --warmup 1 \
         --prepare "git checkout . -q" \

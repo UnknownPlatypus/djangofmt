@@ -8,8 +8,6 @@ use crate::violation::{Violation, ViolationMetadata};
 /// Lifecycle status for a lint rule, supplied via
 /// `#[violation_metadata(stable_since = "…")]` (or `preview_since` /
 /// `deprecated_since` / `removed_since`).
-///
-/// Powers the status badge in the generated docs and gates whether a rule runs by default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RuleGroup {
     /// Stable since the given djangofmt version.
@@ -23,8 +21,6 @@ pub enum RuleGroup {
 }
 
 /// Functional categories for lint rules.
-///
-/// Categories help users enable/disable groups of related rules.
 #[derive(
     Debug,
     Clone,
@@ -66,27 +62,6 @@ impl RuleCategory {
         !matches!(self, Self::Pedantic)
     }
 }
-/// The single source of truth for all lint rules.
-///
-/// # Format
-/// ```text
-/// (RuleName, ViolationStruct)
-/// ```
-///
-/// # What this macro generates
-/// - `Rule` enum with human-friendly kebab-case names (e.g., `invalid-attr-value`)
-/// - `Rule::category()` method returning the functional category (from `Violation::CATEGORY`)
-/// - Compile-time verification that each violation implements `Violation` with matching `RULE`
-///
-/// # Adding a new rule
-/// 1. Create the violation struct in `rules/` implementing `Violation`
-/// 2. Add entry here: `(RuleName, ViolationStruct)`
-/// 3. Wire up the check in the appropriate `visit_*` method in `checker.rs`
-///
-/// The compiler will error if:
-/// - The violation struct doesn't exist
-/// - The violation doesn't implement `Violation`
-/// - The violation's `RULE` doesn't match the rule name
 macro_rules!
 define_rules {
     (
@@ -144,7 +119,6 @@ define_rules {
             }
 
             /// Returns the rule's documentation.
-            /// Captured by `#[derive(ViolationMetadata)]`.
             #[must_use]
             pub fn explanation(&self) -> &'static str {
                 match self {
@@ -153,7 +127,6 @@ define_rules {
             }
 
             /// Returns the rule's static message format strings.
-            /// Powers the Message column of the generated rules table.
             #[must_use]
             pub fn message_formats(&self) -> &'static [&'static str] {
                 match self {
@@ -206,15 +179,8 @@ define_rules {
             }
         }
 
-        // Compile-time verification:
-        // 1. The violation struct exists and implements Violation
-        // 2. The violation's RULE matches this rule
         const _: () = {
             $(
-                // This will fail if:
-                // - $violation doesn't exist
-                // - $violation doesn't implement Violation
-                // - $violation::RULE != Rule::$rule
                 const _: () = assert!(
                     matches!(
                         <$violation as Violation>::RULE,
@@ -229,15 +195,6 @@ define_rules {
         };
     };
 }
-
-// ============================================================================
-// RULE DEFINITIONS
-// ============================================================================
-//
-// Format: (RuleName, path::to::ViolationStruct)
-//
-// The rule name becomes a kebab-case string automatically via strum.
-// Example: InvalidAttrValue -> "invalid-attr-value"
 
 define_rules! {
     (InvalidAttrValue, rules::correctness::invalid_attr_value::InvalidAttrValue),
@@ -270,18 +227,13 @@ define_rules! {
     (RedundantJsonScriptId, rules::complexity::redundant_json_script_id::RedundantJsonScriptId),
 }
 
-/// The representation of a template a rule reads, which picks the pass that runs it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LintSource {
-    /// The `markup_fmt` tree: elements, attributes and the blocks the parser paired.
     Ast,
-    /// The ignore comments, once the other passes have reported what they may silence.
     Ignore,
 }
 
 impl Rule {
-    /// Where the rule reads the template: a rule on ignore comments runs from `check_ignores`,
-    /// an AST rule from the `visit_*` hook of its node.
     pub(crate) const fn lint_source(self) -> LintSource {
         match self {
             Self::InvalidIgnoreComment | Self::InvalidIgnoreCode | Self::UnusedIgnoreCode => {

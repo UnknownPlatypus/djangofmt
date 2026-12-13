@@ -1,4 +1,6 @@
-use editorconfig_parser::{EditorConfig, EditorConfigProperty, MaxLineLength};
+use editorconfig_parser::{
+    EditorConfig, EditorConfigProperties, EditorConfigProperty, MaxLineLength,
+};
 use std::{fs, path::Path};
 use tracing::{debug, warn};
 
@@ -48,11 +50,22 @@ pub fn resolve_editorconfig(
     editorconfig: Option<&EditorConfig>,
     path: &Path,
 ) -> EditorconfigSettings {
-    let Some(editorconfig) = editorconfig else {
-        return EditorconfigSettings::default();
-    };
-    let properties = editorconfig.resolve(path);
+    editorconfig.map_or_else(EditorconfigSettings::default, |editorconfig| {
+        settings_from(&editorconfig.resolve(path))
+    })
+}
 
+/// The settings every file shares, or `None` when sections can vary per file.
+#[must_use]
+pub fn shared_settings(editorconfig: Option<&EditorConfig>) -> Option<EditorconfigSettings> {
+    match editorconfig.map(EditorConfig::sections) {
+        None | Some([]) => Some(EditorconfigSettings::default()),
+        Some([section]) if section.name == "*" => Some(settings_from(&section.properties)),
+        Some(_) => None,
+    }
+}
+
+fn settings_from(properties: &EditorConfigProperties) -> EditorconfigSettings {
     let mut settings = EditorconfigSettings::default();
     if let EditorConfigProperty::Value(size) = properties.indent_size {
         match IndentWidth::try_from(size) {
@@ -69,25 +82,12 @@ pub fn resolve_editorconfig(
     settings
 }
 
-/// Whether `.editorconfig` settings can differ between files.
-///
-/// `false` when there is no config or only a root `[*]` section, letting callers
-/// resolve settings once instead of per file.
-#[must_use]
-pub fn has_per_file_sections(editorconfig: Option<&EditorConfig>) -> bool {
-    editorconfig.is_some_and(|editorconfig| {
-        let sections = editorconfig.sections();
-        !(sections.is_empty() || matches!(sections, [section] if section.name == "*"))
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::test_support::Project;
     use rstest::rstest;
 
-    /// Resolve settings for `file` against an `.editorconfig` written at the project root.
     fn settings(editorconfig: &str, file: &str) -> EditorconfigSettings {
         let project = Project::new().file(".editorconfig", editorconfig);
         resolve_editorconfig(
@@ -158,21 +158,27 @@ indent_size = 3
     }
 
     #[test]
-    fn detects_whether_sections_vary_per_file() {
+    fn shares_settings_only_without_per_file_sections() {
         let none = Project::new();
-        assert!(!has_per_file_sections(
-            load_editorconfig(none.path()).as_ref()
-        ));
+        assert_eq!(
+            shared_settings(load_editorconfig(none.path()).as_ref()),
+            Some(EditorconfigSettings::default())
+        );
 
         let root_only = Project::new().file(".editorconfig", "[*]\nindent_size = 2");
-        assert!(!has_per_file_sections(
-            load_editorconfig(root_only.path()).as_ref()
-        ));
+        assert_eq!(
+            shared_settings(load_editorconfig(root_only.path()).as_ref()),
+            Some(EditorconfigSettings {
+                line_length: None,
+                indent_width: Some(IndentWidth::try_from(2u8).unwrap()),
+            })
+        );
 
         let per_extension = Project::new().file(".editorconfig", "[*.html]\nindent_size = 2");
-        assert!(has_per_file_sections(
-            load_editorconfig(per_extension.path()).as_ref()
-        ));
+        assert_eq!(
+            shared_settings(load_editorconfig(per_extension.path()).as_ref()),
+            None
+        );
     }
 
     #[test]
@@ -180,7 +186,6 @@ indent_size = 3
         let project = Project::new()
             .file(".editorconfig", "[*]\nindent_size = 2")
             .file("child/.editorconfig", "[*]\nindent_size = 8");
-        // Only the nearest file is used, the parent one is not merged in.
         let editorconfig = load_editorconfig(project.join("child"));
         assert_eq!(
             resolve_editorconfig(editorconfig.as_ref(), &project.join("child/x.html")),

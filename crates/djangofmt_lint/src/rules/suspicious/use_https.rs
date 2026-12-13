@@ -79,8 +79,6 @@ pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>) {
         return;
     };
 
-    // `srcset` is a comma-separated candidate list; every other attribute
-    // holds a single URL.
     if canonical == "srcset" {
         for url in srcset_candidates(value_str) {
             report_http_scheme(checker, url, canonical);
@@ -90,8 +88,6 @@ pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>) {
     }
 }
 
-/// The canonical name if `name` is a URL-bearing attribute, else `None`.
-/// Matching on length first rejects non-URL attributes (the common case) cheaply.
 fn canonical_url_attr(name: &str) -> Option<&'static str> {
     let candidates: &[&str] = match name.len() {
         3 => &["src", "url"],
@@ -106,7 +102,6 @@ fn canonical_url_attr(name: &str) -> Option<&'static str> {
         .find(|c| c.eq_ignore_ascii_case(name))
 }
 
-/// Reports (and offers a fix for) a URL that uses the insecure `http://` scheme.
 fn report_http_scheme(checker: &Checker<'_>, url: &str, attribute: &'static str) {
     let trimmed = url.trim_start_matches(|c: char| c.is_ascii_whitespace());
     let Some((scheme, rest)) = trimmed.split_at_checked(HTTP_SCHEME.len()) else {
@@ -123,25 +118,17 @@ fn report_http_scheme(checker: &Checker<'_>, url: &str, attribute: &'static str)
     )));
 }
 
-/// Whether the authority of a URL (the part after `http://`) refers to the local machine, a
-/// private network, or a special-use name that no public certificate authority serves.
 fn is_local_host(after_scheme: &str) -> bool {
-    // Authority is everything up to the path, query, or fragment.
     let authority = after_scheme
         .split(['/', '?', '#'])
         .next()
         .unwrap_or(after_scheme);
-    // Drop any `user:pass@` userinfo prefix.
     let host_port = authority.rsplit('@').next().unwrap_or(authority);
-    // Strip the port. A bracketed IPv6 literal (`[::1]:8080`) keeps everything
-    // between the brackets; otherwise the host is everything before the colon.
     let host = host_port.strip_prefix('[').map_or_else(
         || host_port.split(':').next().unwrap_or(host_port),
         |rest| rest.split(']').next().unwrap_or(rest),
     );
 
-    // `is_loopback` covers `127.0.0.0/8` and `::1` in every valid spelling;
-    // fall back to the reserved names for non-IP hosts.
     if let Ok(ip) = host.parse::<IpAddr>() {
         return match ip {
             IpAddr::V4(v4) => v4.is_loopback() || v4.is_private() || v4.is_unspecified(),

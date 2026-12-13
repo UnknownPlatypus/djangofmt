@@ -1,12 +1,3 @@
-//! Fix data model.
-//!
-//! a [`Fix`] is one or more non-overlapping [`Edit`]s tagged with an [`Applicability`] threshold and an [`IsolationLevel`].
-//!
-//! Rules attach a [`Fix`] to a [`crate::LintDiagnostic`] via the diagnostic guard
-//! returned from [`crate::LintContext::report_diagnostic`]. The applier
-//! ([`apply::apply_fixes`]) gates by applicability, sorts by start position, and
-//! resolves overlap conflicts in a single forward pass.
-
 pub mod apply;
 pub mod edits;
 
@@ -17,10 +8,6 @@ use miette::SourceSpan;
 
 use djangofmt_syntax::span;
 
-/// Forward-looking declaration of fix availability for a rule.
-///
-/// Carried on the [`crate::violation::Violation`] trait so rule authors declare
-/// fix availability upfront.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FixAvailability {
     Sometimes,
@@ -59,14 +46,6 @@ pub enum IsolationLevel {
 }
 
 /// A single text mutation.
-///
-/// `range` is a [`miette::SourceSpan`] for codebase consistency.
-///
-/// `content` distinguishes pure deletion ([`None`]) from non-empty
-/// replacement ([`Some`]); the [`Cow`] keeps static replacement content
-/// (the common case) allocation-free. Empty replacement content is
-/// rejected by [`Edit::replacement`] and [`Edit::insertion`] via a
-/// `debug_assert!`; use [`Edit::deletion`] for the empty case.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Edit {
     range: SourceSpan,
@@ -284,8 +263,6 @@ mod tests {
 
     #[test]
     fn edit_end_does_not_overflow_clamped_spans() {
-        // `span` clamps both offset and length to `u32::MAX`; summing them
-        // inside a `u32` would wrap.
         let edit = Edit::deletion(span(usize::MAX, usize::MAX));
         assert_eq!(edit.end(), 2 * u32::MAX as usize);
     }
@@ -374,18 +351,15 @@ mod tests {
         let safe = Fix::safe_edit(Edit::insertion("x", 0));
         let unsafe_ = Fix::unsafe_edit(Edit::insertion("x", 0));
 
-        // threshold = Safe admits only Safe
         assert!(safe.applies(Applicability::Safe));
         assert!(!unsafe_.applies(Applicability::Safe));
 
-        // threshold = Unsafe admits Safe + Unsafe
         assert!(safe.applies(Applicability::Unsafe));
         assert!(unsafe_.applies(Applicability::Unsafe));
     }
 
     #[test]
     fn fix_safe_edits_adjacent_allowed() {
-        // Adjacent edits (end of one == start of next) are allowed.
         let fix = Fix::safe_edits(
             Edit::replacement("a", span(0, 3)),
             [Edit::replacement("b", span(3, 2))],

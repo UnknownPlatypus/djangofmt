@@ -199,7 +199,6 @@ pub fn lint(source: &str, profile: &str) -> Result<Ts<LintResult>, JsError> {
 fn lint_inner(source: &str, profile: Profile) -> Result<LintResult, std::fmt::Error> {
     let outcome = match lint_text(source, &Settings::all(), profile.into(), &[], None, None) {
         Ok(Some(outcome)) => outcome,
-        // A leading `file-ignore[invalid-syntax]` quarantines the file.
         Ok(None) => return Ok(LintResult::new(0, String::new())),
         Err(e) => {
             let err = markup_fmt::FormatError::Syntax(e);

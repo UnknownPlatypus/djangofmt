@@ -1,6 +1,3 @@
-//! Generate the settings reference at `docs/settings.md` from the `pyproject.toml` options
-//! metadata.
-
 use std::fmt::Write as _;
 
 use anyhow::Result;
@@ -27,8 +24,6 @@ fn render() -> String {
     output
 }
 
-/// Render a table of options, `path` being the dotted path it sits at under `[tool.djangofmt]`
-/// (empty for the top-level table).
 fn render_set(output: &mut String, path: &str, set: OptionSet) {
     if path.is_empty() {
         output.push_str("## Top-level\n\n");
@@ -68,7 +63,6 @@ fn render_field(output: &mut String, path: &str, name: &str, field: &OptionField
     output.push_str("---\n\n");
 }
 
-/// Join two dotted path segments, either of which may be empty.
 fn join(prefix: &str, suffix: &str) -> String {
     match (prefix, suffix) {
         ("", suffix) => suffix.to_string(),

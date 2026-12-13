@@ -9,9 +9,7 @@ use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum LangViolation {
-    /// No `lang` attribute is present on `<html>`.
     Absent,
-    /// A `lang` attribute is present, but valueless or blank.
     Empty,
 }
 
@@ -64,12 +62,10 @@ impl Violation for MissingHtmlLang {
     }
 }
 
-/// The caller guarantees `element` is an `<html>` element.
 pub fn check(checker: &Checker<'_>, element: &Element<'_>) {
     let mut kind = LangViolation::Absent;
     for lang in native_attrs(&element.attrs).filter(|attr| attr.name.eq_ignore_ascii_case("lang")) {
         match lang.value {
-            // A value naming a language, templated or not, satisfies the rule.
             Some((value, _)) if !value.trim_ascii().is_empty() => return,
             _ => kind = LangViolation::Empty,
         }

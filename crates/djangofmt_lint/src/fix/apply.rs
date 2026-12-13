@@ -1,10 +1,3 @@
-//! Fix applier and re-lint loop.
-//!
-//! [`apply_fixes`] runs a single forward pass over the source, applying
-//! non-overlapping, non-isolation-conflicted fixes from the supplied
-//! diagnostic list. [`lint_fix`] drives the multi-pass cascade (parse,
-//! lint, apply, re-parse) up to [`MAX_FIX_ITERATIONS`].
-
 use std::borrow::Cow;
 use std::path::Path;
 
@@ -31,8 +24,6 @@ pub struct ApplyResult {
     /// Number of fixes applied.
     pub applied_count: usize,
     /// Metadata for each applied fix, in application order.
-    ///
-    /// Used by the CLI's `--show-fixes` to render per-rule counts.
     pub applied_fixes: Vec<AppliedFix>,
 }
 
@@ -83,7 +74,6 @@ pub fn apply_fixes(
             continue;
         }
 
-        // Strict `<` so adjacent insertions at the same offset can both apply.
         if first.start() < last_pos {
             continue;
         }
@@ -177,7 +167,6 @@ pub fn lint_fix(
     })
 }
 
-/// [`lint_fix`] with the lint step passed in, so tests can feed it fixes no rule makes.
 fn fix_loop(
     source: &str,
     profile: markup_fmt::Language,
@@ -192,22 +181,6 @@ fn fix_loop(
     let mut applied_by_rule: FxHashMap<&'static str, RuleFixSummary> = FxHashMap::default();
 
     loop {
-        if iterations >= MAX_FIX_ITERATIONS {
-            tracing::warn!(
-                "Fix iteration limit reached; remaining diagnostics may be fixable on a second run."
-            );
-            return Ok(FixerResult {
-                source: current.into_owned(),
-                // Diagnostics from the previous iteration are span-aligned to
-                // the pre-apply source, not to `current`; rather than return
-                // mismatched spans, drop them. A re-run will re-derive them.
-                remaining_diagnostics: Vec::new(),
-                applied_count: total_applied,
-                applied_by_rule,
-                quarantined,
-            });
-        }
-
         let input = match crate::parse_or_quarantine(&current, profile, custom_blocks) {
             Ok(input) => input,
             Err(err) if iterations > 0 => {
@@ -221,7 +194,6 @@ fn fix_loop(
         if iterations == 0 {
             quarantined = input.quarantined();
         } else if !quarantined && let Some(error) = input.syntax_error {
-            // A file that parsed on the first pass and no longer does was broken by a fix.
             return Err(FixerError::SyntaxRegression {
                 iteration: iterations,
                 error,
@@ -230,27 +202,32 @@ fn fix_loop(
 
         let diagnostics = check(&input);
         let result = apply_fixes(&current, &diagnostics, threshold);
-        for applied in &result.applied_fixes {
-            let entry = applied_by_rule.entry(applied.code).or_default();
-            entry.count += 1;
-            if entry.fix_title.is_none() {
-                entry.fix_title = applied.fix_title;
+        if result.applied_count > 0 {
+            if iterations < MAX_FIX_ITERATIONS {
+                for applied in &result.applied_fixes {
+                    let entry = applied_by_rule.entry(applied.code).or_default();
+                    entry.count += 1;
+                    if entry.fix_title.is_none() {
+                        entry.fix_title = applied.fix_title;
+                    }
+                }
+                total_applied += result.applied_count;
+                current = Cow::Owned(result.output);
+                iterations += 1;
+                continue;
             }
+            tracing::warn!(
+                "Fix iteration limit reached; remaining diagnostics may be fixable on a second run."
+            );
         }
 
-        if result.applied_count == 0 {
-            return Ok(FixerResult {
-                source: current.into_owned(),
-                remaining_diagnostics: diagnostics,
-                applied_count: total_applied,
-                applied_by_rule,
-                quarantined,
-            });
-        }
-
-        total_applied += result.applied_count;
-        current = Cow::Owned(result.output);
-        iterations += 1;
+        return Ok(FixerResult {
+            source: current.into_owned(),
+            remaining_diagnostics: diagnostics,
+            applied_count: total_applied,
+            applied_by_rule,
+            quarantined,
+        });
     }
 }
 
@@ -304,7 +281,6 @@ mod tests {
             diag_with_fix(Fix::safe_edit(Edit::replacement("YY", span(2, 5)))),
         ];
         let result = apply_fixes(source, &diags, Applicability::Safe);
-        // First one applied, second overlaps and is skipped.
         assert_eq!(result.output, "XXfghij");
         assert_eq!(result.applied_count, 1);
     }
@@ -323,7 +299,6 @@ mod tests {
             ),
         ];
         let result = apply_fixes(source, &diags, Applicability::Safe);
-        // Only the first fix in group 1 applies.
         assert_eq!(result.output, "Xbcdefghij");
         assert_eq!(result.applied_count, 1);
     }
@@ -336,12 +311,10 @@ mod tests {
             diag_with_fix(Fix::unsafe_edit(Edit::replacement("U", span(2, 1)))),
         ];
 
-        // Safe threshold: only the safe fix applies.
         let result = apply_fixes(source, &diags, Applicability::Safe);
         assert_eq!(result.output, "Sbcdefghij");
         assert_eq!(result.applied_count, 1);
 
-        // Unsafe threshold: safe + unsafe apply.
         let result = apply_fixes(source, &diags, Applicability::Unsafe);
         assert_eq!(result.output, "SbUdefghij");
         assert_eq!(result.applied_count, 2);
@@ -358,8 +331,6 @@ mod tests {
 
     #[test]
     fn insertion_at_same_offset() {
-        // Two adjacent insertions at the same byte offset can both apply
-        // (strict `<` overlap semantics).
         let source = "abc";
         let diags = vec![
             diag_with_fix(Fix::safe_edit(Edit::insertion("X", 1))),
@@ -419,17 +390,15 @@ mod tests {
         .expect("fix_loop");
         assert_eq!(result.applied_count, MAX_FIX_ITERATIONS);
         assert_eq!(result.source.len(), "<p></p>".len() + MAX_FIX_ITERATIONS);
-        assert!(result.remaining_diagnostics.is_empty());
+        assert_eq!(result.remaining_diagnostics.len(), 1);
     }
 
     #[test]
     fn lint_fix_reports_a_fix_that_breaks_the_syntax() {
-        // The second source leads with a comment that would quarantine the broken output.
         for source in [
             "<p></p>",
             "{# djangofmt: file-ignore[invalid-syntax] #}\n<p></p>",
         ] {
-            // `<p id=></p>` does not parse.
             let fix = Fix::safe_edit(Edit::insertion(" id=", source.len() - "></p>".len()));
             let result = fix_loop(
                 source,

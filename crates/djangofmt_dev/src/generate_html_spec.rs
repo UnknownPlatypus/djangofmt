@@ -1,6 +1,3 @@
-//! Generate the enumerated attribute tables at `crates/djangofmt_lint/src/html_spec/generated.rs`
-//! from markuplint's HTML spec, downloaded into `target/html-spec/` by `just html-spec`.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
@@ -12,7 +9,6 @@ use serde_json::Value;
 use crate::generate_all::{Args, apply};
 use crate::root_dir;
 
-/// The category of attributes every modern HTML element accepts.
 const HTML_GLOBAL_ATTRS: &str = "#HTMLGlobalAttrs";
 
 pub fn main(args: &Args) -> Result<()> {
@@ -40,13 +36,12 @@ pub fn main(args: &Args) -> Result<()> {
     apply(args.mode, &path, &source)
 }
 
+type KeywordsByTag<'a> = BTreeMap<&'a str, Vec<&'a str>>;
+
 #[derive(Default)]
 struct Tables<'a> {
-    /// Attribute to tag to its keywords on that element.
-    attrs: BTreeMap<&'a str, BTreeMap<&'a str, Vec<&'a str>>>,
-    /// Enum attributes in `#HTMLGlobalAttrs` and their keywords.
+    attrs: BTreeMap<&'a str, KeywordsByTag<'a>>,
     globals: BTreeMap<&'a str, Vec<&'a str>>,
-    /// Elements that take every `#HTMLGlobalAttrs` attribute.
     global_tags: BTreeSet<&'a str>,
 }
 
@@ -172,7 +167,6 @@ fn const_name(name: &str) -> String {
     name.to_ascii_uppercase().replace(['-', ':'], "_")
 }
 
-/// The keywords of `attr`, when it is a fixed enum (not a union or conditional type array).
 fn keywords(attr: &Value) -> Result<Option<Vec<&str>>> {
     let ty = &attr["type"];
     let Some(values) = ty["enum"].as_array() else {
@@ -183,8 +177,6 @@ fn keywords(attr: &Value) -> Result<Option<Vec<&str>>> {
         .map(|value| value.as_str().context("enum value is not a string"))
         .collect::<Result<Vec<_>>>()?;
     values.sort_by_key(|value| value.to_ascii_lowercase());
-    // The lint matches keywords untrimmed and ASCII case-insensitively,
-    // which a case-sensitive enum only agrees with when it lists every case, like `<ol type>`.
     ensure!(
         ty["disallowToSurroundBySpaces"].as_bool() != Some(false),
         "{values:?} allows surrounding spaces"
