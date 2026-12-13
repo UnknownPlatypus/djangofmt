@@ -1,0 +1,27 @@
+id: no-inline-rule
+valid:
+  - "fn check() {}"
+  - |
+    #[inline(never)]
+    fn cold_helper() {}
+  - |
+    #[cold]
+    fn cold_helper() {}
+  - |
+    // Avoid #[inline] here
+    const MSG: &str = "#[inline(always)]";
+invalid:
+  - |
+    #[inline]
+    fn check() {}
+  - |
+    #[inline(always)]
+    fn check() {}
+  - |
+    #[ inline( always ) ]
+    fn check() {}
+  - |
+    impl Foo {
+        #[inline]
+        fn check(&self) {}
+    }

@@ -1,0 +1,17 @@
+id: no-inline-rule
+language: rust
+severity: error
+message: "Avoid `#[inline]` in a lint rule: it moves the rule's register saves into every visited node."
+note: |
+  Keep the per-node path light with a cheap early check and move the heavy work into a `#[cold]` helper instead.
+  `#[inline(never)]` stays allowed.
+files:
+  - crates/djangofmt_lint/src/rules/*/**
+rule:
+  any:
+    - pattern:
+        context: "#[inline]"
+        strictness: relaxed
+    - pattern:
+        context: "#[inline(always)]"
+        strictness: relaxed

@@ -72,7 +72,7 @@ source: crates/djangofmt_lint/tests/check/main.rs
     ╰────
   help: Use `{# djangofmt: ignore[rule, ...] #}` or `{# djangofmt: file-ignore[rule, ...] #}`
 
-  × Invalid suppression comment: file-level suppressions must be at the top of the file
+  × Invalid suppression comment: `file-ignore` must be at the top of the file
     ╭─[tests/check/invalid_ignore_comment/invalid_ignore_comment.invalid.html:29:1]
  28 │ <!-- Misplaced: `file-ignore` is only honored at the top of the file -->
  29 │ {# djangofmt: file-ignore[invalid-attr-value] #}
@@ -82,7 +82,7 @@ source: crates/djangofmt_lint/tests/check/main.rs
     ╰────
   help: Move the comment to the top of the file, or use `ignore[...]`
 
-  × Invalid suppression comment: file-level suppressions must be at the top of the file
+  × Invalid suppression comment: `file-ignore` must be at the top of the file
     ╭─[tests/check/invalid_ignore_comment/invalid_ignore_comment.invalid.html:34:3]
  33 │ <div>
  34 │   {# djangofmt: file-ignore[empty-attr-value] #}

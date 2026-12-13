@@ -43,6 +43,12 @@ fn check_invalid() {
             !file_diagnostics.is_empty(),
             "Expected diagnostics, got none"
         );
+        for help in file_diagnostics.iter().filter_map(|d| d.help.as_deref()) {
+            assert!(
+                !help.ends_with('.'),
+                "end the help on its last word: {help:?}"
+            );
+        }
         let output = render_check_output(path, input, file_diagnostics);
         build_settings(path).bind(|| {
             let name = path.file_stem().unwrap().to_str().unwrap();

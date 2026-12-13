@@ -16,12 +16,12 @@ use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 /// back to "quirks mode", which emulates legacy rendering bugs and applies different CSS box-model
 /// rules. The result is inconsistent layout across browsers and behaviour that is hard to debug.
 ///
-/// The declaration must come before the `<html>` tag: one placed after it still leaves the
-/// browser in quirks mode.
+/// The declaration must come before the `<html>` tag: one placed after it still leaves the browser
+/// in quirks mode.
 ///
-/// Files that extend another template are assumed to inherit the DOCTYPE from their parent and
-/// are not flagged. Neither is a document whose `<html>` tag is preceded by a root-level `{% %}`
-/// block, since the block may be the one emitting the DOCTYPE.
+/// Files that extend another template are assumed to inherit the DOCTYPE from their parent and are
+/// not flagged. Neither is a document whose `<html>` tag is preceded by a root-level `{% %}` block,
+/// since the block may be the one emitting the DOCTYPE.
 ///
 /// ## Example
 /// ```html

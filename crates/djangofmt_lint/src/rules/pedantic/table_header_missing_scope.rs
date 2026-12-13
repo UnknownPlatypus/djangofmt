@@ -17,8 +17,8 @@ pub enum ScopeViolation {
 }
 
 /// ## What it does
-/// Checks that every `<th>` header cell has a `scope` attribute set to one of the valid keywords
-/// `row`, `col`, `rowgroup`, or `colgroup`.
+/// Checks for `<th>` header cells without a `scope` attribute set to `row`, `col`, `rowgroup`, or
+/// `colgroup`.
 ///
 /// ## Why is this bad?
 /// The `scope` attribute tells assistive technology whether a header cell labels a column or a row.

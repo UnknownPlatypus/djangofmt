@@ -13,8 +13,8 @@ use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 /// Checks for non-lowercase `method` attribute values on `<form>` elements.
 ///
 /// ## Why is this bad?
-/// HTML form `method` values are case-insensitive, but the HTML spec and
-/// conventional usage write them in lowercase (`get`, `post`, `dialog`).
+/// HTML form `method` values are case-insensitive, but the HTML spec and conventional usage write
+/// them in lowercase (`get`, `post`, `dialog`).
 /// Uppercase or mixed-case values are stylistically inconsistent.
 ///
 /// ## Example

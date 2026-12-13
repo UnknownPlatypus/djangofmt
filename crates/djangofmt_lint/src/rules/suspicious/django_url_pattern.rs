@@ -7,14 +7,14 @@ use crate::registry::{Rule, RuleCategory};
 use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 
 /// ## What it does
-/// Checks for hardcoded internal URLs in HTML link attributes that should use Django's
-/// `{% url %}` template tag.
+/// Checks for hardcoded internal URLs in HTML link attributes that should use Django's `{% url %}`
+/// template tag.
 ///
 /// ## Why is this bad?
 /// Hardcoded internal paths duplicate the routing configuration into every template and break
 /// silently when a `urls.py` entry is renamed or remounted. The `{% url %}` template tag resolves
-/// paths from named URL patterns at render time, so the template stays correct across refactors
-/// and respects URL namespacing (`app_name`, `instance_namespace`).
+/// paths from named URL patterns at render time, so the template stays correct across refactors and
+/// respects URL namespacing (`app_name`, `instance_namespace`).
 ///
 /// ## Example
 /// ```html

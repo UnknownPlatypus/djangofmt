@@ -9,14 +9,12 @@ use crate::registry::{Rule, RuleCategory};
 use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 
 /// ## What it does
-/// Checks for `{% blocktranslate %}` / `{% blocktrans %}` blocks that omit
-/// the `trimmed` option.
+/// Checks for `{% blocktranslate %}` / `{% blocktrans %}` blocks that omit the `trimmed` option.
 ///
 /// ## Why is this bad?
-/// Without `trimmed`, indentation and whitespace inside the block become part
-/// of the translation string in `.po` files. Reformatting the template then
-/// reorders bytes inside translatable strings, producing noisy translation
-/// diffs on every reformat.
+/// Without `trimmed`, indentation and whitespace inside the block become part of the translation
+/// string in `.po` files. Reformatting the template then reorders bytes inside translatable
+/// strings, producing noisy translation diffs on every reformat.
 ///
 /// ## Example
 ///

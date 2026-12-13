@@ -12,10 +12,10 @@ use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 /// ## Why is this bad?
 /// A bare `<tag></tag>` pair renders nothing, so it is often leftover scaffolding or a typo.
 ///
-/// The HTML specification recommends, "as a general rule," that such elements contain at least
-/// one node of palpable content. That is explicitly *not* a hard requirement — an element may
-/// be empty legitimately "when it is used as a placeholder which will later be filled in by a
-/// script, or when the element is part of a template".
+/// The HTML specification recommends, "as a general rule," that such elements contain at least one
+/// node of palpable content. That is explicitly *not* a hard requirement — an element may be empty
+/// legitimately "when it is used as a placeholder which will later be filled in by a script,
+/// or when the element is part of a template".
 ///
 /// ## Example
 /// ```html
