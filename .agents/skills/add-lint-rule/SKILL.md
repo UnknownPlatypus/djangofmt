@@ -22,7 +22,7 @@ Create `crates/djangofmt_lint/src/rules/{category}/{rule_name}.rs`, modelled on 
 
 Pick the `RuleCategory` by what the rule catches, the way ruff sorts its `UP` rules and clippy its `msrv` lints: a deprecated tag, filter or library goes in `suspicious`, a redundant argument or attribute in `complexity`, an older spelling Django still supports in `style`. Put a rule in `pedantic` when it is noisy on real templates and has no safe fix, unless it catches something important; measure noise with `just ecosystem-check-lint-dev` before deciding.
 
-Use `stable_since` for clear, low-false-positive rules, `preview_since` while a new or heuristic rule is validated against real templates.
+Use `stable_since` for clear, low-false-positive rules, `preview_since` while a new or heuristic rule is validated against real templates. A new rule sets it to `NEXT_DJANGOFMT_VERSION`, never a released version copied from another rule: `release.sh` rewrites only the placeholder.
 
 ### Doc comment
 
@@ -92,7 +92,7 @@ Read every diagnostic in every snapshot: each span underlines the offending valu
 
 ## Step 6: Pre-merge check and proofread the rendered docs
 
-Get `just pre-mr-check` green, then read `docs/rules/{rule_name}.md`: both example fences rendered, every reference link resolving, and the prose reading as the template author will see it.
+Get `just pre-mr-check` green, then open the rule's page (`docs/rules/{rule-slug}.md`) on the site `just docs-dev` serves: both example fences rendered, every reference link resolving, and the prose reading as the template author will see it.
 
 ## Step 7: Commit as a single commit
 
