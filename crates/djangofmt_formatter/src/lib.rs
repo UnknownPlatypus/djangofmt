@@ -67,6 +67,9 @@ pub fn build_markup_options(
             ..markup_fmt::config::LayoutOptions::default()
         },
         language: markup_fmt::config::LanguageOptions {
+            // HTML void elements should not be self-closing by default:
+            // See https://developer.mozilla.org/en-US/docs/Glossary/Void_element#self-closing_tags
+            // <br/> -> <br>
             html_void_self_closing: html_void_self_closing.into(),
             svg_self_closing: Some(true),
             mathml_self_closing: Some(true),
@@ -86,6 +89,9 @@ pub fn build_markup_options(
     }
 }
 
+/// Build default `malva` options for CSS/SCSS/SASS/LESS formatting.
+///
+/// The print width is left out: each snippet gets the width `markup_fmt` has left for it.
 fn build_malva_config(indent_width: IndentWidth) -> malva::config::FormatOptions {
     malva::config::FormatOptions {
         layout: malva::config::LayoutOptions {
@@ -107,6 +113,7 @@ fn build_malva_config(indent_width: IndentWidth) -> malva::config::FormatOptions
     }
 }
 
+/// Like [`build_malva_config`], the line width is set per snippet.
 fn build_json_config(
     indent_width: IndentWidth,
 ) -> dprint_plugin_json::configuration::Configuration {
@@ -184,6 +191,7 @@ pub fn format_text(
                 }
                 "markup-fmt-jinja-expr" if profile == Profile::Django => {
                     let expr = code.trim_matches(dtl::is_space);
+                    // Only whitespace around `|` can go, and an expression Django rejects stays verbatim.
                     Ok(
                         if has_spaced_pipe(expr)
                             && let Some(expression) = dtl::filter_expression(expr)
@@ -199,6 +207,7 @@ pub fn format_text(
         },
     );
     match result {
+        // `file-ignore[invalid-syntax]` quarantines the file instead of reporting.
         Err(markup_fmt::FormatError::Syntax(_)) if ignores.invalid_syntax => Ok(None),
         other => other.map(Some),
     }
@@ -208,12 +217,14 @@ fn is_single_spaced(body: &str) -> bool {
     !body.contains("  ") && !body.chars().filter(|&c| c != ' ').any(dtl::is_space)
 }
 
+/// Whether whitespace touches a `|`, the only whitespace [`dtl::FilterExpression`] prints without.
 fn has_spaced_pipe(expr: &str) -> bool {
     expr.match_indices('|').any(|(i, _)| {
         expr[..i].ends_with(dtl::is_space) || expr[i + 1..].starts_with(dtl::is_space)
     })
 }
 
+/// Run an embedded formatter, returning `None` when it fails or panics so the caller keeps its source.
 fn format_or_fallback<T, E: Debug>(
     language: &str,
     path: Option<&Path>,
@@ -226,6 +237,7 @@ fn format_or_fallback<T, E: Debug>(
             None
         }
         Err(err) => {
+            // Re-raise under cargo-fuzz, the fallback would hide this bug from the fuzzer.
             if cfg!(fuzzing) {
                 std::panic::resume_unwind(Box::new(err.to_string()));
             }

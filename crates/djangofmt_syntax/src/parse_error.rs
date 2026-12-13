@@ -42,6 +42,7 @@ const OPTIONAL_END_TAG_ELEMENTS: [&str; 19] = [
     "rp", "rt", "tbody", "td", "tfoot", "th", "thead", "tr",
 ];
 
+/// A missing close tag has two very different causes, so point each one at its own limitation.
 fn close_tag_hint(tag_name: &str) -> String {
     if OPTIONAL_END_TAG_ELEMENTS
         .iter()
@@ -108,6 +109,7 @@ impl ParseError {
             message,
             src: NamedSource::new(name, source),
             span,
+            // Every parse error offers a way out, unless the kind had something better to say.
             hint: hint.unwrap_or_else(|| SKIP_FILE_HINT.to_string()),
         }
     }

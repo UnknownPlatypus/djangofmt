@@ -63,7 +63,9 @@ impl Violation for SameFilePartialInclude<'_> {
     }
 }
 
+/// The caller guarantees the tag is an `include`.
 pub fn check(checker: &Checker<'_>, tag: &JinjaTag<'_>, current_path: &Path) {
+    // Only a `#fragment` names a partial, so the other includes are not lexed.
     if !tag.content.contains('#') {
         return;
     }
@@ -75,6 +77,7 @@ pub fn check(checker: &Checker<'_>, tag: &JinjaTag<'_>, current_path: &Path) {
         return;
     }
 
+    // Without a local partialdef, the suffix-matched include necessarily resolves to another file.
     if !defines_partial(checker.context().source(), fragment) {
         return;
     }
@@ -82,6 +85,7 @@ pub fn check(checker: &Checker<'_>, tag: &JinjaTag<'_>, current_path: &Path) {
     let span = span(tag.start - "{%".len(), tag.content.len() + "{%%}".len());
     let mut guard = checker.report_diagnostic(&SameFilePartialInclude { name: fragment }, span);
 
+    // Carry the tag's whitespace-control markers over to the replacement.
     let lead = whitespace_control_marker(tag.content.chars().next());
     let trail = whitespace_control_marker(tag.content.chars().next_back());
     guard.set_fix(Fix::safe_edit(Edit::replacement(
@@ -99,16 +103,20 @@ const fn whitespace_control_marker(edge: Option<char>) -> &'static str {
 }
 
 fn parse_partial_include<'s>(tag: &JinjaTag<'s>) -> Option<(&'s str, &'s str)> {
+    // Whitespace-control markers are stripped first, or they would lex as bits of their own.
+    // Trailing bits (`with`, `only`, ...) have no `{% partial %}` equivalent.
     let [_, template] = bits(tag.content.trim_matches(['-', '+']))[..] else {
         return None;
     };
 
+    // The template name must be a string literal; a variable name is dynamic and left alone.
     let quote = template.chars().next()?;
     if quote != '"' && quote != '\'' {
         return None;
     }
     let (template_ref, rest) = template[1..].split_once(quote)?;
 
+    // A filter after the string, or interpolation inside it, has no equivalent either.
     if !rest.is_empty() || contains_interpolation(template_ref) {
         return None;
     }
@@ -122,6 +130,8 @@ fn parse_partial_include<'s>(tag: &JinjaTag<'s>) -> Option<(&'s str, &'s str)> {
 }
 
 fn defines_partial(source: &str, name: &str) -> bool {
+    // Each `{%`-delimited chunk that opens with `partialdef <name>` as whole tokens. Splitting on
+    // `{%` rejects `endpartialdef` for free (its chunk starts with `end`).
     source.split("{%").skip(1).any(|tag| {
         tag.trim_start_matches(['-', '+'])
             .trim_start()

@@ -79,6 +79,7 @@ fn check_comment(context: &LintContext<'_>, comment: &IgnoreComment<'_>) {
     let mut invalid: Vec<&str> = Vec::new();
     for &code in codes {
         let unknown = Rule::from_str(code).is_err() && ReservedCode::from_str(code).is_err();
+        // The same code twice is one mistake, and the fix drops every occurrence of it.
         if unknown && !invalid.contains(&code) {
             invalid.push(code);
         }
@@ -93,6 +94,8 @@ fn check_comment(context: &LintContext<'_>, comment: &IgnoreComment<'_>) {
             .map(|code| format!("`{code}`"))
             .collect::<Vec<_>>()
             .join(", "),
+        // With several invalid codes the diagnostic spans the comment, so a lone suggestion
+        // would not say which code it is about.
         suggestion: match invalid.as_slice() {
             [code] => closest_known_code(code),
             _ => None,

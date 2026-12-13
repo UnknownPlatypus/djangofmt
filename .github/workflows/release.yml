@@ -47,11 +47,12 @@ on:
         default: dry-run
         type: string
 
+# Release artifacts must not be built from caches that other workflows can write.
 env:
   ACTIONS_CACHE_MODE: none
   # renovate: datasource=github-release-attachments depName=astral-sh/uv
   UV_VERSION: 0.13.12
-  UV_CHECKSUM: 0bc2e0afabc7791518b20545e54bc5dec8c401b4063ce4b5060133a73210f8ee
+  UV_CHECKSUM: 0bc2e0afabc7791518b20545e54bc5dec8c401b4063ce4b5060133a73210f8ee # x86_64-unknown-linux-gnu
 
 jobs:
   # Run 'dist plan' (or host) to determine what tasks we need to do
@@ -245,7 +246,9 @@ jobs:
       - host
       - custom-release-publish-pypi
     permissions:
+      # Creating the GitHub Release.
       "contents": "write"
+      # Attesting the release files.
       "attestations": "write"
       "id-token": "write"
     # use "always() && ..." to allow us to wait for all publish jobs while
@@ -256,6 +259,7 @@ jobs:
     timeout-minutes: 10
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Lets `gh release create` find the repository without a checkout.
       GH_REPO: ${{ github.repository }}
     steps:
       # Create a GitHub Release while uploading all files to it

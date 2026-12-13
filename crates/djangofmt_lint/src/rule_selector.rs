@@ -1,3 +1,12 @@
+//! Rule selectors: the user-facing grammar for enabling and disabling lint rules.
+//!
+//! A selector names either:
+//!  - a single rule (e.g. `invalid-attr-value`)
+//!  - a group via the `category:` prefix (e.g. `category:all`, `category:default`, `category:correctness`, …).
+//!
+//! Selectors are parsed from CLI arguments and the `[tool.djangofmt.lint]` config, then resolved
+//! into a [`RuleSet`](crate::rule_set::RuleSet) by [`LintConfiguration`](crate::settings::LintConfiguration).
+
 use std::fmt;
 use std::str::FromStr;
 
@@ -52,7 +61,9 @@ impl RuleSelector {
         self.all_rules().filter(move |rule| match rule.group() {
             RuleGroup::Stable { .. } => true,
             RuleGroup::Preview { .. } => preview,
+            // Deprecated rules are excluded by default unless explicitly selected
             RuleGroup::Deprecated { .. } => exact,
+            // Never run; the resolver warns for exact selectors
             RuleGroup::Removed { .. } => false,
         })
     }
@@ -80,6 +91,8 @@ impl FromStr for RuleSelector {
         Rule::from_str(value).map(Self::Rule).map_err(|_| {
             if value == ALL_GROUP || value == DEFAULT_GROUP || RuleCategory::from_str(value).is_ok()
             {
+                // The common mistake is forgetting the `category:` prefix,
+                // so detect a bare category name and suggest the fix.
                 SelectorParseError::missing_category_prefix(value)
             } else {
                 SelectorParseError::unknown_rule(value)
@@ -88,6 +101,8 @@ impl FromStr for RuleSelector {
     }
 }
 
+/// Deserialize a selector from its string form, reusing [`FromStr`] so the
+/// `[tool.djangofmt.lint]` config and the CLI accept exactly the same grammar.
 impl<'de> serde::Deserialize<'de> for RuleSelector {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
@@ -189,6 +204,8 @@ mod tests {
         );
     }
 
+    /// `all_rules` is total: an exact selector denotes exactly its rule,
+    /// regardless of lifecycle. This is what docs/`--explain` output relies on.
     #[test]
     fn exact_selector_denotes_its_rule() {
         let stable = RuleSelector::Rule(Rule::InvalidAttrValue);
@@ -202,6 +219,7 @@ mod tests {
             vec![Rule::InvalidAttrValue]
         );
 
+        // A preview rule is still denoted by `all_rules`, but only *runs* under preview.
         let preview = RuleSelector::Rule(Rule::DjangoUrlPattern);
         assert_eq!(
             preview.all_rules().collect::<Vec<_>>(),
@@ -214,11 +232,16 @@ mod tests {
         );
     }
 
+    /// Group selectors are not exact, so lifecycle filtering applies: preview
+    /// rules only surface under preview, deprecated rules never (require explicit
+    /// selection).
     #[test]
     fn group_selector_gates_preview() {
         let all = RuleSelector::All;
         assert!(!all.is_exact());
+        // Denotation ignores lifecycle…
         assert!(all.all_rules().any(|rule| rule == Rule::DjangoUrlPattern));
+        // …but a non-preview run excludes the preview rule.
         assert!(!all.rules(false).any(|rule| rule == Rule::DjangoUrlPattern));
         assert!(all.rules(true).any(|rule| rule == Rule::DjangoUrlPattern));
     }

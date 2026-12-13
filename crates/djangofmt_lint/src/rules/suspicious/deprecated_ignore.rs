@@ -33,6 +33,7 @@ use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 #[derive(Debug, PartialEq, Eq, ViolationMetadata)]
 #[violation_metadata(stable_since = "1.0.0")]
 pub struct DeprecatedIgnore {
+    /// Whether the directive sits in an HTML comment, the spelling also rendered to the client.
     pub in_html: bool,
     pub scope: Scope,
     pub unfixable: Option<Unfixable>,
@@ -40,8 +41,12 @@ pub struct DeprecatedIgnore {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
+    /// The next node, spelled `ignore[format]`.
     Node,
+    /// The whole file, spelled `file-ignore[format]`.
     File,
+    /// A whole file that does not parse,
+    /// spelled `file-ignore[invalid-syntax]` so it gets formatted once it parses.
     Quarantine,
 }
 
@@ -118,6 +123,8 @@ impl Violation for DeprecatedIgnore {
 }
 
 fn reason(body: &str) -> &str {
+    // The keyword is the only `ignore` the body can spell, so the first match is the right one.
+    // HTML comments may pad the reason with dashes, and a `:` may introduce it.
     body.find(IGNORE).map_or("", |keyword| {
         body[keyword + IGNORE.len()..]
             .trim_matches(|c: char| c.is_whitespace() || c == '-')
@@ -147,6 +154,7 @@ fn report(checker: &Checker<'_>, comment: &str, comment_body: &str, in_html: boo
     }
 }
 
+/// What the directive opts out: leading the file, it is the formatter's legacy whole-file opt-out.
 fn scope(checker: &Checker<'_>, comment: &str) -> Scope {
     let before = &checker.context().source()[..checker.source_offset(comment)];
     if !strip_bom(before).is_empty() {

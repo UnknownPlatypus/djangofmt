@@ -33,6 +33,8 @@ mod allocator {
         &b"dirty_decay_ms:-1,muzzy_decay_ms:-1,tcache_gc_incr_bytes:1099511627776\0"[0];
 }
 
+/// Directives no corpus template carries: the bare *formatter* one, which the linter must
+/// leave free, and a bracketed lint code list, which it must resolve to a guarded node.
 pub const FORMATTER_DIRECTIVE: &str = "{# djangofmt:ignore #}";
 pub const LINT_DIRECTIVE: &str = "{# djangofmt: ignore[empty-attr-value] #}";
 

@@ -1,3 +1,6 @@
+//! Generate the enumerated attribute tables at `crates/djangofmt_lint/src/html_spec/generated.rs`
+//! from markuplint's HTML spec, downloaded into `target/html-spec/` by `just html-spec`.
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
@@ -177,6 +180,8 @@ fn keywords(attr: &Value) -> Result<Option<Vec<&str>>> {
         .map(|value| value.as_str().context("enum value is not a string"))
         .collect::<Result<Vec<_>>>()?;
     values.sort_by_key(|value| value.to_ascii_lowercase());
+    // The lint matches keywords untrimmed and ASCII case-insensitively,
+    // which a case-sensitive enum only agrees with when it lists every case, like `<ol type>`.
     ensure!(
         ty["disallowToSurroundBySpaces"].as_bool() != Some(false),
         "{values:?} allows surrounding spaces"

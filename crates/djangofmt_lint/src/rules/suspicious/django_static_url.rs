@@ -66,10 +66,12 @@ fn starts_with_static_path(value: &str) -> bool {
     let Some(after) = rest.strip_prefix("static") else {
         return false;
     };
+    // Require the segment boundary so we don't flag e.g. `staticpages/`.
     matches!(after.as_bytes().first(), Some(b'/'))
 }
 
 pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>, element: &Element<'_>) {
+    // `{% static %}` is a Django tag; Jinja templates have no equivalent to suggest.
     if !checker.is_django() || !is_asset_tag(element.tag_name) {
         return;
     }
@@ -90,6 +92,8 @@ pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>, element: &Elemen
         return;
     };
 
+    // `srcset` is a comma-separated candidate list; every other attribute
+    // holds a single URL.
     if *canonical == "srcset" {
         for url in srcset_candidates(value_str) {
             report_static_path(checker, url, canonical);

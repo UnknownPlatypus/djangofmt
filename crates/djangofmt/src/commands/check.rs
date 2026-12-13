@@ -67,10 +67,13 @@ impl CheckConfig {
 }
 
 pub(crate) struct CheckResult {
+    /// Relativized path, or `-` for stdin.
     display_path: String,
+    /// Diagnostics still present after any fixes were applied.
     file_diagnostics: FileDiagnostics,
     applied_count: usize,
     fixes_by_rule: FxHashMap<&'static str, RuleFixSummary>,
+    /// Whether the file was skipped via `file-ignore[invalid-syntax]`.
     skipped: bool,
 }
 
@@ -109,7 +112,9 @@ pub(crate) struct CheckRun {
     config: CheckConfig,
     settings: Settings,
     per_file_ignores: Option<PerFileIgnores>,
+    /// Same custom blocks as `format`, so both commands lint/format the same AST.
     pub(crate) custom_blocks: Vec<String>,
+    /// One value carries both "should we fix" and "how far", so they can't disagree.
     pub(crate) fix: Option<Applicability>,
 }
 
@@ -139,6 +144,7 @@ impl CheckRun {
             pyproject.custom_blocks.clone(),
         )
         .unwrap_or_default();
+        // The parser only pairs `custom-blocks`, so an entry missing there would silently do nothing.
         if let Some(tag) = settings
             .endblock_label
             .custom_blocks
@@ -191,6 +197,7 @@ impl CheckRun {
             print_show_fixes(results, totals.applied);
         }
 
+        // I/O, parse and panic errors take precedence over lint violations in the exit code.
         if nb_errors > 0 {
             return ExitStatus::Error;
         }
@@ -305,6 +312,8 @@ fn print_summary(totals: &Totals, config: &CheckConfig, parse_errors: usize) {
         return;
     }
 
+    // With `--unsafe-fixes` set (but no `--fix`), unsafe fixes count toward
+    // what `--fix` would apply; without it they are reported as hidden.
     let fixable_with_fix = safe_fixable
         + if config.unsafe_fixes {
             unsafe_fixable
@@ -405,6 +414,8 @@ pub(crate) fn check_source(
 
     let outcome = lint_text(&text, settings, profile.into(), custom_blocks, fix, path);
 
+    // `--fix` on stdin always echoes the source (fixed, unchanged or even unparsable)
+    // so editors piping it back never end up with an empty buffer.
     if matches!(source, Source::Stdin(_)) && fix.is_some() {
         let echoed = outcome
             .as_ref()
@@ -556,6 +567,7 @@ mod tests {
     #[test]
     #[traced_test]
     fn summary_apply_to_disk_ignores_fixable_counts() {
+        // Under `--fix`, fixable counts shouldn't leak into the message.
         let totals = Totals {
             diagnostics: 2,
             applied: 3,
@@ -623,6 +635,8 @@ mod tests {
     #[test]
     #[traced_test]
     fn summary_check_with_unsafe_fixes_enabled_combines_counts() {
+        // `--unsafe-fixes` set, but no `--fix`: unsafe fixes are now reportable
+        // as fixable, not hidden.
         let totals = Totals {
             diagnostics: 7,
             safe_fixable: 2,

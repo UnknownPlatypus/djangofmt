@@ -1,3 +1,5 @@
+//! Bitset of enabled lint rules: one bit per `Rule`, membership is a branchless bit test.
+
 use std::fmt::{Debug, Formatter};
 use strum::EnumCount as _;
 
@@ -139,8 +141,10 @@ impl Iterator for RuleSetIterator {
                 self.word = self.set.0[self.word_index];
             }
             let bit = self.word.trailing_zeros();
+            // Clear the lowest set bit.
             self.word &= self.word - 1;
             let global_index = self.word_index * RuleSet::SLICE_BITS as usize + bit as usize;
+            // A bit with no matching `Rule` (e.g. padding in the final word) is skipped rather than ending iteration.
             #[expect(
                 clippy::cast_possible_truncation,
                 reason = "rule indices stay well below u16::MAX"

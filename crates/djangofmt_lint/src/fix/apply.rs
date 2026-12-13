@@ -1,3 +1,10 @@
+//! Fix applier and re-lint loop.
+//!
+//! [`apply_fixes`] runs a single forward pass over the source, applying
+//! non-overlapping, non-isolation-conflicted fixes from the supplied
+//! diagnostic list. [`lint_fix`] drives the multi-pass cascade (parse,
+//! lint, apply, re-parse) up to [`MAX_FIX_ITERATIONS`].
+
 use std::borrow::Cow;
 use std::path::Path;
 
@@ -74,6 +81,7 @@ pub fn apply_fixes(
             continue;
         }
 
+        // Strict `<` so adjacent insertions at the same offset can both apply.
         if first.start() < last_pos {
             continue;
         }
@@ -167,6 +175,7 @@ pub fn lint_fix(
     })
 }
 
+/// [`lint_fix`] with the lint step passed in, so tests can feed it fixes no rule makes.
 fn fix_loop(
     source: &str,
     profile: markup_fmt::Language,
@@ -194,6 +203,7 @@ fn fix_loop(
         if iterations == 0 {
             quarantined = input.quarantined();
         } else if !quarantined && let Some(error) = input.syntax_error {
+            // A file that parsed on the first pass and no longer does was broken by a fix.
             return Err(FixerError::SyntaxRegression {
                 iteration: iterations,
                 error,
@@ -395,10 +405,12 @@ mod tests {
 
     #[test]
     fn lint_fix_reports_a_fix_that_breaks_the_syntax() {
+        // The second source leads with a comment that would quarantine the broken output.
         for source in [
             "<p></p>",
             "{# djangofmt: file-ignore[invalid-syntax] #}\n<p></p>",
         ] {
+            // `<p id=></p>` does not parse.
             let fix = Fix::safe_edit(Edit::insertion(" id=", source.len() - "></p>".len()));
             let result = fix_loop(
                 source,

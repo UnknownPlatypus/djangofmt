@@ -23,6 +23,7 @@ fn django_lower_bound(requirement: &str) -> Option<DjangoVersion> {
     if let Some(after_bracket) = rest.strip_prefix('[') {
         rest = after_bracket.split_once(']')?.1.trim_start();
     }
+    // Drop the environment marker, then refuse URL requirements (`django @ git+...`).
     let specifiers = rest
         .split_once(';')
         .map_or(rest, |(before, _)| before)
@@ -39,6 +40,7 @@ fn django_lower_bound(requirement: &str) -> Option<DjangoVersion> {
         .min()
 }
 
+/// Lower bound of a single PEP 440 specifier. Upper bounds and exclusions bound nothing.
 fn specifier_lower_bound(specifier: &str) -> Option<DjangoVersion> {
     let specifier = specifier.trim();
     let operator_end = specifier
@@ -58,6 +60,7 @@ fn specifier_lower_bound(specifier: &str) -> Option<DjangoVersion> {
     Some(DjangoVersion::new(major, minor))
 }
 
+/// Digits at the start of a release segment, so `2a1`, `2rc1`, `dev1` and `*` stop early.
 fn leading_number(segment: &str) -> Option<u8> {
     let end = segment
         .find(|c: char| !c.is_ascii_digit())
@@ -86,6 +89,7 @@ mod tests {
     )]
     #[case("Django>=4.2a1", Some(DjangoVersion::new(4, 2)))]
     #[case("django>=4.2.dev1", Some(DjangoVersion::new(4, 2)))]
+    // The smallest release satisfying a strict lower bound is still a 4.2.x.
     #[case("django>4.2", Some(DjangoVersion::new(4, 2)))]
     #[case("django (>=4.2)", Some(DjangoVersion::new(4, 2)))]
     #[case("django>=4.2,!=4.2.1", Some(DjangoVersion::new(4, 2)))]

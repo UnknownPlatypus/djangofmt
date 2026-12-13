@@ -94,6 +94,7 @@ impl Violation for EndblockLabel<'_> {
 }
 
 pub fn check<T>(checker: &Checker<'_>, block: &JinjaBlock<'_, T>, opener_name: &str) {
+    // A Django style guide convention, Jinja has none.
     if !checker.is_django() {
         return;
     }
@@ -124,6 +125,8 @@ pub fn check<T>(checker: &Checker<'_>, block: &JinjaBlock<'_, T>, opener_name: &
         return;
     }
 
+    // Django rejects other arities. Only `partialdef` takes a quoted name, which `bits` keeps
+    // whole at the cost of a `Vec`; the other tags split on whitespace like `dtl::tag_name`.
     let name = if opener_name == "partialdef" {
         match bits(opener.content)[..] {
             [_, name] | [_, name, "inline"] => name,
@@ -144,6 +147,7 @@ pub fn check<T>(checker: &Checker<'_>, block: &JinjaBlock<'_, T>, opener_name: &
             checker.source_span(end_tag),
             Edit::insertion([" ", name].concat(), tag_end),
         ),
+        // A label naming another block is a Django error, left to the author.
         (_, Some(label)) if django_checks_label && label != name => return,
         (false, Some(label)) => (
             LabelViolation::Redundant,

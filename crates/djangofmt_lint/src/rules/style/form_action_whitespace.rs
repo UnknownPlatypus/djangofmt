@@ -52,9 +52,11 @@ impl Violation for FormActionWhitespace {
     }
 }
 
+/// Delimiters whose whitespace-control marker eats the padding on their side.
 const TRIM_OPENINGS: [&str; 3] = ["{%-", "{{-", "{#-"];
 const TRIM_CLOSINGS: [&str; 3] = ["-%}", "-}}", "-#}"];
 
+/// The caller guarantees the attribute belongs to a `<form>`.
 pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>) {
     let NativeAttribute {
         name,

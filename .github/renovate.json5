@@ -10,6 +10,7 @@
   schedule: ["before 4am on Monday"],
   separateMajorMinor: false,
   minimumReleaseAge: "5 days",
+  // Disable lock file maintenance (enabled by `config:best-practices`), it refreshes transitive deps to releases younger than `minimumReleaseAge`.
   lockFileMaintenance: { enabled: false },
   prHourlyLimit: 10,
   enabledManagers: ["github-actions", "cargo", "pep621", "npm", "deno", "custom.regex"],
@@ -17,6 +18,7 @@
     rangeStrategy: "update-lockfile",
   },
   npm: {
+    // Only python/benchmarks uses npm; the deno manager owns playground/package.json.
     managerFilePatterns: ["/^python/.*package\\.json$/"],
   },
   packageRules: [
@@ -28,6 +30,7 @@
       description: "Weekly update of artifact-related GitHub Actions dependencies",
     },
     {
+      // This package rule disables updates for GitHub runners: we'd only pin them to a specific version if there was a deliberate reason to do so
       groupName: "GitHub runners",
       matchManagers: ["github-actions"],
       matchDatasources: ["github-runners"],
@@ -45,6 +48,7 @@
       description: "Pin oxc-miette to 3.0.1, later versions dropped features we rely on",
     },
     {
+      // Bump the toolchain and the MSRV in one PR, so each Rust release's new lints are fixed once.
       groupName: "Rust toolchain and MSRV",
       matchManagers: ["custom.regex"],
       matchDepNames: ["rust", "msrv"],
@@ -56,12 +60,14 @@
       description: "MSRV trails the toolchain by 2 Rust releases: 2 * 6 weeks + the toolchain's 5-day minimumReleaseAge",
     },
     {
+      // A patch MSRV bump only forces users to upgrade, the MSRV moves on new minors with the toolchain.
       matchManagers: ["custom.regex"],
       matchDepNames: ["msrv"],
       matchUpdateTypes: ["patch"],
       enabled: false,
     },
     {
+      // Smoke-test images: only refresh the digest, the tags are chosen for the oldest glibc and pip each wheel must support.
       matchManagers: ["custom.regex"],
       matchDatasources: ["docker"],
       matchUpdateTypes: ["major", "minor", "patch"],
@@ -79,6 +85,8 @@
     },
   ],
   customManagers: [
+    // Annotated `*_VERSION` env vars in workflow files, like `customManagers:githubActionsVersions`,
+    // plus an optional release asset `*_CHECKSUM` on the next line, bumped with the version.
     {
       customType: "regex",
       managerFilePatterns: ["/^\\.github/workflows/.+\\.yml$/"],
@@ -139,6 +147,7 @@
       packageNameTemplate: "g-plane/{{depName}}",
       datasourceTemplate: "github-releases",
     },
+    // cargo-dist version in dist-workspace.toml, tracked from the wheel pinned in pyproject.toml so both bump together.
     {
       customType: "regex",
       managerFilePatterns: ["/(^|/)dist-workspace\\.toml$/"],
@@ -154,6 +163,7 @@
       matchStrings: ["(?<depName>[a-z0-9][a-z0-9./_-]*):(?<currentValue>[A-Za-z0-9][\\w.-]*)@(?<currentDigest>sha256:[a-f0-9]{64})"],
       datasourceTemplate: "docker",
     },
+    // Action pins `dist generate` writes into release.yml, kept at the versions Renovate pins in the workflows.
     {
       customType: "regex",
       managerFilePatterns: ["/(^|/)dist-workspace\\.toml$/"],
@@ -174,5 +184,6 @@
     commitMessageSuffix: "",
     labels: ["dependencies", "security"],
   },
+  // Also source vulnerability alerts from OSV (better crates.io coverage).
   osvVulnerabilityAlerts: true,
 }

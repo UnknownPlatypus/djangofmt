@@ -254,6 +254,7 @@ impl UnsortedTailwindClassesOptions {
 #[derive(Deserialize, Debug)]
 struct PyProject {
     tool: Option<Tool>,
+    /// The PEP 621 table, left untyped because we don't do strong validation and only infer loosely.
     project: Option<toml::Value>,
 }
 
@@ -277,6 +278,7 @@ fn load_options_from_pyproject_toml(content: &str) -> Result<PyprojectSettings> 
         .map_err(|err| Error::Resolve(format!("Failed to parse pyproject.toml: {err}")))?;
     let mut settings = pyproject.tool.and_then(|t| t.djangofmt).unwrap_or_default();
 
+    // Guarded so a miss never runs `get_or_insert_default` and invents an empty lint table.
     if settings
         .lint
         .as_ref()
@@ -436,6 +438,8 @@ mod tests {
     #[case("[tool.djangofmt.lint]\nselect = [\"not-a-real-rule\"]")]
     #[case("[tool.djangofmt.lint.unsorted-tailwind-classes]\nunknown-key = 1")]
     fn test_load_options_errors_on_invalid_toml(#[case] content: &str) {
+        // Invalid config (including unknown lint selectors) must fail fast rather
+        // than silently falling back to defaults.
         load_options_from_pyproject_toml(content).unwrap_err();
     }
 

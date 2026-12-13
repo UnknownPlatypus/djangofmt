@@ -17,6 +17,7 @@ pub mod format_stdin;
 pub(crate) struct ResolvedCommand {
     pub pyproject: PyprojectSettings,
     pub files: Vec<NormalizedPath>,
+    /// Directory of the nearest `pyproject.toml` (or the cwd), anchoring path-relative config.
     pub project_root: NormalizedPath,
 }
 
@@ -39,6 +40,9 @@ pub(crate) fn echo_stdin() -> std::io::Result<()> {
     Ok(())
 }
 
+/// Run a per-file task, converting a panic into a [`CommandError::Panic`] so the run survives it.
+///
+/// `path` is [`None`] for a source with no backing file, such as stdin.
 pub(crate) fn catch_file_panic<T>(
     path: Option<&Path>,
     f: impl FnOnce() -> std::result::Result<T, Box<CommandError>> + UnwindSafe,
@@ -52,6 +56,9 @@ pub(crate) fn catch_file_panic<T>(
 }
 
 /// Log each error as a report, and return the count.
+/// `verb` fills the summary line, e.g. "Couldn't format N files!".
+///
+/// Errors come in the resolved files' sorted order, which rayon keeps.
 pub(crate) fn report_errors(
     errors: Vec<CommandError>,
     verb: &str,

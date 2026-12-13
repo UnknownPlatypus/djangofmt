@@ -186,6 +186,7 @@ indent_size = 3
         let project = Project::new()
             .file(".editorconfig", "[*]\nindent_size = 2")
             .file("child/.editorconfig", "[*]\nindent_size = 8");
+        // Only the nearest file is used, the parent one is not merged in.
         let editorconfig = load_editorconfig(project.join("child"));
         assert_eq!(
             resolve_editorconfig(editorconfig.as_ref(), &project.join("child/x.html")),

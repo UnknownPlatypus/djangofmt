@@ -10,6 +10,7 @@ use crate::registry::{Rule, RuleCategory, RuleGroup};
 ///
 /// Implemented automatically by `#[derive(ViolationMetadata)]`, which captures the struct's `///` doc comment as the rule's explanation
 /// and records the source file and line of the struct definition.
+/// Powers the per-rule documentation generator under `djangofmt_dev`.
 pub trait ViolationMetadata {
     /// The rendered rule documentation, taken verbatim from the violation struct's doc comment.
     fn explain() -> &'static str;
@@ -38,6 +39,8 @@ pub trait Violation: Debug {
     const FIX_AVAILABILITY: FixAvailability = FixAvailability::None;
 
     /// The message to be displayed to the user.
+    ///
+    /// Returns a [`Cow`] so the (common) static-message case never allocates.
     fn message(&self) -> Cow<'static, str>;
 
     /// The static format strings that [`message`](Self::message) could return.

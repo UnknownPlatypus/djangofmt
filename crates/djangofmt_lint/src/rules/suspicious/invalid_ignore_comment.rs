@@ -112,6 +112,7 @@ fn check_comment(context: &LintContext<'_>, comment: &IgnoreComment<'_>) {
         IgnoreDirective::Malformed(error) => {
             remove_comment(IgnoreCommentViolation::Malformed(*error))
         }
+        // A `file-ignore` silences nothing unless it leads the file.
         IgnoreDirective::FileIgnore(_) if comment.scope.is_none() => {
             remove_comment(IgnoreCommentViolation::MisplacedFileIgnore)
         }

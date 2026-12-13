@@ -24,6 +24,8 @@ pub fn format_stdin(cli: &FormatCommand) -> Result<ExitStatus> {
     let discovery_config =
         ResolvedDiscoveryConfig::new(&cli.file_selection, &pyproject, &project_root);
 
+    // If force-exclude matches the (virtual) stdin filename, parrot stdin to
+    // stdout unchanged so editors don't trip on excluded files.
     if let Some(filename) = stdin_filename
         && is_force_excluded(&normalize_path(filename), &discovery_config)?
     {
@@ -78,6 +80,7 @@ fn format_source_code(
 
     let output = formatted.as_deref().unwrap_or(&source);
 
+    // Check mode answers through the exit code only, so nothing is echoed back.
     if !check {
         stdout()
             .lock()

@@ -7,6 +7,9 @@ use smallvec::{SmallVec, smallvec};
 
 use crate::{Checker, LintContext};
 
+/// Returns true if the value contains Jinja/Django template markers.
+///
+/// Values with `{{`, `{%` or `{#` are dynamic and should be skipped by most rules.
 #[inline]
 pub fn contains_interpolation(value: &str) -> bool {
     value.contains("{{") || value.contains("{%") || value.contains("{#")
@@ -33,10 +36,17 @@ pub fn closest_match<'c>(
         .map(|(_, candidate)| candidate)
 }
 
+/// Within a third of the longer spelling,
+/// so a suggestion stays a plausible misspelling rather than a rewrite of every character.
 fn is_typo(distance: usize, longest: usize) -> bool {
     distance <= (longest / 3).max(1) && distance < longest
 }
 
+/// Yields each `srcset` candidate URL.
+///
+/// `srcset` holds a comma-separated list of candidates, each `<url> <descriptor>`
+/// (e.g. `a.png 1x, b.png 2x`); the URL is the first whitespace-delimited token of
+/// each candidate.
 pub fn srcset_candidates(value: &str) -> impl Iterator<Item = &str> {
     value
         .split(',')
@@ -47,6 +57,8 @@ pub fn declares_native_attr(attrs: &[Attribute<'_>], name: &str) -> bool {
     native_attrs(attrs).any(|native| native.name.eq_ignore_ascii_case(name))
 }
 
+/// Returns true if `attrs` may render attributes the source doesn't show: a templated name such as
+/// `{{ attrs }}`, or a tag such as `{% include "attrs.html" %}`, in any `{% if %}` branch too.
 pub fn has_attr_spread(attrs: &[Attribute<'_>]) -> bool {
     attrs.iter().any(|attr| match attr {
         Attribute::Native(native) => contains_interpolation(native.name),
@@ -59,9 +71,14 @@ pub fn has_attr_spread(attrs: &[Attribute<'_>]) -> bool {
     })
 }
 
+/// Yields every native HTML attribute in `attrs`, in source order, descending into each branch
+/// of a Jinja `{% if %}…{% endif %}` block.
+///
+/// Jinja `Tag` items yield nothing; we don't peek inside other tag bodies.
 pub fn native_attrs<'a, 's>(
     attrs: &'a [Attribute<'s>],
 ) -> impl Iterator<Item = &'a NativeAttribute<'s>> {
+    // Attribute lists left to walk, innermost last.
     let mut stack: SmallVec<[slice::Iter<'a, Attribute<'s>>; 4]> = smallvec![attrs.iter()];
     iter::from_fn(move || {
         loop {
@@ -71,6 +88,7 @@ pub fn native_attrs<'a, 's>(
             };
             match attr {
                 Attribute::Native(native) => return Some(native),
+                // Reversed, so that the branches come out in source order.
                 Attribute::JinjaBlock(block) => {
                     stack.extend(block.body.iter().rev().filter_map(|item| match item {
                         JinjaTagOrChildren::Children(children) => Some(children.iter()),
@@ -83,6 +101,8 @@ pub fn native_attrs<'a, 's>(
     })
 }
 
+/// The whole comment around `comment_body`, delimiters included.
+/// An unterminated comment runs to the end of the source.
 pub fn enclosing_comment<'s>(
     context: &LintContext<'s>,
     delimiters: CommentDelimiters,

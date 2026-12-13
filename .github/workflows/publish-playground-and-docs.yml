@@ -1,3 +1,6 @@
+# Builds the playground (Deno + WASM) and the Zensical docs site, then
+# pushes both to the `gh-pages` branch: playground at `/`, docs at `/docs/`.
+# PRs touching `playground/` get a preview at `/pr-preview/pr-<N>/`, removed on close.
 name: "[djangofmt] Publish Playground and Docs"
 
 on:
@@ -34,14 +37,18 @@ on:
 permissions: {}
 
 env:
+  # Fail instead of silently re-resolving when `uv.lock` is out of date.
   UV_LOCKED: 1
   # renovate: datasource=github-release-attachments depName=astral-sh/uv
   UV_VERSION: 0.13.12
-  UV_CHECKSUM: 0bc2e0afabc7791518b20545e54bc5dec8c401b4063ce4b5060133a73210f8ee
+  UV_CHECKSUM: 0bc2e0afabc7791518b20545e54bc5dec8c401b4063ce4b5060133a73210f8ee # x86_64-unknown-linux-gnu
   # renovate: datasource=github-release-attachments depName=wasm-bindgen/wasm-pack
   WASM_PACK_VERSION: v0.15.1
-  WASM_PACK_CHECKSUM: 410101009739b9d01c7d5affaaad6e9c9a24b4cba6791a4805db8e89b9bf7af2
+  WASM_PACK_CHECKSUM: 410101009739b9d01c7d5affaaad6e9c9a24b4cba6791a4805db8e89b9bf7af2 # x86_64-unknown-linux-musl
 
+# Scope the concurrency group per PR so simultaneous PR builds don't cancel each other.
+# `main` deploys (and workflow_dispatch / workflow_call runs) share a single `pages-deploy`
+# group, since GitHub Pages itself only accepts one deploy at a time.
 concurrency:
   group: pages-${{ github.event.pull_request.number || 'deploy' }}
   cancel-in-progress: true
@@ -100,6 +107,7 @@ jobs:
         with:
           version: ${{ env.UV_VERSION }}
           checksum: ${{ env.UV_CHECKSUM }}
+          # Release runs deploy this build, so they must not read a cache PRs can write.
           enable-cache: ${{ github.event_name == 'pull_request' }}
       - name: Regenerate rule docs and synced pages
         run: cargo run --locked -p djangofmt_dev -- generate-all
@@ -129,7 +137,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: write # push to gh-pages
     steps:
       # The deploy action runs git inside a checkout.
       - name: Checkout
@@ -149,7 +157,9 @@ jobs:
         with:
           folder: _site
           branch: gh-pages
+          # PR previews live there; production deploys must not delete them.
           clean-exclude: pr-preview/
+          # PR previews also push here, so rebase instead of force-pushing.
           force: false
 
   preview:
@@ -163,7 +173,7 @@ jobs:
       # Pages caches `index.html` for 10 minutes, so give each push its own URL.
       url: ${{ steps.preview.outputs.preview-url }}?v=${{ github.event.pull_request.head.sha }}
     permissions:
-      contents: write
+      contents: write # push to gh-pages
       pages: read # wait for the Pages build
     steps:
       # The preview action runs git inside a checkout.
@@ -184,6 +194,7 @@ jobs:
           # The default `auto` does nothing on `reopened`.
           action: deploy
           wait-for-pages-deployment: true
+          # The environment URL links the preview, and the ecosystem check's `--edit-last` overwrites a bot comment.
           comment: false
 
   preview-remove:
@@ -191,7 +202,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: write # remove from gh-pages
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1

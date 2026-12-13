@@ -50,6 +50,7 @@ impl Violation for EmptyTagPair {
     }
 }
 
+// Tags whose empty form is legitimate rather than suspicious, aligned with djlint's `H020`.
 const TABLE_AND_LIST_STRUCTURE: &[&str] = &[
     "td", "th", "tr", "li", "dt", "dd", "tbody", "thead", "tfoot", "colgroup", "optgroup",
 ];

@@ -6,7 +6,8 @@
 //!
 //! Every pattern is matched both against the file's basename and against the pattern
 //! normalized to the project root, and `*` crosses `/` (`templates/*.html` also covers
-//! nested files).
+//! nested files). Each of the two families compiles into one `GlobSet`, so match cost does
+//! not grow with the number of patterns.
 
 use globset::{Candidate, Glob, GlobSet, GlobSetBuilder, escape};
 use std::collections::BTreeMap;
@@ -126,16 +127,19 @@ mod tests {
         assert!(!nested.contains(Rule::UseHttps));
         assert!(nested.contains(Rule::InvalidAttrValue));
 
+        // A root-level admin `.jinja` matches both globs: the ignore sets union.
         let admin = rules("/proj/templates/admin/page.jinja");
-        assert!(!admin.contains(Rule::UseHttps));
-        assert!(!admin.contains(Rule::InvalidAttrValue));
+        assert!(!admin.contains(Rule::UseHttps)); // from `*.jinja`
+        assert!(!admin.contains(Rule::InvalidAttrValue)); // from `templates/admin/**`
 
+        // `templates/admin/**` is anchored: the same dir nested under `app/` doesn't match.
         let not_admin = rules("/proj/app/templates/admin/page.html");
         assert!(not_admin.contains(Rule::InvalidAttrValue));
 
         assert_eq!(rules("/proj/index.html"), base);
     }
 
+    /// `*` crosses `/`: `templates/*.html` covers nested files too.
     #[test]
     fn star_crosses_separators() {
         let pfi = ignores(&[("templates/*.html", Rule::UseHttps)]);

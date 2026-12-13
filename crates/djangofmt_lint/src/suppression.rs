@@ -1,3 +1,9 @@
+//! Diagnostic suppression via `{# djangofmt: ignore[...] #}` comments.
+//!
+//! Some details:
+//! - A directive guards the node that follows it.
+//! - `file-ignore[...]` as the file's first comment covers the whole file.
+//! - Only `{# #}` comments carry directives: HTML comments reach the client.
 use std::ops::Range;
 use std::str::FromStr;
 
@@ -34,11 +40,14 @@ fn has_reason(body: &str) -> bool {
 
 #[derive(Debug)]
 pub struct IgnoreComment<'s> {
+    /// The whole comment, delimiters included: what a diagnostic points at and a fix deletes.
     pub raw: &'s str,
     body: &'s str,
     pub directive: IgnoreDirective<'s>,
     pub scope: Option<IgnoreScope>,
     pub matched: RuleSet,
+    /// Byte ranges the directive guards: the whole file for a leading `file-ignore[...]`,
+    /// the next node for an `ignore[...]`, nothing when it has no target.
     guarded_ranges: SmallVec<[Range<usize>; 2]>,
 }
 
@@ -105,6 +114,9 @@ fn collect_ignore_comments<'s>(
         .collect()
 }
 
+/// Record on each comment the rules of the diagnostics it silences. Dropping them waits for
+/// [`drop_ignored_diagnostics`], once `unused-ignore-code` has reported from these records.
+/// A diagnostic counts for the first comment covering it, so a repeated code is unused.
 fn record_matches(context: &LintContext<'_>, comments: &mut [IgnoreComment<'_>]) {
     for diagnostic in context.diagnostics().iter() {
         if let Ok(rule) = Rule::from_str(diagnostic.code)
@@ -115,6 +127,8 @@ fn record_matches(context: &LintContext<'_>, comments: &mut [IgnoreComment<'_>])
     }
 }
 
+/// Drop from `context` the diagnostics the comments silence, those of the rules on the
+/// comments themselves included.
 fn drop_ignored_diagnostics(context: &LintContext<'_>, comments: &[IgnoreComment<'_>]) {
     if comments.is_empty() {
         return;
@@ -130,6 +144,7 @@ fn siblings_after<'n, 's>(
     let start = |node: &Node<'_>| context.source_offset(node.raw);
     let end = |node: &Node<'_>| context.source_end(node.raw);
     loop {
+        // Siblings are ordered and disjoint: the container is the first one ending past `offset`.
         let index = nodes.partition_point(|node| end(node) <= offset);
         let node = nodes.get(index).filter(|node| start(node) <= offset)?;
         if matches!(node.kind, NodeKind::JinjaComment(_)) {
@@ -144,12 +159,15 @@ fn siblings_after<'n, 's>(
     }
 }
 
+/// What the comment at `offset` guards: the first node after it and the HTML comments in between,
+/// minus that node's children other than text and HTML comments, which can hold no ignore comment.
 fn target_own_ranges(
     root: &Root<'_>,
     offset: usize,
     context: &LintContext<'_>,
 ) -> SmallVec<[Range<usize>; 2]> {
     let mut ranges = SmallVec::new();
+    // At attribute position the comment is no node, so it has no siblings and guards nothing.
     let Some(siblings) = siblings_after(&root.children, offset, context) else {
         return ranges;
     };
@@ -204,6 +222,7 @@ fn child_slices<'n, 's>(node: &'n Node<'s>) -> impl Iterator<Item = &'n [Node<'s
         }))
 }
 
+/// Whitespace between an ignore comment and its target does not displace the target.
 fn is_whitespace_text(node: &Node<'_>) -> bool {
     matches!(node.kind, NodeKind::Text(_)) && node.raw.trim().is_empty()
 }
@@ -219,6 +238,7 @@ mod tests {
     #[case::reason("djangofmt: ignore[a]: free-text reason", true)]
     #[case::none(" djangofmt: ignore[a] ", false)]
     #[case::whitespace_control("- djangofmt: ignore[a] -", false)]
+    // Only a hyphen glued to `#}` is whitespace control; spaced out it is free text.
     #[case::spaced_hyphen(" djangofmt: ignore[a] - ", true)]
     fn a_reason_follows_the_code_list(#[case] body: &str, #[case] expected: bool) {
         assert_eq!(has_reason(body), expected);
@@ -234,6 +254,7 @@ mod tests {
             ),
             Vec::<&str>::new()
         );
+        // Below the file's top it covers nothing, and is reported as misplaced.
         assert_eq!(
             codes(
                 "<p>hi</p>\n{# djangofmt: file-ignore[invalid-attr-value] #}\n<form method=\"yes\"></form>"
@@ -242,6 +263,8 @@ mod tests {
         );
     }
 
+    /// Django reads the tags inside a `<script>` body and an HTML comment,
+    /// where no ignore comment can bind, so the enclosing node's ignore covers them.
     #[test]
     fn node_ignore_covers_the_text_and_comments_inside_it() {
         assert_eq!(
@@ -281,6 +304,7 @@ mod tests {
         );
     }
 
+    /// Of two comments silencing the same diagnostic, the second is the unused one.
     #[test]
     fn a_diagnostic_counts_for_its_first_comment_only() {
         assert_eq!(
@@ -291,6 +315,7 @@ mod tests {
         );
     }
 
+    /// `<form method="yes">` trips `invalid-attr-value`, `id=""` trips `empty-attr-value`.
     fn codes(source: &str) -> Vec<&'static str> {
         diagnostics(source)
             .iter()
@@ -330,6 +355,8 @@ mod tests {
             codes("{# djangofmt: ignore[invalid-attr-value] #}\n<form method=\"yes\"></form>"),
             Vec::<&str>::new()
         );
+        // A non-matching code, an ignore comment placed after the node, and a later
+        // sibling all keep their diagnostic; the first two comments are unused on top.
         assert_eq!(
             codes("{# djangofmt: ignore[empty-attr-value] #}\n<form method=\"yes\"></form>"),
             ["unused-ignore-code", "invalid-attr-value"]
@@ -354,6 +381,7 @@ mod tests {
             );
             assert!(!codes(&source).contains(&"invalid-attr-value"), "{filler}");
         }
+        // Text is a node of its own, so it takes the guard instead.
         assert_eq!(
             codes(
                 "{# djangofmt: ignore[invalid-attr-value] #}\nLegacy: <form method=\"yes\"></form>"
@@ -386,12 +414,14 @@ mod tests {
 
     #[test]
     fn ignore_guards_the_node_but_not_its_children() {
+        // The comment guards the `<div>` tags, not the `<span>` nested inside them.
         assert_eq!(
             messages(
                 "{# djangofmt: ignore[empty-attr-value] #}\n<div id=\"\"><span class=\"\">x</span></div>"
             ),
             ["Empty `class` attribute"]
         );
+        // Likewise a block guards its own tags but not its body.
         assert_eq!(
             codes(
                 "{# djangofmt: ignore[untrimmed-blocktranslate] #}\n{% blocktranslate %}x{% endblocktranslate %}"
@@ -422,6 +452,7 @@ mod tests {
         );
     }
 
+    /// An attribute-position comment is indexed by the parser but is no node, so it has no target.
     #[test]
     fn attribute_position_comments_never_suppress() {
         assert_eq!(

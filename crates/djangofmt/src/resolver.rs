@@ -97,6 +97,8 @@ impl ResolvedDiscoveryConfig {
     }
 }
 
+/// Include or exclude patterns: every pattern anchored at the project root, and
+/// separator-free patterns also added bare so they match any basename (or, since `*` crosses `/`, any path for globs like `*.html`).
 struct PathMatcher {
     set: GlobSet,
 }
@@ -133,6 +135,8 @@ impl PathMatcher {
         self.set.is_match(path) || path.file_name().is_some_and(|name| self.set.is_match(name))
     }
 
+    /// Whether `path` or any ancestor up to `project_root` matches. The walk prunes excluded
+    /// directories, but explicitly-passed paths never reach it, so they check parents here.
     fn matches_ancestor(&self, path: &NormalizedPath, project_root: &NormalizedPath) -> bool {
         for ancestor in path.ancestors() {
             if self.is_match_or_basename(ancestor) {
@@ -215,6 +219,8 @@ pub fn resolve_files(
                     debug!("Excluded: {}", entry.path().display());
                     return false;
                 }
+                // Directories descend; everything else (symlinks included) is a
+                // file candidate and must match the include set.
                 entry.file_type().is_none_or(|ft| ft.is_dir()) || include.is_match(entry.path())
             });
 
@@ -224,6 +230,8 @@ pub fn resolve_files(
         files.extend(state.finish().into_iter().map(crate::fs::normalize_path));
     }
 
+    // Byte order: `PathBuf::cmp` compares component-wise, a measurable cost before rayon starts.
+    // Every path here is normalized, so byte equality is path equality and dedup can share the key.
     files.sort_unstable_by(|a, b| a.as_os_str().cmp(b.as_os_str()));
     files.dedup_by(|a, b| a.as_os_str() == b.as_os_str());
 
@@ -274,6 +282,7 @@ struct FileVisitor<'s> {
 impl ignore::ParallelVisitor for FileVisitor<'_> {
     fn visit(&mut self, entry: Result<ignore::DirEntry, ignore::Error>) -> ignore::WalkState {
         match entry {
+            // `filter_entry` already matched non-directories against the include set.
             Ok(entry) if entry.file_type().is_some_and(|ft| !ft.is_dir()) => {
                 debug!("Discovered: {}", entry.path().display());
                 self.local_files.push(entry.into_path());
@@ -315,6 +324,7 @@ mod tests {
         PyprojectSettings::default()
     }
 
+    /// Config for the merge-precedence tests, which never discover files so we pass a dummy anchor.
     fn resolved(cli: &FileSelectionArgs, pyproject: &PyprojectSettings) -> ResolvedDiscoveryConfig {
         ResolvedDiscoveryConfig::new(cli, pyproject, Path::new("."))
     }
@@ -533,6 +543,8 @@ mod tests {
         result.unwrap_err();
     }
 
+    /// Worked example of the `include` glob semantics: path patterns anchor at the
+    /// project root and `*` crosses `/`, while a bare pattern matches at any depth.
     #[test]
     fn resolve_files_include_glob_semantics() {
         let dir = tempdir().unwrap();
@@ -566,6 +578,7 @@ mod tests {
             found
         };
 
+        // Bare pattern: matches at any depth since `*` crosses `/`.
         assert_eq!(
             matched("*.html"),
             [
@@ -576,7 +589,10 @@ mod tests {
                 "templates/rnested.html"
             ]
         );
+        // Includes match the full path only, so a bare pattern that pins a
+        // leading literal is effectively anchored at the root.
         assert_eq!(matched("r*.html"), ["root.html"]);
+        // Path pattern: anchored at the root, and `*` crosses `/` so nested files match too.
         assert_eq!(
             matched("templates/*.html"),
             [
@@ -621,11 +637,14 @@ mod tests {
             found
         };
 
+        // Bare pattern: matches the name at any depth, directories included.
         assert_eq!(kept("sub"), ["other/page.html", "root.html"]);
+        // A trailing slash makes it a path pattern anchored at the root.
         assert_eq!(
             kept("sub/"),
             ["other/page.html", "other/sub/page.html", "root.html"]
         );
+        // Path pattern: anchored at the root, and `*` crosses `/` so nested files match too.
         assert_eq!(
             kept("sub/*.html"),
             ["other/page.html", "other/sub/page.html", "root.html"]
@@ -636,6 +655,9 @@ mod tests {
         );
     }
 
+    /// The walk and explicitly-passed paths share one matcher, so a pattern must not
+    /// select differently depending on how the file was reached: patterns anchor at the
+    /// project root even when the walk starts deeper.
     #[test]
     fn resolve_files_exclude_agrees_across_walk_and_explicit_paths() {
         let dir = tempdir().unwrap();
@@ -662,6 +684,7 @@ mod tests {
         );
     }
 
+    /// `!` is not negation: the pattern is a literal glob that matches nothing.
     #[test]
     fn resolve_files_negated_exclude_pattern_is_literal() {
         let dir = tempdir().unwrap();
@@ -763,6 +786,7 @@ mod tests {
 
     #[test]
     fn resolve_files_force_exclude_outside_project_root() {
+        // Outside the root, root-anchored patterns can't apply but name ones still do.
         let root = tempdir().unwrap();
         let outside = tempdir().unwrap();
         create_file(outside.path(), ".venv/a.html");
@@ -820,6 +844,8 @@ mod tests {
         assert_eq!(files.len(), 2);
     }
 
+    /// Symlinked directories are not followed, while symlinked files are
+    /// discovered under their own (lexical) path.
     #[cfg(unix)]
     #[test]
     fn resolve_files_symlinks() {

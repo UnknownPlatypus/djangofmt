@@ -23,9 +23,10 @@ permissions:
 env:
   # renovate: datasource=github-release-attachments depName=astral-sh/uv
   UV_VERSION: 0.13.12
-  UV_CHECKSUM: 33566e9a9736a658745e843cae59e9d749c46b370ec1a96394a1bbae4cfc64bc
+  UV_CHECKSUM: 33566e9a9736a658745e843cae59e9d749c46b370ec1a96394a1bbae4cfc64bc # aarch64-unknown-linux-gnu
 
 concurrency:
+  # A new push supersedes a PR's run, but every main commit keeps its baseline run.
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 

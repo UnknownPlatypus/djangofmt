@@ -39,6 +39,7 @@ fn run_parse_error_test(path: &path::Path, input: &str) -> String {
         SelfClosing::default(),
         false,
     );
+    // Use just the filename for display to avoid absolute paths in snapshots
     let display_path = path.file_name().unwrap_or_default().to_string_lossy();
 
     match format_str(input, &display_path, &options, Profile::Django) {

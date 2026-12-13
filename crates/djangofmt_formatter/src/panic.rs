@@ -1,4 +1,5 @@
 //! Run a closure and turn its panic into an error value, keeping the default hook from printing.
+//! The formatter needs this to survive a panic in an embedded formatter; the CLI reuses it per file.
 #![expect(
     clippy::disallowed_methods,
     reason = "this module is the only panic boundary"
@@ -67,6 +68,7 @@ thread_local! {
     };
 }
 
+/// Install the global hook once; threads outside a [`catch_unwind`] call keep the default one.
 fn install_hook() {
     static ONCE: OnceLock<()> = OnceLock::new();
     ONCE.get_or_init(|| {

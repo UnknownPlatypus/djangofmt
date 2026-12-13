@@ -1,3 +1,13 @@
+//! `#[derive_message_formats]` attribute macro.
+//!
+//! Applied to a `Violation::message` impl, this parses the last expression of
+//! the function body and extracts every static `"…".into()` / `format!("…").into()`
+//! literal it could return, then emits a sibling `message_formats()` method
+//! returning those literals as `&'static [&'static str]`.
+//!
+//! Powers the Message column of the rules table by giving the docs generator
+//! a static view of each rule's user-facing message template.
+
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote, quote_spanned};
 use syn::spanned::Spanned;

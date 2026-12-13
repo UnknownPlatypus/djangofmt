@@ -1,3 +1,6 @@
+//! Formats the input twice under each profile and panics on any panic inside
+//! `markup_fmt`, non-idempotent output, or output that no longer parses.
+
 #![no_main]
 
 use std::sync::LazyLock;
@@ -23,6 +26,7 @@ fn do_fuzz_profile(code: &str, profile: Profile) -> Corpus {
         Ok(Some(formatted)) => formatted,
         Ok(None) => return Corpus::Reject,
         Err(err) => {
+            // Exercise the diagnostic path, it does offset arithmetic on the error location.
             let _diagnostic = ParseError::new("<source>", code.to_string(), &err);
             return Corpus::Reject;
         }
@@ -36,6 +40,7 @@ fn do_fuzz_profile(code: &str, profile: Profile) -> Corpus {
                 "profile: {profile:?}, input: {code:?}"
             );
         }
+        // Formatting can hoist an ignore directive to the start, turning the second pass into a skip.
         Ok(None) => return Corpus::Reject,
         Err(err) => panic!(
             "formatted output no longer parses:\nprofile: {profile:?}\ninput: {code:?}\nformatted: {formatted:?}\nerror: {err:?}"
@@ -44,6 +49,8 @@ fn do_fuzz_profile(code: &str, profile: Profile) -> Corpus {
     Corpus::Keep
 }
 
+/// HTML recovery passes non-whitespace control characters through, causing unstable wrapping.
+/// Kept narrow so fuzzing can still find formatting bugs.
 fn trips_known_markup_fmt_instability(code: &str) -> bool {
     code.chars()
         .any(|c| c.is_control() && !c.is_ascii_whitespace())
@@ -58,6 +65,7 @@ fn do_fuzz(case: &[u8]) -> Corpus {
         return Corpus::Reject;
     }
 
+    // Both profiles share the seed corpus: fixtures are plain templates, not profile-tagged.
     let django = do_fuzz_profile(code, Profile::Django);
     let jinja = do_fuzz_profile(code, Profile::Jinja);
     if matches!(django, Corpus::Keep) || matches!(jinja, Corpus::Keep) {

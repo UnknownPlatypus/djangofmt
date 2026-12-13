@@ -48,6 +48,7 @@ impl Violation for DuplicateAttr<'_> {
 }
 
 pub fn check(checker: &Checker<'_>, element: &Element<'_>) {
+    // Fast path: a lone attribute collides with nothing, unless it is a block holding several.
     if element.attrs.len() < 2 && !matches!(element.attrs.first(), Some(Attribute::JinjaBlock(_))) {
         return;
     }
@@ -63,6 +64,8 @@ pub fn check(checker: &Checker<'_>, element: &Element<'_>) {
     );
 }
 
+/// Scope 0 is the element itself; every branch of a Jinja block gets its own id, so an attribute
+/// collides with the element's own attributes and with its branch, never with a sibling branch.
 const ELEMENT_SCOPE: usize = 0;
 
 fn visit<'s>(

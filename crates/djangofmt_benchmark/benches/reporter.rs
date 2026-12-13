@@ -1,3 +1,6 @@
+//! Diagnostic rendering: the `miette` path the linter benches stop before, and
+//! the dominant cost of `djangofmt check` on a dirty codebase.
+
 use djangofmt_benchmark::{profile, warmup};
 use djangofmt_corpus::{
     DJANGO_TEMPLATE_DEEPLY_NESTED, DJANGO_TEMPLATE_LARGE, JINJA_TEMPLATE_LARGE, Template,
@@ -31,6 +34,8 @@ fn render(bencher: divan::Bencher, template: &'static Template) {
     assert!(!diagnostics.is_empty(), "{} tripped no rule", template.name);
     let file_diagnostics = FileDiagnostics::new(template.name, template.code, diagnostics);
 
+    // Pinned to what an interactive `check` renders, so the terminal the
+    // benchmark happens to run in can't change the result.
     let handler = graphical_handler(GraphicalTheme::unicode()).with_width(120);
 
     let run = || {

@@ -8,6 +8,7 @@ use crate::registry::{Rule, RuleCategory};
 use crate::rules::helpers::{closest_match, contains_interpolation};
 use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 
+/// The most keywords the help lists, so it stays under a dozen words.
 const MAX_LISTED_KEYWORDS: usize = 8;
 
 /// ## What it does
@@ -86,6 +87,7 @@ pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>, element: &Elemen
     }
 }
 
+/// Out of line so the common non-keyword attribute path needs no stack frame.
 #[inline(never)]
 fn check_value(checker: &Checker<'_>, name: &str, value: &str, keywords: &'static [&'static str]) {
     if !is_keyword(keywords, value) {

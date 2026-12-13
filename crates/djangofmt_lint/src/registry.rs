@@ -8,6 +8,8 @@ use crate::violation::{Violation, ViolationMetadata};
 /// Lifecycle status for a lint rule, supplied via
 /// `#[violation_metadata(stable_since = "…")]` (or `preview_since` /
 /// `deprecated_since` / `removed_since`).
+///
+/// Powers the status badge in the generated docs and gates whether a rule runs by default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RuleGroup {
     /// Stable since the given djangofmt version.
@@ -119,6 +121,7 @@ define_rules {
             }
 
             /// Returns the rule's documentation.
+            /// Captured by `#[derive(ViolationMetadata)]`.
             #[must_use]
             pub fn explanation(&self) -> &'static str {
                 match self {
@@ -127,6 +130,7 @@ define_rules {
             }
 
             /// Returns the rule's static message format strings.
+            /// Powers the Message column of the generated rules table.
             #[must_use]
             pub fn message_formats(&self) -> &'static [&'static str] {
                 match self {
@@ -230,6 +234,7 @@ define_rules! {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LintSource {
     Ast,
+    /// The ignore comments, once the other passes have reported what they may silence.
     Ignore,
 }
 

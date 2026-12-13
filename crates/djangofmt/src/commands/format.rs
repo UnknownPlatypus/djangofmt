@@ -81,6 +81,7 @@ struct FormatContext<'a> {
     args: &'a FormatCommand,
     pyproject: &'a PyprojectSettings,
     editorconfig: Option<&'a EditorConfig>,
+    /// Built once when `.editorconfig` can't vary per file (no config, or only `[*]`).
     config: Option<FormatterConfig>,
 }
 
@@ -120,6 +121,7 @@ impl<'a> FormatContext<'a> {
     }
 }
 
+/// Warn here, once per run, rather than in [`formatter_config_from_args`], which may run per file.
 pub(crate) fn warn_deprecated_options(args: &FormatCommand, pyproject: &PyprojectSettings) {
     if args.preserve_unquoted_attrs
         || args.no_preserve_unquoted_attrs
@@ -159,6 +161,8 @@ pub fn format(args: &FormatCommand) -> Result<ExitStatus> {
 
     let nb_errors = super::report_errors(errors, "format", OutputFormat::Full);
 
+    // In check mode, list what would change instead of writing it.
+    // `resolved.files` is sorted and rayon keeps that order, so the listing is deterministic.
     let mut would_reformat = false;
     if args.check {
         for (path, res) in &results {

@@ -20,6 +20,8 @@ mod generate_rules_table;
 mod generate_settings;
 mod sync_top_level;
 
+/// Workspace root, derived from this crate's manifest dir without `..` segments
+/// so paths joined onto it remain clean for [`djangofmt::fs::relativize_path`].
 fn root_dir() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()

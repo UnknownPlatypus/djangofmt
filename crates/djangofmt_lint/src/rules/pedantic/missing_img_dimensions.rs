@@ -47,6 +47,7 @@ impl Violation for MissingImgDimensions {
     }
 }
 
+/// The caller guarantees `element` is an `<img>`.
 pub fn check(checker: &Checker<'_>, element: &Element<'_>) {
     if (declares_native_attr(&element.attrs, "height")
         && declares_native_attr(&element.attrs, "width"))

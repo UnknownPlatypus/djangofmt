@@ -55,6 +55,10 @@ fn check_invalid() {
     });
 }
 
+/// Snapshots the post-fix source for each `*.invalid.html` fixture that produces a fix.
+///
+/// Safe fixes are snapshot as `{stem}.fixed`;
+/// Unsafe fixes are snapshot as `{stem}.unsafe-fixed`.
 #[test]
 fn fix_snapshot() {
     glob!("**/*.invalid.{html,jinja}", |path| {
@@ -117,6 +121,8 @@ fn every_rule_has_a_fixture_directory() {
 
 const MANIFEST_DIR: &str = env!("CARGO_MANIFEST_DIR");
 
+/// The fixture directory names the rule under test; only that rule runs, so
+/// fixtures and snapshots stay local to it.
 fn settings_for(path: &Path) -> Settings {
     let dir = path
         .parent()
@@ -132,6 +138,8 @@ fn settings_for(path: &Path) -> Settings {
         .parse::<Rule>()
         .unwrap_or_else(|_| panic!("fixture directory `{dir}` does not name a rule"));
     let mut rules = RuleSet::from_rule(rule);
+    // `unused-ignore-code` judges what other rules reported, so its fixtures also run the two
+    // rules their comments list; a comment naming any other rule stands for a non-enabled one.
     for &suppressed in suppressed_rules(rule) {
         rules.insert(suppressed);
     }
@@ -168,6 +176,7 @@ fn custom_blocks() -> Vec<String> {
     vec!["stage".to_owned()]
 }
 
+/// `.jinja` fixtures run under Jinja, the only profile allowing whitespace-control markers.
 fn language_for(path: &Path) -> Language {
     Profile::from_path(path).unwrap_or_default().into()
 }

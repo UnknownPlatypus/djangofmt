@@ -5,6 +5,7 @@ use crate::registry::Rule;
 use crate::rule_selector::{RuleSelector, SelectionWarning};
 use crate::rule_set::RuleSet;
 
+/// Per-rule config is keyed by rule name, since djangofmt has no plugin grouping to key it by.
 pub mod endblock_label {
     /// Settings for [`crate::registry::Rule::EndblockLabel`].
     #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -148,6 +149,7 @@ mod tests {
     use crate::rule_selector::{ALL_GROUP, DEFAULT_GROUP, RuleSelector, SelectionWarning};
     use djangofmt_syntax::ReservedCode;
 
+    /// a bare rule in `select` (specificity 2) beats a `category:` in `ignore` (specificity 1), which beats `category:all` (specificity 0).
     #[test]
     fn specificity_resolution_is_order_independent() {
         let selection = LintConfiguration {
@@ -159,8 +161,10 @@ mod tests {
         let (settings, warnings) = selection.into_settings();
         assert_eq!(warnings, Vec::<SelectionWarning>::new());
 
+        // The whole suspicious category is off...
         assert!(!settings.is_enabled(Rule::JavascriptUrl));
         assert!(!settings.is_enabled(Rule::DuplicateAttr));
+        // ...except use-https, re-enabled by the more specific bare selector.
         assert!(settings.is_enabled(Rule::UseHttps));
         assert!(settings.is_enabled(Rule::InvalidAttrValue));
     }
@@ -179,8 +183,8 @@ mod tests {
     #[test]
     fn default_excludes_preview_and_pedantic_but_all_includes_them() {
         let default = Settings::default();
-        assert!(!default.is_enabled(Rule::DjangoUrlPattern));
-        assert!(!default.is_enabled(Rule::TableHeaderMissingScope));
+        assert!(!default.is_enabled(Rule::DjangoUrlPattern)); // preview rule
+        assert!(!default.is_enabled(Rule::TableHeaderMissingScope)); // pedantic rule
         assert!(default.is_enabled(Rule::InvalidAttrValue));
 
         let all = Settings::all();
@@ -188,6 +192,7 @@ mod tests {
         assert!(all.is_enabled(Rule::TableHeaderMissingScope));
         assert!(all.is_enabled(Rule::InvalidAttrValue));
 
+        // `category:all` is the only way back to every stable rule.
         let select_all = LintConfiguration {
             select: Some(vec![RuleSelector::All]),
             ..LintConfiguration::default()

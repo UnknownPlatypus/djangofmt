@@ -110,6 +110,8 @@ fn record_field(field: &Field, attr: &Attribute) -> syn::Result<TokenStream> {
     })
 }
 
+/// Build a `record_set` call for an `#[option_group]` field, whose type must be `Option<T>` with
+/// `T` deriving `OptionsMetadata`.
 fn record_set(field: &Field) -> syn::Result<TokenStream> {
     let ident = field.ident.as_ref().expect("named field");
     let inner = option_inner_type(&field.ty).ok_or_else(|| {

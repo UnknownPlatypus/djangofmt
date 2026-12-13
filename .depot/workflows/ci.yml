@@ -13,6 +13,7 @@ defaults:
     shell: bash
 
 concurrency:
+  # A rerun of an older commit must not cancel the run of the latest push.
   group: ${{ github.workflow }}-${{ github.run_attempt == 1 && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
@@ -20,13 +21,14 @@ env:
   CARGO_TERM_COLOR: always
   # renovate: datasource=github-release-attachments depName=astral-sh/uv
   UV_VERSION: 0.13.10
-  UV_CHECKSUM: bf65ac1a0af10f92c522d91ac096c7c0a39657647b155577e7836c2cbbb4526c
+  UV_CHECKSUM: bf65ac1a0af10f92c522d91ac096c7c0a39657647b155577e7836c2cbbb4526c # x86_64-unknown-linux-gnu
   # renovate: datasource=github-release-attachments depName=astral-sh/hawk
   HAWK_VERSION: 0.1.18
-  HAWK_CHECKSUM: 84e2b65a8571d0aaa84fe1fea154abdbf88effff64e59a890abfb1d554ad78a1
+  HAWK_CHECKSUM: 84e2b65a8571d0aaa84fe1fea154abdbf88effff64e59a890abfb1d554ad78a1 # x86_64-unknown-linux-gnu
   # renovate: datasource=github-release-attachments depName=sourcefrog/cargo-mutants
   CARGO_MUTANTS_VERSION: v27.1.0
-  CARGO_MUTANTS_CHECKSUM: dfe6dc37d0342c891d2829b5a695aa57c2d0edecef7e7d0399a30cc6e206411e
+  CARGO_MUTANTS_CHECKSUM: dfe6dc37d0342c891d2829b5a695aa57c2d0edecef7e7d0399a30cc6e206411e # x86_64-unknown-linux-gnu
+  # Fail instead of silently re-resolving when `uv.lock` is out of date.
   UV_LOCKED: 1
 
 jobs:
@@ -116,6 +118,7 @@ jobs:
       - name: Run `djangofmt` ecosystem check
         id: ecosystem
         env:
+          # djangofmt was built above, don't rebuild it via project install and maturin
           UV_NO_PROJECT: 1
         run: |
           uv venv --python 3.12
@@ -133,6 +136,7 @@ jobs:
           echo >> ecosystem-result
           uv run ecosystem-check check ./main_djangofmt ./pr_djangofmt --cache-dir ./checkouts --title "\`pr\` vs \`main\` check diff" | tee -a ecosystem-result
           echo >> ecosystem-result
+          # Keep going on failure so the summary, comment and artifacts are still produced.
           validate_status=0
           uv run ecosystem-check validate ./pr_djangofmt --cache-dir ./checkouts --title "\`pr\` parse check" | tee -a ecosystem-result || validate_status=$?
           echo "validate_status=${validate_status}" >> "$GITHUB_OUTPUT"
@@ -155,6 +159,7 @@ jobs:
           if [ "$(wc -c < full-comment.txt)" -gt 65536 ]; then
               {
                 echo "## \`ecosystem-check\` results (partial, see full diff [here](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}))"
+                # Drop the last line: it may be cut mid-way through a multi-byte character
                 head -c 64000 ecosystem-result | head -n -1
                 printf '\n\n> [!CAUTION]\n> **Truncated:** the full output is %s.\n' "$(du -h ecosystem-result | cut -f1)"
               } > full-comment.txt
@@ -276,6 +281,7 @@ jobs:
           toolchain=$(curl --proto '=https' --tlsv1.2 -LsSf \
               "https://raw.githubusercontent.com/astral-sh/hawk/${HAWK_VERSION}/rust-toolchain.toml" \
             | sed -n 's/^channel = "\([0-9]*\.[0-9]*\.[0-9]*\)"$/\1/p')
+          # Only a single X.Y.Z passes, so the fetched file can't pick an arbitrary rustup toolchain.
           [[ $toolchain =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::no X.Y.Z channel in hawk's rust-toolchain.toml"; exit 1; }
           echo "HAWK_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
       - name: Find dead pub items

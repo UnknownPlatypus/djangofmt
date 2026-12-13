@@ -10,6 +10,7 @@ use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 #[derive(Debug, PartialEq, Eq)]
 pub enum TitleViolation {
     Absent,
+    /// A `<title>` element exists but has no visible or templated content.
     Empty,
     NoHead,
 }
@@ -71,6 +72,7 @@ impl Violation for MissingTitle {
     }
 }
 
+/// The caller guarantees `element` is a `<head>`.
 pub fn check(checker: &Checker<'_>, element: &Element<'_>) {
     let status = classify_title(&element.children, &|node| node_title_status(checker, node));
     let Some(kind) = status.violation(TitleViolation::Absent) else {
@@ -83,6 +85,7 @@ pub fn check(checker: &Checker<'_>, element: &Element<'_>) {
     );
 }
 
+/// The caller guarantees `element` is an `<html>`.
 pub fn check_html(checker: &Checker<'_>, element: &Element<'_>) {
     let status = classify_title(&element.children, &|node| {
         root_node_title_status(checker, node)
@@ -98,6 +101,8 @@ pub fn check_html(checker: &Checker<'_>, element: &Element<'_>) {
 }
 
 enum TitleStatus {
+    /// A `<head>`, a template tag that may render one, or a Cotton component that may render
+    /// the title, carries it.
     Deferred,
     Present,
     Empty,
@@ -114,6 +119,8 @@ impl TitleStatus {
         }
     }
 
+    /// The violation to report, or `None` when a titled document was found. Callers pass the
+    /// kind standing for "no `<title>` here", which differs between a `<head>` and an `<html>`.
     const fn violation(self, absent: TitleViolation) -> Option<TitleViolation> {
         match self {
             Self::Deferred | Self::Present => None,
@@ -146,6 +153,8 @@ fn classify_title(
     })
 }
 
+/// Inside a `<head>`, only a `<title>`, or a Cotton component that may render one, carries the
+/// title.
 fn node_title_status(checker: &Checker<'_>, node: &Node<'_>) -> TitleStatus {
     match &node.kind {
         NodeKind::Element(el) if el.tag_name.eq_ignore_ascii_case("title") => {
@@ -170,6 +179,10 @@ fn root_node_title_status(checker: &Checker<'_>, node: &Node<'_>) -> TitleStatus
     }
 }
 
+/// Whether `<title>`'s children carry visible or templated content.
+///
+/// Whitespace-only text is treated as empty; Jinja interpolations, tags, and blocks count as
+/// content because they may expand to text at render time.
 fn title_has_content(children: &[Node<'_>]) -> bool {
     children.iter().any(|node| match &node.kind {
         NodeKind::Text(text) => !text.raw.trim().is_empty(),

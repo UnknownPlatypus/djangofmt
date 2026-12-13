@@ -9,6 +9,8 @@ fn cli() -> Command {
     Command::new(get_cargo_bin("djangofmt"))
 }
 
+/// Like [`assert_cmd_snapshot!`] but redacts the leading directory of `.html` paths
+/// (i.e. the per-run `TempDir` prefix in miette diagnostics).
 macro_rules! assert_cmd_snapshot_tmpdir {
     ($cmd:expr, @$snapshot:literal $(,)?) => {
         insta::with_settings!(
@@ -77,6 +79,7 @@ fn format_directories() {
 
 #[test]
 fn format_infers_jinja_profile_from_extension() {
+    // `verbatim` is only raw for django, so a `.jinja` file gets its content formatted.
     let project = Project::new().file("page.jinja", "{% verbatim %}{{   x   }}{% endverbatim %}\n");
     assert_cmd_snapshot!(cli().arg(project.join("page.jinja")), @"
     success: true
@@ -250,6 +253,8 @@ fn format_stdin_with_filename_html() {
 
 #[test]
 fn format_stdin_pyproject_profile_beats_extension() {
+    // Same precedence as the file path (CLI > pyproject > extension): the configured
+    // django profile wins over `.jinja` and keeps `{% verbatim %}` content raw.
     let project = Project::new().file("pyproject.toml", "[tool.djangofmt]\nprofile = \"django\"\n");
     assert_cmd_snapshot!(
         cli()
@@ -268,6 +273,8 @@ fn format_stdin_pyproject_profile_beats_extension() {
 
 #[test]
 fn format_stdin_with_filename_infers_jinja_profile() {
+    // `verbatim` is not a raw block for jinja, so its content gets formatted — while the
+    // django profile keeps it untouched — proving the profile was inferred from `.jinja`.
     assert_cmd_snapshot!(
         cli()
             .args(["--stdin-filename", "foo.jinja"])
@@ -326,6 +333,7 @@ fn format_stdin_ignore_directive() {
 
 #[test]
 fn format_stdin_parse_error_exits_2() {
+    // A generic parse error has no specific hint: the skip-file one shows instead.
     assert_cmd_snapshot!(
         cli().arg("-").pass_stdin("<div id=></div>"),
         @"
@@ -551,6 +559,7 @@ fn check_fixable_file_with_fix() {
 
 #[test]
 fn check_unsafe_fixes_are_opt_in() {
+    // Nothing is applied without `--fix`, so `--show-fixes` has nothing to list.
     let project = Project::new().file("test.html", "<a href=\"http://example.com\">x</a>\n");
     assert_cmd_snapshot_tmpdir!(
         cli()
@@ -662,6 +671,8 @@ fn check_stdin_force_exclude_parrots_input() {
 
 #[test]
 fn check_passes_file_path_to_path_aware_rules() {
+    // `same-file-partial-include` only fires when the checked file's path reaches the rule:
+    // cover both the report path (`lint_source`) and the fix path (`lint_fix`).
     let project = Project::new().file(
         "app/page.html",
         "{% partialdef nav %}<a>Home</a>{% endpartialdef %}\n{% include \"app/page.html#nav\" %}\n",
@@ -713,6 +724,8 @@ fn check_warns_on_preview_rule_without_preview() {
 
 #[test]
 fn check_gates_version_specific_rules_on_target_version() {
+    // `deprecated-static-library` needs Django >= 2.1 and `redundant-json-script-id` >= 4.1;
+    // without a target version both stay off.
     let project = Project::new().file(
         "test.html",
         "{% load staticfiles %}\n{{ value|json_script:\"\" }}\n",
@@ -781,6 +794,7 @@ fn check_gates_version_specific_rules_on_target_version() {
 
 #[test]
 fn check_fixable_file_with_show_fixes() {
+    // `clean.html` has nothing fixed, so it is left out of the list.
     let project = Project::new().file("clean.html", "<p></p>\n").file(
         "test.html",
         "{% blocktranslate %}Hello{% endblocktranslate %}\n",
@@ -857,6 +871,8 @@ fn check_malformed_file_with_fix_surfaces_parse_error() {
 
 #[test]
 fn check_respects_pyproject_custom_blocks() {
+    // `check` must parse with the same custom blocks as `format`: without them
+    // this unclosed `{% stage %}` is two flat tags and silently passes.
     let project = Project::new()
         .file(
             "pyproject.toml",
@@ -886,6 +902,7 @@ fn check_respects_pyproject_custom_blocks() {
 
 #[test]
 fn check_respects_pyproject_per_file_ignores() {
+    // Same violation in both files: the glob must silence it in `legacy/` only.
     let violation = "<form method=\"put\"></form>\n";
     let project = Project::new()
         .file(
@@ -911,6 +928,8 @@ fn check_respects_pyproject_per_file_ignores() {
     Found 1 errors.
     "#);
 
+    // Globs anchor at the `pyproject.toml` directory, not the cwd: `legacy/*` keeps
+    // matching when djangofmt runs from inside `legacy/`.
     assert_cmd_snapshot_tmpdir!(cli().current_dir(project.join("legacy")).args(["check", ".."]), @r#"
     success: false
     exit_code: 1
@@ -946,6 +965,7 @@ fn check_respects_pyproject_per_file_ignores() {
 
 #[test]
 fn check_respects_pyproject_rule_settings() {
+    // `tw-` classes only get sorted once the rule knows the prefix.
     let project = Project::new()
         .file(
             "pyproject.toml",

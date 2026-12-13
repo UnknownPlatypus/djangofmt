@@ -64,7 +64,9 @@ impl Violation for DeprecatedStaticLibrary<'_> {
 
 const DEPRECATED_LIBRARIES: [&str; 2] = ["staticfiles", "admin_static"];
 
+/// The caller guarantees a Django `load` tag and a target version of 2.1 or newer.
 pub fn check(checker: &Checker<'_>, tag: &JinjaTag<'_>) {
+    // Both aliases contain `static`, so the other loads are not lexed.
     if tag.content.contains("static") {
         check_libraries(checker, tag.content);
     }
@@ -81,6 +83,7 @@ fn check_libraries(checker: &Checker<'_>, content: &str) {
         // Django reads `{% load a b from library %}` only from four bits on.
         [_, _, .., "from", _] => {}
         _ => {
+            // Renaming an alias once the tag loads `static` would load it twice, so drop the alias.
             let mut loads_static = bits.contains(&"static");
             for (previous, &library) in bits.iter().zip(&bits[1..]) {
                 if !DEPRECATED_LIBRARIES.contains(&library) {

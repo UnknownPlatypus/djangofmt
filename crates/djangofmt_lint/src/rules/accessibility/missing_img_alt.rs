@@ -47,6 +47,7 @@ impl Violation for MissingImgAlt {
     }
 }
 
+/// The caller guarantees `element` is an `<img>`.
 pub fn check(checker: &Checker<'_>, element: &Element<'_>) {
     if declares_native_attr(&element.attrs, "alt") || has_attr_spread(&element.attrs) {
         return;

@@ -53,6 +53,8 @@ impl Violation for UntrimmedBlocktranslate {
     }
 }
 
+/// The caller guarantees a `{% blocktranslate %}` or `{% blocktrans %}` opener and passes its
+/// `name`, a slice of the opener.
 pub fn check(checker: &Checker<'_>, open_tag: &JinjaTag<'_>, name: &str) {
     if bits(open_tag.content).contains(&"trimmed") {
         return;

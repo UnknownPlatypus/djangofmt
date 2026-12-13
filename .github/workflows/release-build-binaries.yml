@@ -1,3 +1,7 @@
+# Generates both wheels (for PyPI) and archived binaries (for GitHub releases).
+#
+# Should be part of `local-artifacts-jobs` in `dist-workspace.toml` configuration.
+# See https://opensource.axo.dev/cargo-dist/book/reference/config.html#local-artifacts-jobs
 name: "[djangofmt] Build release binaries"
 
 on:
@@ -22,6 +26,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  # Release artifacts must not be built from caches that other workflows can write.
   ACTIONS_CACHE_MODE: none
   PACKAGE_NAME: djangofmt
   PYTHON_VERSION: "3.13"
