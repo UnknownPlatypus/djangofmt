@@ -1,6 +1,6 @@
 //! Fix data model.
 //!
-//! a [`Fix`] is one or more non-overlapping [`Edit`]s tagged with an [`Applicability`] threshold and an [`IsolationLevel`].
+//! a [`Fix`] is one or more non-overlapping [`Edit`]s tagged with an [`Applicability`] threshold.
 //!
 //! Rules attach a [`Fix`] to a [`crate::LintDiagnostic`] via the diagnostic guard
 //! returned from [`crate::LintContext::report_diagnostic`]. The applier
@@ -46,16 +46,6 @@ pub enum Applicability {
     Unsafe,
     /// Preserves exact semantics; applied with `--fix`.
     Safe,
-}
-
-/// Isolation level for a [`Fix`]. Used when two rules can produce mutually
-/// exclusive fixes (e.g. "remove attr X" vs "rewrite attr X to Y").
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum IsolationLevel {
-    #[default]
-    NonOverlapping,
-    /// Only one fix in this group is applied per pass; first-wins by sort order.
-    Group(u32),
 }
 
 /// A single text mutation.
@@ -164,7 +154,6 @@ impl PartialOrd for Edit {
 pub struct Fix {
     edits: Vec<Edit>,
     applicability: Applicability,
-    isolation_level: IsolationLevel,
 }
 
 impl Fix {
@@ -172,7 +161,6 @@ impl Fix {
         Self {
             edits: vec![edit],
             applicability,
-            isolation_level: IsolationLevel::default(),
         }
     }
 
@@ -193,7 +181,6 @@ impl Fix {
         Self {
             edits,
             applicability,
-            isolation_level: IsolationLevel::default(),
         }
     }
 
@@ -218,35 +205,9 @@ impl Fix {
         Self::multi(first, rest, Applicability::Safe)
     }
 
-    /// Multi-edit unsafe fix.
-    #[must_use]
-    pub fn unsafe_edits<I>(first: Edit, rest: I) -> Self
-    where
-        I: IntoIterator<Item = Edit>,
-    {
-        Self::multi(first, rest, Applicability::Unsafe)
-    }
-
-    /// Set the isolation level (builder).
-    #[must_use]
-    pub const fn isolate(mut self, level: IsolationLevel) -> Self {
-        self.isolation_level = level;
-        self
-    }
-
     #[must_use]
     pub fn edits(&self) -> &[Edit] {
         &self.edits
-    }
-
-    #[must_use]
-    pub const fn applicability(&self) -> Applicability {
-        self.applicability
-    }
-
-    #[must_use]
-    pub const fn isolation(&self) -> IsolationLevel {
-        self.isolation_level
     }
 
     /// First edit's start offset, used for sorting.
@@ -330,10 +291,8 @@ mod tests {
     #[test]
     fn fix_safe_edit() {
         let fix = Fix::safe_edit(Edit::insertion("x", 5));
-        assert_eq!(fix.applicability(), Applicability::Safe);
         assert_eq!(fix.edits().len(), 1);
         assert_eq!(fix.min_start(), Some(5));
-        assert_eq!(fix.isolation(), IsolationLevel::NonOverlapping);
     }
 
     #[test]
@@ -354,19 +313,6 @@ mod tests {
             Edit::replacement("a", span(0, 5)),
             [Edit::replacement("b", span(3, 5))],
         );
-    }
-
-    #[test]
-    fn fix_unsafe_edits() {
-        let fix = Fix::unsafe_edits(Edit::insertion("a", 0), [Edit::insertion("b", 5)]);
-        assert_eq!(fix.applicability(), Applicability::Unsafe);
-        assert_eq!(fix.edits().len(), 2);
-    }
-
-    #[test]
-    fn fix_isolate_builder() {
-        let fix = Fix::safe_edit(Edit::insertion("x", 0)).isolate(IsolationLevel::Group(7));
-        assert!(matches!(fix.isolation(), IsolationLevel::Group(7)));
     }
 
     #[test]
