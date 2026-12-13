@@ -13,8 +13,8 @@ use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 /// Checks for empty `id` or `class` attribute values on HTML elements.
 ///
 /// ## Why is this bad?
-/// An `id=""` or `class=""` attribute is almost always unintentional: no CSS class selector
-/// matches an element with an empty `class`, and `document.getElementById("")` returns nothing.
+/// An `id=""` or `class=""` attribute is almost always unintentional: no CSS class selector matches
+/// an element with an empty `class`, and `document.getElementById("")` returns nothing.
 /// Removing the attribute reduces template noise.
 ///
 /// ## Example

@@ -10,8 +10,8 @@ use crate::registry::{Rule, RuleCategory};
 use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 
 /// ## What it does
-/// Checks for `{% endblock %}` tags that repeat the block's name on a single-line block, or omit
-/// it on a block spanning several lines.
+/// Checks for `{% endblock %}` tags that repeat the block's name on a single-line block, or omit it
+/// on a block spanning several lines.
 ///
 /// ## Why is this bad?
 /// On one line, the opening tag is in view and the label is noise. Over several lines, the opening

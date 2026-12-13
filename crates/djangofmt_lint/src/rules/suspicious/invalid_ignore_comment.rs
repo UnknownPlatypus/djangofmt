@@ -42,8 +42,8 @@ pub enum IgnoreCommentViolation {
 /// Or delete the invalid suppression comment.
 ///
 /// ## Fix safety
-/// Removing a malformed or misplaced comment is marked as unsafe because it deletes
-/// the whole comment, so any trailing free text is deleted too.
+/// Removing a malformed or misplaced comment is marked as unsafe because it deletes the whole
+/// comment, so any trailing free text is deleted too.
 #[derive(Debug, PartialEq, Eq, ViolationMetadata)]
 #[violation_metadata(stable_since = "1.0.0")]
 pub struct InvalidIgnoreComment {
@@ -62,8 +62,7 @@ impl Violation for InvalidIgnoreComment {
                 format!("Invalid suppression comment: {error}").into()
             }
             IgnoreCommentViolation::MisplacedFileIgnore => {
-                "Invalid suppression comment: file-level suppressions must be at the top of the file"
-                    .into()
+                "Invalid suppression comment: `file-ignore` must be at the top of the file".into()
             }
             IgnoreCommentViolation::InvalidSyntaxOnNode { .. } => {
                 "Invalid suppression comment: `invalid-syntax` cannot be scoped to a node".into()

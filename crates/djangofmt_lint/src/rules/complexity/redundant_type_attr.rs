@@ -10,8 +10,8 @@ use crate::rules::helpers::{contains_interpolation, native_attrs};
 use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 
 /// ## What it does
-/// Checks for redundant `type` attributes on `<script>`, `<style>`
-/// and `<link rel="stylesheet">` tags.
+/// Checks for redundant `type` attributes on `<script>`, `<style>` and `<link rel="stylesheet">`
+/// tags.
 ///
 /// ## Why is this bad?
 /// Since HTML5, `<script>` defaults to `type="text/javascript"`, and `<style>` and stylesheet

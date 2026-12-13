@@ -17,8 +17,8 @@ const MAX_LISTED_KEYWORDS: usize = 8;
 ///
 /// ## Why is this bad?
 /// Browsers silently ignore an unknown keyword and fall back to a default, which usually does not
-/// match the author's intent: `<form method="put">` sends a `GET` request and
-/// `<img loading="lazzy">` loads eagerly. The resulting bug is easy to miss because the page still
+/// match the author's intent: `<form method="put">` sends a `GET` request and `<img
+/// loading="lazzy">` loads eagerly. The resulting bug is easy to miss because the page still
 /// renders.
 ///
 /// ## Example

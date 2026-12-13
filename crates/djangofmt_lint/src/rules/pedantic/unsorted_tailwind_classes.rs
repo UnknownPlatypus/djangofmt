@@ -9,8 +9,8 @@ use crate::registry::{Rule, RuleCategory};
 use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 
 /// ## What it does
-/// Checks for `class` attributes whose Tailwind CSS utility classes are not in the canonical
-/// order produced by the Tailwind class sorter.
+/// Checks for `class` attributes whose Tailwind CSS utility classes are not in the canonical order
+/// produced by the Tailwind class sorter.
 ///
 /// ## Why is this bad?
 /// Tailwind recommends a single, deterministic class order so the same set of utilities always

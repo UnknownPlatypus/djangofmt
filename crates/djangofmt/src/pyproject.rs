@@ -367,6 +367,48 @@ mod tests {
     }
 
     #[test]
+    fn every_cli_flag_is_a_pyproject_option() {
+        use crate::options_metadata::OptionsMetadata;
+        use clap::CommandFactory;
+
+        const CLI_ONLY: [&str; 6] = [
+            "check",
+            "help",
+            "quiet",
+            "stdin-filename",
+            "verbose",
+            "version",
+        ];
+        let format = crate::args::Args::command();
+        let check = format
+            .find_subcommand("check")
+            .expect("`check` subcommand")
+            .clone();
+        let flags = |command: &clap::Command, prefix: &'static str| {
+            command
+                .get_arguments()
+                .filter(|arg| !arg.is_hide_set())
+                .filter_map(clap::Arg::get_long)
+                .filter(|flag| !CLI_ONLY.contains(flag))
+                .map(move |flag| (prefix, flag.to_owned()))
+                .collect::<Vec<_>>()
+        };
+        let options = PyprojectSettings::metadata();
+        let missing: Vec<String> = flags(&format, "")
+            .into_iter()
+            .chain(flags(&check, "lint."))
+            .filter(|(prefix, flag)| {
+                options.find(&format!("{prefix}{flag}")).is_none() && options.find(flag).is_none()
+            })
+            .map(|(_, flag)| format!("--{flag}"))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "add {missing:?} to `PyprojectSettings`/`LintSettings`, resolved with the CLI flag taking precedence"
+        );
+    }
+
+    #[test]
     fn load_options_returns_default_when_no_pyproject_toml() {
         let project = Project::new();
         let (result, _) = load_options(project.path()).unwrap();

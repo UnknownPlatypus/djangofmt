@@ -12,7 +12,7 @@ use proc_macro2::TokenStream;
 use quote::{ToTokens, quote, quote_spanned};
 use syn::spanned::Spanned;
 use syn::token::{Dot, Paren};
-use syn::{Block, Expr, ExprLit, ExprMethodCall, ItemFn, Lit, Stmt};
+use syn::{Block, Expr, ExprLit, ExprMethodCall, ItemFn, Lit, LitStr, Stmt};
 
 pub fn derive(func: &ItemFn) -> TokenStream {
     let mut strings = quote!();
@@ -54,7 +54,10 @@ fn parse_expr(expr: &Expr, strings: &mut TokenStream) -> Result<(), TokenStream>
                     compile_error!("prefer `String::to_string` over `format!` without arguments")
                 ));
             }
-            strings.extend(quote! { #first_token, });
+            let format: LitStr =
+                syn::parse2(first_token.into()).map_err(|err| err.to_compile_error())?;
+            check_wording(&format)?;
+            strings.extend(quote! { #format, });
             Ok(())
         }
         Expr::Block(block) => parse_block(&block.block, strings),
@@ -90,6 +93,7 @@ fn parse_expr(expr: &Expr, strings: &mut TokenStream) -> Result<(), TokenStream>
                 ..
             }) = **receiver
             {
+                check_wording(literal_string)?;
                 let str_token = literal_string.token();
                 strings.extend(quote! { #str_token, });
                 Ok(())
@@ -103,4 +107,19 @@ fn parse_expr(expr: &Expr, strings: &mut TokenStream) -> Result<(), TokenStream>
             compile_error!("expected last expression to be a string literal or `format!` macro with `.into()`, or a `match` block")
         )),
     }
+}
+
+const MAX_MESSAGE_WORDS: usize = 12;
+
+/// The reasoning belongs in `## Why is this bad?`, so a message stays a short phrase.
+fn check_wording(message: &LitStr) -> Result<(), TokenStream> {
+    let value = message.value();
+    let error = if value.ends_with('.') {
+        "end the message on its last word, without a period"
+    } else if value.split_whitespace().count() > MAX_MESSAGE_WORDS {
+        "keep the message to a dozen words: the reasoning belongs in `## Why is this bad?`"
+    } else {
+        return Ok(());
+    };
+    Err(quote_spanned!(message.span() => compile_error!(#error);))
 }
