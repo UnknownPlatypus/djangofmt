@@ -88,6 +88,12 @@ repos:
         entry: gh-actions-lock --verify-local
         files: ^\.github/workflows/
         pass_filenames: false
+      - id: version-pins
+        name: duplicated version pins agree
+        language: python
+        entry: python python/check_version_pins.py
+        files: ^(Cargo|rustfmt|dist-workspace|pyproject)\.toml$
+        pass_filenames: false
   - repo: https://github.com/renovatebot/pre-commit-hooks
     rev: 47e151e8339032a7ccf64454308158041e5516a7  # frozen: 45.20.1
     hooks:
