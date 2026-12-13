@@ -63,10 +63,8 @@ fn render() -> String {
                 }
             };
             let fix = match rule.fix_availability() {
-                FixAvailability::Always | FixAvailability::Sometimes => {
-                    symbol(FIX_SYMBOL, "Automatic fix available")
-                }
                 FixAvailability::None => String::new(),
+                fix => symbol(FIX_SYMBOL, &fix.to_string()),
             };
             let _ = writeln!(
                 &mut out,
