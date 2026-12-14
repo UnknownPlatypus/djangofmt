@@ -51,7 +51,7 @@ fn render_set(output: &mut String, path: &str, set: OptionSet) {
 }
 
 fn render_field(output: &mut String, path: &str, name: &str, field: &OptionField) {
-    let anchor = join(path, name).replace('.', "_");
+    let anchor = anchor(&join(path, name));
     let table = join(
         "tool.djangofmt",
         &join(path, field.scope.unwrap_or_default()),
@@ -66,6 +66,11 @@ fn render_field(output: &mut String, path: &str, name: &str, field: &OptionField
         field.example
     );
     output.push_str("---\n\n");
+}
+
+/// The `docs/settings.md` anchor of the option at the dotted `path`.
+pub fn anchor(path: &str) -> String {
+    path.replace('.', "_")
 }
 
 /// Join two dotted path segments, either of which may be empty.

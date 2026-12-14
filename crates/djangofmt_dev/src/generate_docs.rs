@@ -10,7 +10,7 @@ use djangofmt::pyproject::PyprojectSettings;
 use djangofmt_lint::{FixAvailability, Rule, RuleGroup};
 
 use crate::generate_all::{AUTOGEN_HEADER, Args, Mode, apply};
-use crate::{REPO_BRANCH, REPO_URL, root_dir};
+use crate::{REPO_BRANCH, REPO_URL, generate_settings, root_dir};
 
 /// Substituted with the next release version by release tooling. Until then
 /// we render it as plain text rather than building a broken `tag/v…` URL.
@@ -118,7 +118,7 @@ fn link_options(rule: Rule, explanation: &str) -> Result<String> {
                 bail!("rule `{rule}` references unknown option `{option}`");
             }
             Some(option) => {
-                let anchor = option.replace('.', "_");
+                let anchor = generate_settings::anchor(option);
                 let _ = writeln!(&mut output, "- [`{option}`](../settings.md#{anchor})");
             }
             None => {
