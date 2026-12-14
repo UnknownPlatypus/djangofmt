@@ -19,7 +19,8 @@ use crate::line_width::{IndentWidth, LineLength, SelfClosing};
 use crate::panic::catch_unwind;
 
 /// Arena memory `dprint-plugin-json` reuses across snippets, shared by every thread.
-static JSON_MEMORY: LazyLock<dprint_plugin_json::FormatMemory> = LazyLock::new(Default::default);
+static JSON_MEMORY: LazyLock<dprint_plugin_json::FormatMemory> =
+    LazyLock::new(dprint_plugin_json::FormatMemory::new);
 
 /// Pre-built configuration for all formatters.
 #[derive(Debug, Clone)]
