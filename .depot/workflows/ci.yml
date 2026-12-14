@@ -1,6 +1,4 @@
-# Mirrors .github/workflows/ci.yml for the Depot CI trial; keep both in sync.
-
-name: CI (Depot)
+name: CI
 
 on:
   pull_request:
@@ -22,8 +20,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   # renovate: datasource=github-release-attachments depName=astral-sh/uv
-  UV_VERSION: 0.13.10
-  UV_CHECKSUM: bf65ac1a0af10f92c522d91ac096c7c0a39657647b155577e7836c2cbbb4526c # x86_64-unknown-linux-gnu
+  UV_VERSION: 0.13.13
+  UV_CHECKSUM: f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9 # x86_64-unknown-linux-gnu
   # renovate: datasource=github-release-attachments depName=astral-sh/hawk
   HAWK_VERSION: 0.1.18
   HAWK_CHECKSUM: 84e2b65a8571d0aaa84fe1fea154abdbf88effff64e59a890abfb1d554ad78a1 # x86_64-unknown-linux-gnu
@@ -43,7 +41,7 @@ jobs:
     outputs:
       code: ${{ steps.changed.outputs.code }}
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
@@ -75,8 +73,11 @@ jobs:
     if: ${{ github.event_name == 'pull_request' && needs.changed_files.outputs.code == 'true' }}
     permissions:
       contents: read
+    outputs:
+      # Parse regressions fail this job after the upload, they still get a comment.
+      uploaded: ${{ steps.upload.outcome == 'success' }}
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
@@ -85,11 +86,11 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Restore main's binary
         id: main-binary
-        uses: actions/cache/restore@v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: main_djangofmt
           key: djangofmt-release-${{ steps.main.outputs.sha }}
-      - uses: Swatinem/rust-cache@v2.9.3
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: ecosystem-release
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -97,7 +98,7 @@ jobs:
         if: steps.main-binary.outputs.cache-hit != 'true'
         run: cargo build --locked -p djangofmt --release --verbose && mv target/release/djangofmt ./main_djangofmt
 
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           clean: false
@@ -106,7 +107,7 @@ jobs:
         run: cargo build --locked -p djangofmt --release --verbose && mv target/release/djangofmt ./pr_djangofmt
 
       - name: Setup uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
           checksum: ${{ env.UV_CHECKSUM }}
@@ -165,7 +166,7 @@ jobs:
           if [ "$(wc -c < full-comment.txt)" -gt 65536 ]; then
               {
                 cat placeholder-comment.txt
-                echo "## \`ecosystem-check\` results (partial, see full diff [here](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}))"
+                echo "## \`ecosystem-check\` results (partial, see full diff [here](${DEPOT_JOB_URL}))"
                 # Drop the last line: it may be cut mid-way through a multi-byte character
                 head -c 64000 ecosystem-result | head -n -1
                 printf '\n\n> [!CAUTION]\n> **Truncated:** the full output is %s.\n' "$(du -h ecosystem-result | cut -f1)"
@@ -173,24 +174,34 @@ jobs:
           fi
 
       - name: Upload ecosystem result
-        uses: actions/upload-artifact@v7.0.2
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ecosystem-result
           path: full-comment.txt
 
-      - name: Store pr-number
-        run: |
-          echo ${{ github.event.number }} > pr-number
-
-      - name: Upload pr-number
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: pr-number
-          path: pr-number
-
       - name: Fail on parse regressions
         if: steps.ecosystem.outputs.validate_status != '0'
         run: exit 1
+
+  # A separate job, so the PR code never runs with a write token. Fork PRs only get a read-only one.
+  ecosystem-comment:
+    name: "Ecosystem check comment"
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 5
+    needs: build-and-compare
+    if: ${{ !cancelled() && needs.build-and-compare.outputs.uploaded == 'true' && !github.event.pull_request.head.repo.fork }}
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ecosystem-result
+      - name: Create or update comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file full-comment.txt --edit-last --create-if-none
 
   # Ecosystem check only runs on PRs, so it can never save a cache. This saves main's binary and release dependencies for it.
   ecosystem-check-cache:
@@ -201,15 +212,15 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: Swatinem/rust-cache@v2.9.3
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: ecosystem-release
       - name: Build release
         run: cargo build --locked -p djangofmt --release && mv target/release/djangofmt ./main_djangofmt
-      - uses: actions/cache/save@v6.1.0
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: main_djangofmt
           key: djangofmt-release-${{ github.sha }}
@@ -223,10 +234,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: Swatinem/rust-cache@v2.9.3
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install Rust toolchain
@@ -248,11 +259,11 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Setup uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
           checksum: ${{ env.UV_CHECKSUM }}
@@ -270,10 +281,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: Swatinem/rust-cache@v2.9.3
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: ${{ env.HAWK_VERSION }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -303,14 +314,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: Swatinem/rust-cache@v2.9.3
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Setup uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
           checksum: ${{ env.UV_CHECKSUM }}
@@ -330,7 +341,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
@@ -349,26 +360,19 @@ jobs:
           git diff HEAD^1 HEAD > "$RUNNER_TEMP/pr.diff"
           cargo mutants --in-diff "$RUNNER_TEMP/pr.diff" -j 2 || { [ $? -eq 3 ] && [ ! -s mutants.out/missed.txt ]; }
 
-  test-other:
-    name: "cargo test (${{ matrix.os }})"
-    strategy:
-      fail-fast: false
-      matrix:
-        # Depot CI has no macOS/Windows runners, os keeps the job name equal to GitHub's.
-        include:
-          - os: ubuntu-24.04-arm
-            runner: depot-ubuntu-24.04-arm-4
-    runs-on: ${{ matrix.runner }}
+  test-arm:
+    name: "cargo test (ubuntu-24.04-arm)"
+    runs-on: depot-ubuntu-24.04-arm-4
     timeout-minutes: 20
     needs: changed_files
     if: ${{ needs.changed_files.outputs.code == 'true' || github.ref == 'refs/heads/main' }}
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: Swatinem/rust-cache@v2.9.3
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Run tests
@@ -383,10 +387,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: Swatinem/rust-cache@v2.9.3
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Read MSRV from Cargo.toml

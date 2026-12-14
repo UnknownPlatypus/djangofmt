@@ -14,6 +14,10 @@
   lockFileMaintenance: { enabled: false },
   prHourlyLimit: 10,
   enabledManagers: ["github-actions", "cargo", "pep621", "npm", "deno", "custom.regex"],
+  "github-actions": {
+    // Added to the defaults: CI runs on Depot CI.
+    managerFilePatterns: ["/^\\.depot/workflows/.+\\.yml$/"],
+  },
   cargo: {
     // See https://docs.renovatebot.com/configuration-options/#rangestrategy
     rangeStrategy: "update-lockfile",
@@ -101,7 +105,7 @@
     // plus an optional release asset `*_CHECKSUM` on the next line, bumped with the version.
     {
       customType: "regex",
-      managerFilePatterns: ["/^\\.github/workflows/.+\\.yml$/"],
+      managerFilePatterns: ["/^\\.(github|depot)/workflows/.+\\.yml$/"],
       matchStrings: [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+\\w+_VERSION: (?<currentValue>\\S+)(?:\\s+\\w+_CHECKSUM: (?<currentDigest>[a-f0-9]{64}))?",
       ],

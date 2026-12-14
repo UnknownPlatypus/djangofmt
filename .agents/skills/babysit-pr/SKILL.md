@@ -8,6 +8,8 @@ disable-model-invocation: true
 
 Takes a PR number; default is the current branch's PR. Fix everything locally, then push **once**: CodSpeed is slow.
 
+CI runs on Depot CI: read a job's log with `depot ci logs <job-id>`, the `job=` value of its link in `gh pr checks`.
+
 1. **Conflicts**: rebase on `main` only when the PR is `CONFLICTING`. Done when it's `MERGEABLE`.
 2. **Failing CI jobs**: reproduce each with its `just` recipe. Done when each passes locally.
 3. **Review threads** (GraphQL `reviewThreads`): fix them in one commit, or skip the wrong ones. Done when each unresolved thread is fixed or skipped.
