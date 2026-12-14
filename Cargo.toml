@@ -24,7 +24,7 @@ djangofmt_formatter = { path = "crates/djangofmt_formatter" }
 djangofmt_lint = { path = "crates/djangofmt_lint" }
 djangofmt_macros = { path = "crates/djangofmt_macros" }
 djangofmt_syntax = { path = "crates/djangofmt_syntax" }
-dprint-plugin-json = { version = "0.26.0" }
+dprint-plugin-json = { version = "0.28.0" }
 editorconfig-parser = { version = "0.0.5" }
 globset = { version = "0.4.18" }
 ignore = { version = "0.4.25" }
@@ -63,7 +63,7 @@ tempfile = { version = "3.27.0" }
 textwrap = { version = "0.16.2" }
 thiserror = { version = "2.0.18" }
 # This has to be kept in sync with src/main.rs where the allocator for the program is set.
-tikv-jemallocator = { version = "0.7.0" }
+tikv-jemallocator = { version = "0.8.0" }
 toml = { version = "1.1.2" }
 tracing = { version = "0.1.44" }
 tracing-subscriber = { version = "0.3.23" }
