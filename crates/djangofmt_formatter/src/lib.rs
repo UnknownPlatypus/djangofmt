@@ -8,6 +8,7 @@ use std::borrow::Cow;
 use std::fmt::Debug;
 use std::panic::UnwindSafe;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
 use djangofmt_syntax::{
     FORMAT_IGNORE_DIRECTIVES, FileIgnores, LEGACY_IGNORE_DIRECTIVE, Profile, dtl,
@@ -16,6 +17,10 @@ use tracing::{debug, warn};
 
 use crate::line_width::{IndentWidth, LineLength, SelfClosing};
 use crate::panic::catch_unwind;
+
+/// Arena memory `dprint-plugin-json` reuses across snippets, shared by every thread.
+static JSON_MEMORY: LazyLock<dprint_plugin_json::FormatMemory> =
+    LazyLock::new(dprint_plugin_json::FormatMemory::new);
 
 /// Pre-built configuration for all formatters.
 #[derive(Debug, Clone)]
@@ -186,8 +191,13 @@ pub fn format_text(
                     let mut json_config = config.json.clone();
                     json_config.line_width = u32::try_from(hints.print_width).unwrap_or(u32::MAX);
                     Ok(format_or_fallback("JSON", path, || {
-                        dprint_plugin_json::format_text(&fake_filename, code, &json_config)
-                            .map(|formatted| formatted.map_or(Cow::Borrowed(code), Cow::from))
+                        dprint_plugin_json::format_text(
+                            &fake_filename,
+                            code,
+                            &json_config,
+                            &JSON_MEMORY,
+                        )
+                        .map(|formatted| formatted.map_or(Cow::Borrowed(code), Cow::from))
                     })
                     .unwrap_or(Cow::Borrowed(code)))
                 }

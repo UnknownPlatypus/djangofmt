@@ -53,6 +53,12 @@
       description: "Pin oxc-miette to 3.0.1, later versions dropped features we rely on",
     },
     {
+      // Its bundled jemalloc fails to build with the GCC 4.8 of the manylinux 2_17 cross images -> https://github.com/jemalloc/jemalloc/issues/3022
+      matchPackageNames: ["tikv-jemallocator"],
+      allowedVersions: "!/^0\\.8\\.0$/",
+      description: "Skip tikv-jemallocator 0.8.0, it breaks the manylinux 2_17 cross builds",
+    },
+    {
       // Bump the toolchain and the MSRV in one PR, so each Rust release's new lints are fixed once.
       groupName: "Rust toolchain and MSRV",
       matchManagers: ["custom.regex"],
@@ -147,7 +153,9 @@
     {
       customType: "regex",
       managerFilePatterns: ["/^dprint\\.json$/"],
-      matchStrings: ['"https://plugins\\.dprint\\.dev/(?<depName>[a-z0-9_]+)-(?<currentValue>\\d+\\.\\d+\\.\\d+)\\.wasm"'],
+      matchStrings: [
+        '"https://plugins\\.dprint\\.dev/(?<depName>[a-z0-9_]+)-(?<currentValue>\\d+\\.\\d+\\.\\d+)\\.wasm"'
+      ],
       packageNameTemplate: "dprint/dprint-plugin-{{depName}}",
       datasourceTemplate: "github-releases",
     },
@@ -155,7 +163,9 @@
     {
       customType: "regex",
       managerFilePatterns: ["/^dprint\\.json$/"],
-      matchStrings: ['"https://plugins\\.dprint\\.dev/g-plane/(?<depName>[a-z0-9_]+)-(?<currentValue>v\\d+\\.\\d+\\.\\d+)\\.wasm"'],
+      matchStrings: [
+        '"https://plugins\\.dprint\\.dev/g-plane/(?<depName>[a-z0-9_]+)-(?<currentValue>v\\d+\\.\\d+\\.\\d+)\\.wasm"'
+      ],
       packageNameTemplate: "g-plane/{{depName}}",
       datasourceTemplate: "github-releases",
     },
@@ -172,14 +182,18 @@
     {
       customType: "regex",
       managerFilePatterns: ["/^\\.github/workflows/.+\\.yml$/"],
-      matchStrings: ["(?<depName>[a-z0-9][a-z0-9./_-]*):(?<currentValue>[A-Za-z0-9][\\w.-]*)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      matchStrings: [
+        "(?<depName>[a-z0-9][a-z0-9./_-]*):(?<currentValue>[A-Za-z0-9][\\w.-]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
       datasourceTemplate: "docker",
     },
     // Action pins `dist generate` writes into release.yml, kept at the versions Renovate pins in the workflows.
     {
       customType: "regex",
       managerFilePatterns: ["/(^|/)dist-workspace\\.toml$/"],
-      matchStrings: ['"(?<depName>[\\w.-]+/[\\w.-]+)" = "(?<currentDigest>[a-f0-9]{40})"\\s+# (?<currentValue>v\\d+\\.\\d+\\.\\d+)'],
+      matchStrings: [
+        '"(?<depName>[\\w.-]+/[\\w.-]+)" = "(?<currentDigest>[a-f0-9]{40})"\\s+# (?<currentValue>v\\d+\\.\\d+\\.\\d+)'
+      ],
       datasourceTemplate: "github-tags",
       extractVersionTemplate: "^(?<version>v?\\d+\\.\\d+\\.\\d+)$",
     },

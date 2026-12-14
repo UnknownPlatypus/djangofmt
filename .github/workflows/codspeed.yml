@@ -24,8 +24,8 @@ permissions: # optional for public repositories
 
 env:
   # renovate: datasource=github-release-attachments depName=astral-sh/uv
-  UV_VERSION: 0.13.12
-  UV_CHECKSUM: 33566e9a9736a658745e843cae59e9d749c46b370ec1a96394a1bbae4cfc64bc # aarch64-unknown-linux-gnu
+  UV_VERSION: 0.13.13
+  UV_CHECKSUM: 0fde2c32458c8679c6abfd391a99a3c313527d777859ac2331aa9882bff0aa9e # aarch64-unknown-linux-gnu
 
 concurrency:
   # A new push supersedes a PR's run, but every main commit keeps its baseline run.
@@ -46,7 +46,7 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Setup uv
-        uses: astral-sh/setup-uv@v10.4.1
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
           checksum: ${{ env.UV_CHECKSUM }}
