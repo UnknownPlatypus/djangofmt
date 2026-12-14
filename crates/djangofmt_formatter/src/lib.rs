@@ -192,9 +192,9 @@ pub fn format_text(
                     .unwrap_or(Cow::Borrowed(code)))
                 }
                 "css" | "scss" | "sass" | "less" => {
-                    // Not `Sass`: the single-line join below would collapse its indented syntax.
                     let syntax = match hints.ext {
                         "scss" => malva::Syntax::Scss,
+                        "sass" => malva::Syntax::Sass,
                         "less" => malva::Syntax::Less,
                         _ => malva::Syntax::Css,
                     };
