@@ -5,10 +5,10 @@
 [![Pypi Version](https://img.shields.io/pypi/v/djangofmt.svg)](https://pypi.org/project/djangofmt/)
 [![License](https://img.shields.io/pypi/l/djangofmt.svg)](https://github.com/UnknownPlatypus/djangofmt/blob/main/LICENSE)
 [![Supported Python Versions](https://img.shields.io/pypi/pyversions/djangofmt.svg)](https://pypi.python.org/pypi/djangofmt)
-[![Actions status](https://github.com/UnknownPlatypus/djangofmt/actions/workflows/ci.yml/badge.svg)](https://github.com/UnknownPlatypus/djangofmt/actions)
-[![Built with Depot](https://depot.dev/badges/built-with-depot.svg)](https://depot.dev/?utm_source=djangofmt)
+[![CI](https://img.shields.io/github/check-runs/UnknownPlatypus/djangofmt/main?label=CI)](https://github.com/UnknownPlatypus/djangofmt/commits/main)
 [![pre-commit.ci status](https://results.pre-commit.ci/badge/github/UnknownPlatypus/djangofmt/main.svg)](https://results.pre-commit.ci/latest/github/UnknownPlatypus/djangofmt/main)
 [![CodSpeed Badge](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://codspeed.io/UnknownPlatypus/djangofmt?utm_source=badge)
+<a href="https://depot.dev/?utm_source=djangofmt"><img src="https://depot.dev/badges/built-with-depot.svg" alt="Built with Depot" height="21"></a>
 
 [**Docs**](https://unknownplatypus.github.io/djangofmt/docs/) | [**Playground**](https://unknownplatypus.github.io/djangofmt/)
 
