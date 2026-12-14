@@ -4,18 +4,13 @@
 version: 'v0.0.3'
 workflows:
     '.github/workflows/ci.yml':
-        - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
-        - 'actions/upload-artifact@v7.0.2'
-        - 'astral-sh/setup-uv@v10.4.2'
         - 'swatinem/rust-cache@v2.9.3'
     '.github/workflows/codspeed.yml':
         - 'actions/checkout@v7.0.1'
         - 'astral-sh/setup-uv@v10.4.2'
         - 'codspeedhq/action@v5.8.1'
         - 'swatinem/rust-cache@v2.9.3'
-    '.github/workflows/pr-comment-ecosystem.yml':
-        - 'dawidd6/action-download-artifact@v28'
     '.github/workflows/pr-title.yml': []
     '.github/workflows/publish-playground-and-docs.yml':
         - 'actions/checkout@v7.0.1'
@@ -51,11 +46,6 @@ dependencies:
     'actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7':
         ref: 'v5.0.4'
         commit: 'sha1-668228422ae6a00e4ad889ee87cd7109ec5666a7'
-        owner_id: 44036562
-        repo_id: 215566462
-    'actions/cache@v6.1.0':
-        ref: 'v6.1.0'
-        commit: 'sha1-55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
         owner_id: 44036562
         repo_id: 215566462
     'actions/checkout@v7.0.1':
@@ -113,11 +103,6 @@ dependencies:
         uses:
             - 'actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7'
             - 'actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd'
-    'dawidd6/action-download-artifact@v28':
-        ref: 'v28'
-        commit: 'sha1-a92c7ae74cf1df8810783758581e485ac3aaa309'
-        owner_id: 9713907
-        repo_id: 239218448
     'denoland/setup-deno@v2.0.5':
         ref: 'v2.0.5'
         commit: 'sha1-22d081ff2d3a40755e97629de92e3bcbfa7cf2ed'
