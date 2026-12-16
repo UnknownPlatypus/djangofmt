@@ -45,7 +45,7 @@ DEFAULT_TARGETS: Final[list[Project]] = [
         ),
     ),
     Project(
-        repo=Repository(owner="mozilla", name="addons-server", ref="master"),
+        repo=Repository(owner="mozilla", name="addons-server", ref="main"),
         cli_options=CliOptions(
             profile=Profile.JINJA,
             custom_blocks="comment,spaceless",
@@ -66,6 +66,41 @@ DEFAULT_TARGETS: Final[list[Project]] = [
                 ),
             },
         ),
+    ),
+    # Jinja templates full of htmx attributes
+    Project(
+        repo=Repository(owner="wizarrrr", name="wizarr", ref="main"),
+        cli_options=CliOptions(
+            profile=Profile.JINJA,
+            exclude={
+                ExcludeReason.INVALID_SOURCE_HTML: (
+                    "app/templates/admin/home.html",  # Missing closing div
+                ),
+            },
+        ),
+    ),
+    Project(
+        repo=Repository(owner="taranis-ai", name="taranis-ai", ref="master"),
+        cli_options=CliOptions(
+            profile=Profile.JINJA,
+            exclude={
+                ExcludeReason.TAG_SPANS_TEMPLATE_BLOCK: (
+                    # <div>/<dialog> opened inside an {% if %}, closed in a later one
+                    "src/frontend/frontend/templates/bookmarks/add_story_dialog.html",
+                    "src/frontend/frontend/templates/dashboard/cards.html",
+                ),
+                ExcludeReason.SELF_CLOSING_NON_VOID: (
+                    "src/core/core/static/presenter_templates/pdf_template.html",  # <p />
+                ),
+                ExcludeReason.INVALID_SOURCE_HTML: (
+                    "src/frontend/frontend/templates/partials/404.html",  # Stray </div>
+                ),
+            },
+        ),
+    ),
+    Project(
+        repo=Repository(owner="mlapaglia", name="Borgitory", ref="develop"),
+        cli_options=CliOptions(profile=Profile.JINJA),
     ),
     # Django templates
     Project(
@@ -605,6 +640,74 @@ DEFAULT_TARGETS: Final[list[Project]] = [
                 ),
                 ExcludeReason.INVALID_SOURCE_HTML: (
                     "jazzmin/templates/admin_doc/view_index.html",  # Missing closing div
+                ),
+            },
+        ),
+    ),
+    # Django templates full of htmx attributes
+    Project(
+        repo=Repository(owner="LDO-CERT", name="orochi", ref="master"),
+        cli_options=CliOptions(
+            custom_blocks="element,slot",
+            exclude={
+                ExcludeReason.TAG_SPANS_TEMPLATE_BLOCK: (
+                    # <div> opened inside an {% if %}, closed in a later one
+                    "orochi/templates/allauth/elements/form.html",
+                ),
+                ExcludeReason.DYNAMIC_TAG_NAME: (
+                    "orochi/templates/allauth/elements/button.html",
+                ),
+                ExcludeReason.MISSING_END_TAG: (
+                    # </option>
+                    "orochi/templates/website/partial_case.html",
+                    "orochi/templates/website/partial_evidence.html",
+                    "orochi/templates/website/partial_index_create.html",
+                    "orochi/templates/website/partial_index_edit.html",
+                ),
+            },
+        ),
+    ),
+    Project(
+        repo=Repository(owner="brightbeanxyz", name="brightbean-studio", ref="main"),
+        cli_options=CliOptions(
+            custom_blocks="element,slot",
+            exclude={
+                ExcludeReason.TAG_SPANS_TEMPLATE_BLOCK: (
+                    # The quote ending a class attribute sits in both {% if %} branches
+                    "templates/api_keys/list.html",
+                    "templates/organizations/workspaces.html",
+                ),
+                ExcludeReason.DYNAMIC_TAG_NAME: (
+                    "templates/allauth/elements/button.html",
+                ),
+            },
+        ),
+    ),
+    Project(
+        repo=Repository(owner="FuzzyGrim", name="Yamtrack", ref="dev"),
+        cli_options=CliOptions(
+            custom_blocks="element,slot",
+            exclude={
+                ExcludeReason.TAG_SPANS_TEMPLATE_BLOCK: (
+                    # <div> opened inside an {% if %}, closed in a later one
+                    "src/templates/app/components/fill_track.html",
+                    # The `>` ending the <div> start tag sits in both {% if %} branches
+                    "src/templates/app/search.html",
+                ),
+                ExcludeReason.DYNAMIC_TAG_NAME: (
+                    "src/templates/allauth/elements/button.html",
+                ),
+            },
+        ),
+    ),
+    Project(
+        repo=Repository(owner="Metron-Project", name="metron", ref="master"),
+        cli_options=CliOptions(
+            custom_blocks="addtoblock,thumbnail",
+            exclude={
+                ExcludeReason.TAG_SPANS_TEMPLATE_BLOCK: (
+                    # The `>` ending the <a> start tag sits in both {% if %} branches
+                    "wiki/plugins/globalhistory/templates/wiki/plugins/globalhistory/globalhistory.html",
                 ),
             },
         ),
