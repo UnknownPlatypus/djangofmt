@@ -435,12 +435,10 @@ fn output(checker: &Checker<'_>, tag: &str) -> Output {
     let outline = outline(expr);
     let mut terms = outline.split('|').map(str::trim);
     // Jinja applies a filter to the last operand only, as in `name ~ other|tojson`.
-    if terms
-        .next()
-        .is_some_and(|operand| operand.contains([' ', '~', '+']))
-    {
+    if terms.clone().any(|term| term.contains([' ', '~', '+'])) {
         return Output::Raw;
     }
+    terms.next();
     let mut filters = terms.rev().filter(|filter| !HTML_FILTERS.contains(filter));
     let settings = &checker.context().settings().unsafe_js_interpolation;
     match filters.next() {
@@ -485,7 +483,7 @@ fn is_fixed(expr: &str) -> bool {
         return expr.split_once(" if ").is_some_and(|(value, rest)| {
             is_fixed(value.trim())
                 && rest
-                    .rsplit_once(" else ")
+                    .split_once(" else ")
                     .is_none_or(|(_, other)| is_fixed(other.trim()))
         });
     };
@@ -501,10 +499,14 @@ fn is_fixed_value(var: &str) -> bool {
         .starts_with(|c: char| matches!(c, '"' | '\'' | '-' | '+') || c.is_ascii_digit())
         || var.starts_with("_(")
         || matches!(var, "True" | "False" | "None" | "csrf_token");
-    let is_counter = (var.starts_with("forloop.") || var.starts_with("loop."))
-        && var.rsplit('.').next().is_some_and(|field| {
+    let is_counter = var
+        .strip_prefix("forloop.")
+        .or_else(|| var.strip_prefix("loop."))
+        .is_some_and(|path| {
             matches!(
-                field.trim_start_matches("rev").trim_end_matches('0'),
+                path.trim_start_matches("parentloop.")
+                    .trim_start_matches("rev")
+                    .trim_end_matches('0'),
                 "counter" | "index"
             )
         });

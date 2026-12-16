@@ -8,7 +8,7 @@
 
 <!-- Values a user does not pick -->
 <button hx-on:click="select({{ item.pk }}, {{ item.author_id|default:item.id }}, {{ request.user.id|default:0 }})">Select</button>
-<button hx-on:click="select({{ forloop.counter0|add:1 }}, {{ items|length }}, {{ item.active|yesno:'true,false' }})">Select</button>
+<button hx-on:click="select({{ forloop.parentloop.revcounter0|add:1 }}, {{ items|length }}, {{ item.active|yesno:'true,false' }})">Select</button>
 <button hx-on:click="alert('{{ _("Saved") }}')">Select</button>
 
 <!-- A filter from the `safe-filters` option -->

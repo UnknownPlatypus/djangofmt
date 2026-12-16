@@ -5,14 +5,14 @@
 <div hx-get="/items" hx-vals="{{ vals|tojson }}"></div>
 
 {# The filter applies to the last operand only #}
-<button hx-on:click='select({{ item.name ~ suffix|tojson }})'>Select</button>
+<button hx-on:click='select({{ item.name|e ~ suffix|tojson }})'>Select</button>
 <button hx-on:click='select({{ item.name if item else none|tojson }})'>Select</button>
 
 {# Only one side is a constant #}
-<button hx-on:click="select('{{ 'all' if everything else item.name }}')">Select</button>
+<button hx-on:click="select('{{ 'all' if everything else item.name if item else 'none' }}')">Select</button>
 
 {# HTML escaping alone #}
 <button hx-on:click="select('{{ item.name|forceescape }}')">Select</button>
 
 {# Not a counter #}
-<button hx-on:click="select('{{ loop.previtem.name }}')">Select</button>
+<button hx-on:click="select('{{ loop.previtem.index }}')">Select</button>

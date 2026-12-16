@@ -45,16 +45,16 @@ source: crates/djangofmt_lint/tests/check/main.rs
   × Interpolated data runs as JavaScript in `hx-on:click`
    ╭─[tests/check/unsafe_js_interpolation/jinja_expression.invalid.jinja:8:29]
  7 │ {# The filter applies to the last operand only #}
- 8 │ <button hx-on:click='select({{ item.name ~ suffix|tojson }})'>Select</button>
-   ·                             ───────────────┬───────────────
-   ·                                            ╰── here
+ 8 │ <button hx-on:click='select({{ item.name|e ~ suffix|tojson }})'>Select</button>
+   ·                             ────────────────┬────────────────
+   ·                                             ╰── here
  9 │ <button hx-on:click='select({{ item.name if item else none|tojson }})'>Select</button>
    ╰────
   help: Read it from a `data-*` attribute instead
 
   × Interpolated data runs as JavaScript in `hx-on:click`
     ╭─[tests/check/unsafe_js_interpolation/jinja_expression.invalid.jinja:9:29]
-  8 │ <button hx-on:click='select({{ item.name ~ suffix|tojson }})'>Select</button>
+  8 │ <button hx-on:click='select({{ item.name|e ~ suffix|tojson }})'>Select</button>
   9 │ <button hx-on:click='select({{ item.name if item else none|tojson }})'>Select</button>
     ·                             ────────────────────┬───────────────────
     ·                                                 ╰── here
@@ -65,9 +65,9 @@ source: crates/djangofmt_lint/tests/check/main.rs
   × Interpolated data runs as JavaScript in `hx-on:click`
     ╭─[tests/check/unsafe_js_interpolation/jinja_expression.invalid.jinja:12:30]
  11 │ {# Only one side is a constant #}
- 12 │ <button hx-on:click="select('{{ 'all' if everything else item.name }}')">Select</button>
-    ·                              ────────────────────┬───────────────────
-    ·                                                  ╰── here
+ 12 │ <button hx-on:click="select('{{ 'all' if everything else item.name if item else 'none' }}')">Select</button>
+    ·                              ──────────────────────────────┬─────────────────────────────
+    ·                                                            ╰── here
  13 │ 
     ╰────
   help: Read it from a `data-*` attribute instead
@@ -85,8 +85,8 @@ source: crates/djangofmt_lint/tests/check/main.rs
   × Interpolated data runs as JavaScript in `hx-on:click`
     ╭─[tests/check/unsafe_js_interpolation/jinja_expression.invalid.jinja:18:30]
  17 │ {# Not a counter #}
- 18 │ <button hx-on:click="select('{{ loop.previtem.name }}')">Select</button>
-    ·                              ────────────┬───────────
+ 18 │ <button hx-on:click="select('{{ loop.previtem.index }}')">Select</button>
+    ·                              ────────────┬────────────
     ·                                          ╰── here
     ╰────
   help: Read it from a `data-*` attribute instead
