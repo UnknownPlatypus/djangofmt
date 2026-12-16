@@ -45,7 +45,7 @@ DEFAULT_TARGETS: Final[list[Project]] = [
         ),
     ),
     Project(
-        repo=Repository(owner="mozilla", name="addons-server", ref="master"),
+        repo=Repository(owner="mozilla", name="addons-server", ref="main"),
         cli_options=CliOptions(
             profile=Profile.JINJA,
             custom_blocks="comment,spaceless",
