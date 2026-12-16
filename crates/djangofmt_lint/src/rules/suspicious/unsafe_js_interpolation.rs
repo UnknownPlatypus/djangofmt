@@ -127,11 +127,9 @@ const HTML_FILTERS: [&str; 4] = ["safe", "escape", "e", "force_escape"];
 
 /// The caller guarantees `attr` is outside a Jinja `{% raw %}` body.
 pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>) {
-    if let Some((value, _)) = attr.value
-        && let Some(name) = htmx_name(attr.name)
-        && value.contains("{{")
-    {
-        check_htmx(checker, attr, name, value);
+    // Every attribute gets here, so its first byte is all that is tested in line.
+    if matches!(attr.name.as_bytes(), [b'h' | b'H' | b'd' | b'D', ..]) {
+        check_htmx(checker, attr);
     }
 }
 
@@ -147,7 +145,13 @@ fn strip_prefix_ignore_case<'s>(name: &'s str, prefix: &str) -> Option<&'s str> 
 }
 
 #[cold]
-fn check_htmx(checker: &Checker<'_>, attr: &NativeAttribute<'_>, name: &str, value: &str) {
+fn check_htmx(checker: &Checker<'_>, attr: &NativeAttribute<'_>) {
+    let (Some((value, _)), Some(name)) = (attr.value, htmx_name(attr.name)) else {
+        return;
+    };
+    if !value.contains("{{") {
+        return;
+    }
     let name = name.to_ascii_lowercase();
     // htmx 4 accepts both suffixes, in this order.
     let name = name
