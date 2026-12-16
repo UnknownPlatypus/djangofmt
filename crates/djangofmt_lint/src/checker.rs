@@ -322,6 +322,10 @@ impl<'a> Checker<'a> {
             rules::suspicious::use_https::check(self, attr);
         }
 
+        if self.is_rule_enabled(Rule::UnsafeJsInterpolation) && !self.in_raw {
+            rules::suspicious::unsafe_js_interpolation::check(self, attr);
+        }
+
         if element.tag_name.eq_ignore_ascii_case("form") {
             if self.is_rule_enabled(Rule::UppercaseFormMethod) {
                 rules::style::uppercase_form_method::check(self, attr);

@@ -1,0 +1,38 @@
+<!-- Attributes htmx always evaluates -->
+<button hx-on:click="remove('{{ item.name }}')">Remove</button>
+<button hx-on-click="remove('{{ item.name }}')">Remove</button>
+<button hx-on="click -> remove('{{ item.name }}')">Remove</button>
+<button DATA-HX-ON::after-request="remove('{{ item.name }}')">Remove</button>
+<button hx-get="/items" hx-vars="name: '{{ item.name }}'">Load</button>
+<p hx-live="render('{{ item.name }}')"></p>
+<p hx-live:text="'{{ item.name }}'"></p>
+
+<!-- The filter of a trigger, wherever its trigger is -->
+<div hx-get="/page" hx-trigger="{% if lazy %}intersect once{% else %}load[hash === '{{ page }}']{% endif %}"></div>
+<div hx-get="/page" hx-trigger="click from:body, every {{ poll }}s [tab == '{{ page }}']"></div>
+<div hx-get="/page" hx-trigger="keyup[key == ']' || key == '[' || key == '{{ key }}']"></div>
+
+<!-- Values with a `js:` prefix -->
+<div hx-get="/items" hx-vals="{% if item %}js:{name: '{{ item.name }}'}{% endif %}"></div>
+<div hx-get="/items" hx-headers="javascript:{name: '{{ item.name }}'}"></div>
+<div hx-get="/items" hx-vals:inherited="js:{name: '{{ item.name }}'}"></div>
+
+<!-- Data that can supply the prefix -->
+<div hx-get="/items" hx-vals="{{ hx_vals }}"></div>
+<div hx-get="/items" hx-vals=" {% if empty %}{}{% else %}{{ vals|escapejs }}{% endif %}"></div>
+<div hx-get="/items" hx-vals="{% if empty %}{}{% endif %}{{ vals }}"></div>
+<div hx-get="/items" hx-request="j{{ config }}"></div>
+
+<!-- `escapejs` outside a quoted string -->
+<button hx-on:click="select({{ item.name|escapejs }})">Select</button>
+<button hx-on:click="$(`#stage{{ stage.name|escapejs }}`).click()">Select</button>
+<button hx-on:click="log('it\'s'); select({{ item.name|escapejs }})">Select</button>
+
+<!-- Filters that do not escape for JavaScript -->
+<button hx-on:click="select('{{ item.name|escapejs|default:item.slug }}')">Select</button>
+<button hx-on:click="select('{{ item.pk|default:item.name }}')">Select</button>
+<button hx-on:click="select('{{ item.pk|get_item_name }}')">Select</button>
+<button hx-on:click="select('{{ item.active|yesno:item.labels }}')">Select</button>
+
+<!-- A query parameter named like a primary key -->
+<button hx-on:click="select('{{ request.GET.id }}')">Select</button>

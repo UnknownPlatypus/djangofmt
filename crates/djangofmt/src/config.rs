@@ -9,7 +9,10 @@ use djangofmt_lint::LintConfiguration;
 use djangofmt_syntax::Profile;
 
 use crate::args::CheckCommand;
-use crate::pyproject::{EndblockLabelOptions, LintSettings, UnsortedTailwindClassesOptions};
+use crate::pyproject::{
+    EndblockLabelOptions, LintSettings, UnsafeJsInterpolationOptions,
+    UnsortedTailwindClassesOptions,
+};
 
 /// Collapse a `--flag` / `--no-flag` pair into an optional bool.
 #[must_use]
@@ -62,6 +65,9 @@ pub fn resolve_lint_configuration(
     let endblock_label = lint
         .and_then(|l| l.endblock_label.clone())
         .map_or_default(EndblockLabelOptions::into_settings);
+    let unsafe_js_interpolation = lint
+        .and_then(|l| l.unsafe_js_interpolation.clone())
+        .map_or_default(UnsafeJsInterpolationOptions::into_settings);
     let unsorted_tailwind_classes = lint
         .and_then(|l| l.unsorted_tailwind_classes.clone())
         .map_or_default(UnsortedTailwindClassesOptions::into_settings);
@@ -72,6 +78,7 @@ pub fn resolve_lint_configuration(
         preview,
         target_version,
         endblock_label,
+        unsafe_js_interpolation,
         unsorted_tailwind_classes,
     }
 }

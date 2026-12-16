@@ -15,6 +15,15 @@ pub mod endblock_label {
     }
 }
 
+pub mod unsafe_js_interpolation {
+    /// Settings for [`crate::registry::Rule::UnsafeJsInterpolation`].
+    #[derive(Debug, Clone, Default, PartialEq, Eq)]
+    pub struct Settings {
+        /// Filters whose output is safe in JavaScript, besides the built-in ones.
+        pub safe_filters: Vec<String>,
+    }
+}
+
 pub mod unsorted_tailwind_classes {
     /// Settings for [`crate::registry::Rule::UnsortedTailwindClasses`].
     #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -32,6 +41,7 @@ pub struct Settings {
     /// The Django version the templates target. `None` keeps version-gated rules off.
     pub target_version: Option<DjangoVersion>,
     pub endblock_label: endblock_label::Settings,
+    pub unsafe_js_interpolation: unsafe_js_interpolation::Settings,
     pub unsorted_tailwind_classes: unsorted_tailwind_classes::Settings,
 }
 
@@ -54,6 +64,7 @@ impl Settings {
                 .collect(),
             target_version: Some(DjangoVersion::MAX),
             endblock_label: endblock_label::Settings::default(),
+            unsafe_js_interpolation: unsafe_js_interpolation::Settings::default(),
             unsorted_tailwind_classes: unsorted_tailwind_classes::Settings::default(),
         }
     }
@@ -79,6 +90,7 @@ pub struct LintConfiguration {
     /// The Django version the templates target.
     pub target_version: Option<DjangoVersion>,
     pub endblock_label: endblock_label::Settings,
+    pub unsafe_js_interpolation: unsafe_js_interpolation::Settings,
     pub unsorted_tailwind_classes: unsorted_tailwind_classes::Settings,
 }
 
@@ -132,6 +144,7 @@ impl LintConfiguration {
                 rules,
                 target_version: self.target_version,
                 endblock_label: self.endblock_label,
+                unsafe_js_interpolation: self.unsafe_js_interpolation,
                 unsorted_tailwind_classes: self.unsorted_tailwind_classes,
             },
             warnings,
