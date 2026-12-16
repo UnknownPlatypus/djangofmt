@@ -188,16 +188,16 @@ source: crates/djangofmt_lint/tests/check/main.rs
  28 │ <button hx-on:click="$(`#stage{{ stage.name|escapejs }}`).click()">Select</button>
     ·                               ────────────┬────────────
     ·                                           ╰── here
- 29 │ <button hx-on:click="log('it\'s'); select({{ item.name|escapejs }})">Select</button>
+ 29 │ <button hx-on:click="log('it\'s \{{ item.id }}'); select({{ item.name|escapejs }})">Select</button>
     ╰────
   help: Put it inside a single or double-quoted string
 
   × Misplaced `escapejs` leaves interpolated data unsafe in `hx-on:click`
-    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:29:43]
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:29:58]
  28 │ <button hx-on:click="$(`#stage{{ stage.name|escapejs }}`).click()">Select</button>
- 29 │ <button hx-on:click="log('it\'s'); select({{ item.name|escapejs }})">Select</button>
-    ·                                           ────────────┬───────────
-    ·                                                       ╰── here
+ 29 │ <button hx-on:click="log('it\'s \{{ item.id }}'); select({{ item.name|escapejs }})">Select</button>
+    ·                                                          ────────────┬───────────
+    ·                                                                      ╰── here
  30 │ 
     ╰────
   help: Put it inside a single or double-quoted string

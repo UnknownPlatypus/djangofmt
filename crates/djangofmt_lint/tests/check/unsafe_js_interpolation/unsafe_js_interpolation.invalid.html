@@ -26,7 +26,7 @@
 <!-- `escapejs` outside a quoted string -->
 <button hx-on:click="select({{ item.name|escapejs }})">Select</button>
 <button hx-on:click="$(`#stage{{ stage.name|escapejs }}`).click()">Select</button>
-<button hx-on:click="log('it\'s'); select({{ item.name|escapejs }})">Select</button>
+<button hx-on:click="log('it\'s \{{ item.id }}'); select({{ item.name|escapejs }})">Select</button>
 
 <!-- Filters that do not escape for JavaScript -->
 <button hx-on:click="select('{{ item.name|escapejs|default:item.slug }}')">Select</button>

@@ -229,13 +229,23 @@ fn trigger_filters(value: &str) -> Vec<&str> {
             }
             Piece::Char(']') if depth > 0 && quote.is_none() => {
                 depth -= 1;
-                let event = trigger.text.trim();
-                if depth == 0 && (!event.contains(is_space) || event.starts_with("every ")) {
+                // An event name, or `every` and its interval.
+                let words = if trigger.text.trim_start().starts_with("every ") {
+                    2
+                } else {
+                    1
+                };
+                if depth == 0 && trigger.text.split_whitespace().count() <= words {
                     filters.push(&value[filter_start..at]);
                 }
             }
             Piece::Char(c) if depth > 0 => track_quote(&mut quote, c),
-            Piece::Char(',') => trigger.text.clear(),
+            // Not a comma inside a selector list, as in `click from:(.a, .b)`.
+            Piece::Char(',')
+                if trigger.text.rfind(['(', '{']) <= trigger.text.rfind([')', '}']) =>
+            {
+                trigger.text.clear();
+            }
             Piece::Char(c) => trigger.text.push(c),
             Piece::Tag(name) => trigger.enter_tag(name),
             Piece::Interpolation(_) => {}
@@ -281,6 +291,7 @@ fn check_code(checker: &Checker<'_>, attr: &NativeAttribute<'_>, code: &str) {
     for (at, piece) in pieces(code) {
         match piece {
             Piece::Interpolation(tag) => {
+                escaped = false;
                 let kind = match output(checker, tag) {
                     Output::Safe => continue,
                     Output::EscapeJs if matches!(quote, Some('\'' | '"')) => continue,

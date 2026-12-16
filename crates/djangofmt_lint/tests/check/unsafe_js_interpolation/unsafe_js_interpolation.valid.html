@@ -16,6 +16,8 @@
 
 <!-- Outside the filter of a trigger -->
 <div hx-get="/search" hx-trigger="click[ctrlKey] from:[data-menus='all,{{ menu.name }}']"></div>
+<div hx-get="/search" hx-trigger="every 2s from:[data-menu='{{ menu.name }}']"></div>
+<div hx-get="/search" hx-trigger="click from:(.a, [data-menu='{{ menu.name }}'])"></div>
 <div hx-get="/search" hx-trigger="click] from:#{{ menu.name }}"></div>
 
 <!-- JSON values -->
