@@ -19,15 +19,15 @@ use crate::fs::relativize_path;
 use crate::pyproject::PyprojectSettings;
 use editorconfig_parser::EditorConfig;
 
-/// Build a [`FormatterConfig`] by merging CLI arguments with `pyproject.toml` and `.editorconfig` settings.
+/// Build [`FormatterOptions`] by merging CLI arguments with `pyproject.toml` and `.editorconfig` settings.
 ///
 /// Precedence is `cli` > `pyproject` > `editorconfig` > `default`.
 #[must_use]
-pub fn formatter_config_from_args(
+pub fn formatter_options_from_args(
     args: &FormatCommand,
     pyproject: &PyprojectSettings,
     editorconfig: &EditorconfigSettings,
-) -> FormatterConfig {
+) -> FormatterOptions {
     let line_length = args
         .line_length
         .or(pyproject.line_length)
@@ -53,13 +53,13 @@ pub fn formatter_config_from_args(
     .or(pyproject.preserve_unquoted_attrs)
     .unwrap_or_default();
 
-    FormatterConfig::new(FormatterOptions {
+    FormatterOptions {
         line_length,
         indent_width,
         custom_blocks,
         html_void_self_closing,
         preserve_unquoted_attrs,
-    })
+    }
 }
 
 /// Merge custom blocks from CLI arguments and pyproject.toml settings, deduplicating entries.
@@ -123,11 +123,15 @@ impl<'a> FormatContext<'a> {
 
     fn build_config(&self, path: &Path) -> FormatterConfig {
         let editorconfig = editorconfig::resolve_editorconfig(self.editorconfig, path);
-        formatter_config_from_args(self.args, self.pyproject, &editorconfig)
+        FormatterConfig::new(formatter_options_from_args(
+            self.args,
+            self.pyproject,
+            &editorconfig,
+        ))
     }
 }
 
-/// Warn here, once per run, rather than in [`formatter_config_from_args`], which may run per file.
+/// Warn here, once per run, rather than in [`formatter_options_from_args`], which may run per file.
 pub(crate) fn warn_deprecated_options(args: &FormatCommand, pyproject: &PyprojectSettings) {
     if args.preserve_unquoted_attrs
         || args.no_preserve_unquoted_attrs
@@ -356,17 +360,17 @@ mod tests {
     }
 
     #[test]
-    fn formatter_config_from_args_defaults() {
+    fn formatter_options_from_args_defaults() {
         let args = FormatCommand::default();
         let pyproject = PyprojectSettings::default();
-        let config =
-            formatter_config_from_args(&args, &pyproject, &EditorconfigSettings::default());
-        assert_eq!(config.markup.layout.print_width, 120);
-        assert_eq!(config.markup.layout.indent_width, 4);
+        let options =
+            formatter_options_from_args(&args, &pyproject, &EditorconfigSettings::default());
+        assert_eq!(usize::from(options.line_length), 120);
+        assert_eq!(options.indent_width.value(), 4);
     }
 
     #[test]
-    fn formatter_config_from_args_cli_overrides_pyproject() {
+    fn formatter_options_from_args_cli_overrides_pyproject() {
         let args = FormatCommand {
             line_length: Some(LineLength::try_from(80u16).unwrap()),
             indent_width: Some(IndentWidth::try_from(2u8).unwrap()),
@@ -379,64 +383,64 @@ mod tests {
             html_void_self_closing: Some(SelfClosing::Never),
             ..Default::default()
         };
-        let config =
-            formatter_config_from_args(&args, &pyproject, &EditorconfigSettings::default());
-        assert_eq!(config.markup.layout.print_width, 80);
-        assert_eq!(config.markup.layout.indent_width, 2);
-        assert_eq!(config.markup.language.html_void_self_closing, Some(true));
+        let options =
+            formatter_options_from_args(&args, &pyproject, &EditorconfigSettings::default());
+        assert_eq!(usize::from(options.line_length), 80);
+        assert_eq!(options.indent_width.value(), 2);
+        assert_eq!(options.html_void_self_closing, SelfClosing::Always);
     }
 
     #[test]
-    fn formatter_config_from_args_falls_back_to_pyproject() {
+    fn formatter_options_from_args_falls_back_to_pyproject() {
         let args = FormatCommand::default();
         let pyproject = PyprojectSettings {
             line_length: Some(LineLength::try_from(200u16).unwrap()),
             ..Default::default()
         };
-        let config =
-            formatter_config_from_args(&args, &pyproject, &EditorconfigSettings::default());
-        assert_eq!(config.markup.layout.print_width, 200);
+        let options =
+            formatter_options_from_args(&args, &pyproject, &EditorconfigSettings::default());
+        assert_eq!(usize::from(options.line_length), 200);
     }
 
     #[test]
-    fn formatter_config_from_args_falls_back_to_editorconfig() {
+    fn formatter_options_from_args_falls_back_to_editorconfig() {
         let args = FormatCommand::default();
         let editorconfig = EditorconfigSettings {
             line_length: Some(LineLength::try_from(100u16).unwrap()),
             indent_width: Some(IndentWidth::try_from(2u8).unwrap()),
         };
-        let config =
-            formatter_config_from_args(&args, &PyprojectSettings::default(), &editorconfig);
-        assert_eq!(config.markup.layout.print_width, 100);
-        assert_eq!(config.markup.layout.indent_width, 2);
+        let options =
+            formatter_options_from_args(&args, &PyprojectSettings::default(), &editorconfig);
+        assert_eq!(usize::from(options.line_length), 100);
+        assert_eq!(options.indent_width.value(), 2);
     }
 
     #[test]
-    fn formatter_config_preserve_unquoted_attrs_from_cli() {
+    fn formatter_options_preserve_unquoted_attrs_from_cli() {
         let args = FormatCommand {
             preserve_unquoted_attrs: true,
             ..Default::default()
         };
         let pyproject = PyprojectSettings::default();
-        let config =
-            formatter_config_from_args(&args, &pyproject, &EditorconfigSettings::default());
-        assert!(config.markup.language.preserve_unquoted_attrs);
+        let options =
+            formatter_options_from_args(&args, &pyproject, &EditorconfigSettings::default());
+        assert!(options.preserve_unquoted_attrs);
     }
 
     #[test]
-    fn formatter_config_preserve_unquoted_attrs_from_pyproject() {
+    fn formatter_options_preserve_unquoted_attrs_from_pyproject() {
         let args = FormatCommand::default();
         let pyproject = PyprojectSettings {
             preserve_unquoted_attrs: Some(true),
             ..Default::default()
         };
-        let config =
-            formatter_config_from_args(&args, &pyproject, &EditorconfigSettings::default());
-        assert!(config.markup.language.preserve_unquoted_attrs);
+        let options =
+            formatter_options_from_args(&args, &pyproject, &EditorconfigSettings::default());
+        assert!(options.preserve_unquoted_attrs);
     }
 
     #[test]
-    fn formatter_config_no_preserve_unquoted_attrs_cli_overrides_pyproject() {
+    fn formatter_options_no_preserve_unquoted_attrs_cli_overrides_pyproject() {
         let args = FormatCommand {
             no_preserve_unquoted_attrs: true,
             ..Default::default()
@@ -445,9 +449,9 @@ mod tests {
             preserve_unquoted_attrs: Some(true),
             ..Default::default()
         };
-        let config =
-            formatter_config_from_args(&args, &pyproject, &EditorconfigSettings::default());
-        assert!(!config.markup.language.preserve_unquoted_attrs);
+        let options =
+            formatter_options_from_args(&args, &pyproject, &EditorconfigSettings::default());
+        assert!(!options.preserve_unquoted_attrs);
     }
 
     #[rstest]

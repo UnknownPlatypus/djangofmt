@@ -48,6 +48,6 @@ pub fn parse<'a>(
     Ok(Parsed {
         source,
         profile,
-        ast: Parser::new(source, profile.markup_language(), custom_blocks.to_vec()).parse_root()?,
+        ast: Parser::new(source, profile.into(), custom_blocks.to_vec()).parse_root()?,
     })
 }

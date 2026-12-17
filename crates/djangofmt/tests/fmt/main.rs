@@ -2,8 +2,11 @@
 mod common;
 
 use common::build_settings;
+use djangofmt::args::FormatCommand;
+use djangofmt::commands::format::formatter_options_from_args;
+use djangofmt::editorconfig::EditorconfigSettings;
 use djangofmt::pyproject::PyprojectSettings;
-use djangofmt_formatter::{FormatterConfig, FormatterOptions, format_text};
+use djangofmt_formatter::{FormatterConfig, format_text};
 use djangofmt_syntax::Profile;
 use insta::{assert_snapshot, glob};
 use std::{collections::BTreeMap, fs, path::Path};
@@ -21,7 +24,11 @@ fn fmt_snapshot() {
 
         if let Some(options) = options {
             for (option_name, pyproject) in options {
-                let config = build_config(&pyproject);
+                let config = FormatterConfig::new(formatter_options_from_args(
+                    &FormatCommand::default(),
+                    &pyproject,
+                    &EditorconfigSettings::default(),
+                ));
                 let output = run_format_test(path, &input, &config);
                 build_settings(path).bind(|| {
                     let name = path.file_stem().unwrap().to_str().unwrap();
@@ -37,16 +44,6 @@ fn fmt_snapshot() {
             });
         }
     });
-}
-
-fn build_config(pyproject: &PyprojectSettings) -> FormatterConfig {
-    FormatterConfig::new(FormatterOptions {
-        line_length: pyproject.line_length.unwrap_or_default(),
-        indent_width: pyproject.indent_width.unwrap_or_default(),
-        custom_blocks: pyproject.custom_blocks.clone(),
-        html_void_self_closing: pyproject.html_void_self_closing.unwrap_or_default(),
-        preserve_unquoted_attrs: pyproject.preserve_unquoted_attrs.unwrap_or_default(),
-    })
 }
 
 fn run_format_test(path: &Path, input: &str, config: &FormatterConfig) -> String {

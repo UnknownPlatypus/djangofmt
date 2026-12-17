@@ -23,7 +23,7 @@ static JSON_MEMORY: LazyLock<dprint_plugin_json::FormatMemory> =
     LazyLock::new(dprint_plugin_json::FormatMemory::new);
 
 /// User-facing options used to build a [`FormatterConfig`].
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Default)]
 pub struct FormatterOptions {
     pub line_length: LineLength,
     pub indent_width: IndentWidth,
@@ -36,11 +36,11 @@ pub struct FormatterOptions {
 #[derive(Debug, Clone)]
 pub struct FormatterConfig {
     /// Config for main HTML/Jinja formatter.
-    pub markup: markup_fmt::config::FormatOptions,
+    markup: markup_fmt::config::FormatOptions,
     /// Config for CSS/SCSS formatter.
-    pub malva: malva::config::FormatOptions,
+    malva: malva::config::FormatOptions,
     /// Config for JSON formatter.
-    pub json: dprint_plugin_json::configuration::Configuration,
+    json: dprint_plugin_json::configuration::Configuration,
 }
 
 impl FormatterConfig {
@@ -61,15 +61,7 @@ impl Default for FormatterConfig {
     }
 }
 
-const fn markup_language(profile: Profile) -> markup_fmt::Language {
-    match profile {
-        Profile::Django => markup_fmt::Language::Django,
-        Profile::Jinja => markup_fmt::Language::Jinja,
-    }
-}
-
 /// Build default `markup_fmt` options for HTML/Jinja formatting.
-#[must_use]
 fn build_markup_options(options: FormatterOptions) -> markup_fmt::config::FormatOptions {
     markup_fmt::config::FormatOptions {
         layout: markup_fmt::config::LayoutOptions {
@@ -181,7 +173,7 @@ pub fn format_text(
     }
     let result = markup_fmt::format_text(
         source,
-        markup_language(profile),
+        markup_fmt::Language::from(profile),
         &config.markup,
         |code, hints| {
             match hints.ext {
@@ -266,14 +258,10 @@ pub fn format_text(
             }
         },
     );
-    match result {
-        Ok(formatted) => Ok(Some(formatted)),
+    match result.map_err(syntax_error) {
         // `file-ignore[invalid-syntax]` quarantines the file instead of reporting.
-        Err(markup_fmt::FormatError::Syntax(_)) if ignores.invalid_syntax => Ok(None),
-        Err(markup_fmt::FormatError::Syntax(err)) => Err(err),
-        Err(markup_fmt::FormatError::External(_)) => {
-            unreachable!("embedded formatters fall back to source instead of returning Err")
-        }
+        Err(_) if ignores.invalid_syntax => Ok(None),
+        other => other.map(Some),
     }
 }
 
@@ -283,16 +271,17 @@ pub fn debug_doc_tree(
     config: &FormatterConfig,
     profile: Profile,
 ) -> Result<String, SyntaxError> {
-    match markup_fmt::debug_doc_tree(
-        source,
-        markup_language(profile),
-        &config.markup,
-        |code, _| Ok(code.into()),
-    ) {
-        Ok(ir) => Ok(ir),
-        Err(markup_fmt::FormatError::Syntax(err)) => Err(err),
-        Err(markup_fmt::FormatError::External(_)) => {
-            unreachable!("passthrough external formatter never returns Err")
+    markup_fmt::debug_doc_tree(source, profile.into(), &config.markup, |code, _| {
+        Ok(code.into())
+    })
+    .map_err(syntax_error)
+}
+
+fn syntax_error(err: markup_fmt::FormatError) -> SyntaxError {
+    match err {
+        markup_fmt::FormatError::Syntax(err) => err,
+        markup_fmt::FormatError::External(_) => {
+            unreachable!("embedded formatters fall back to the source instead of returning `Err`")
         }
     }
 }

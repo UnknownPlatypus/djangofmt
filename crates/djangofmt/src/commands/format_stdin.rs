@@ -8,7 +8,7 @@ use crate::ExitStatus;
 use crate::args::FormatCommand;
 use djangofmt_formatter::{FormatterConfig, format_text};
 
-use crate::commands::format::{formatter_config_from_args, warn_deprecated_options};
+use crate::commands::format::{formatter_options_from_args, warn_deprecated_options};
 use crate::config::resolve_profile;
 use crate::editorconfig;
 use crate::error::{CommandError, Result, path_display};
@@ -40,7 +40,7 @@ pub fn format_stdin(cli: &FormatCommand) -> Result<ExitStatus> {
         editorconfig.as_ref(),
         stdin_filename.unwrap_or_else(|| Path::new("")),
     );
-    let config = formatter_config_from_args(cli, &pyproject, &settings);
+    let config = FormatterConfig::new(formatter_options_from_args(cli, &pyproject, &settings));
 
     match super::catch_file_panic(stdin_filename, || {
         format_source_code(stdin_filename, &config, profile, cli.check)
