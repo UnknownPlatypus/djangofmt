@@ -1,5 +1,5 @@
 use djangofmt_lint::{Applicability, FileDiagnostics, RuleFixSummary, Settings, lint_text};
-use djangofmt_syntax::{ParseError, Profile};
+use djangofmt_syntax::Profile;
 use markup_fmt::FormatError;
 use miette::{SourceCode, SpanContents};
 use rayon::iter::Either::{Left, Right};
@@ -7,21 +7,19 @@ use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
 use rustc_hash::FxHashMap;
 use std::borrow::Cow;
 use std::fmt::Write;
-use std::fs;
-use std::io::{self, Write as _};
 use std::path::Path;
 use std::time::Instant;
 use tracing::{debug, error, info, warn};
 
+use crate::ExitStatus;
 use crate::args::{CheckCommand, OutputFormat};
 use crate::config::{resolve_bool_arg, resolve_lint_configuration, resolve_profile};
-use crate::error::{CommandError, Error, Result};
-use crate::fs::relativize_path;
+use crate::error::{CommandError, Error, Result, path_display};
 use crate::per_file_ignores::PerFileIgnores;
 use crate::pyproject::{LintSettings, PyprojectSettings};
-use crate::{ExitStatus, STDIN_SENTINEL};
 
 use super::format::merge_custom_blocks;
+use super::{CommandInput, Source, SourceResult};
 
 /// Resolved fix-related configuration after merging CLI args with pyproject settings.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -68,7 +66,7 @@ impl CheckConfig {
 }
 
 /// Per-file outcome of `check_source`.
-pub(crate) struct CheckResult {
+struct CheckResult {
     /// Relativized path, or `-` for stdin.
     display_path: String,
     /// Diagnostics still present after any fixes were applied.
@@ -113,19 +111,19 @@ impl Totals {
     }
 }
 
-/// What `check` and `check_stdin` share once the pyproject is loaded.
-pub(crate) struct CheckRun {
+/// Resolved configuration and rules shared across every template in a `check` run.
+struct CheckRun {
     config: CheckConfig,
     settings: Settings,
     per_file_ignores: Option<PerFileIgnores>,
     /// Same custom blocks as `format`, so both commands lint/format the same AST.
-    pub(crate) custom_blocks: Vec<String>,
+    custom_blocks: Vec<String>,
     /// One value carries both "should we fix" and "how far", so they can't disagree.
-    pub(crate) fix: Option<Applicability>,
+    fix: Option<Applicability>,
 }
 
 impl CheckRun {
-    pub(crate) fn new(
+    fn new(
         args: &CheckCommand,
         pyproject: &PyprojectSettings,
         project_root: &Path,
@@ -172,7 +170,7 @@ impl CheckRun {
     }
 
     /// The run's settings, narrowed by `per-file-ignores` when they match `path`.
-    pub(crate) fn settings_for(&self, path: Option<&Path>) -> Cow<'_, Settings> {
+    fn settings_for(&self, path: Option<&Path>) -> Cow<'_, Settings> {
         let Some((pfi, path)) = self.per_file_ignores.as_ref().zip(path) else {
             return Cow::Borrowed(&self.settings);
         };
@@ -187,7 +185,7 @@ impl CheckRun {
     }
 
     /// Print diagnostics, errors and the summary, then fold them into the exit code.
-    pub(crate) fn report(&self, results: &[CheckResult], errors: Vec<CommandError>) -> ExitStatus {
+    fn report(&self, results: &[CheckResult], errors: Vec<CommandError>) -> ExitStatus {
         let nb_errors = super::report_errors(errors, "check", self.config.output_format);
 
         let totals = Totals::of(results);
@@ -216,39 +214,46 @@ impl CheckRun {
     }
 }
 
-/// Check the given files for linting errors.
+/// Check the given files (or stdin) for linting errors.
 pub fn check(args: &CheckCommand) -> Result<ExitStatus> {
-    let resolved = super::resolve_command(&args.files, &args.file_selection)?;
+    let resolved = super::resolve_command(
+        &args.files,
+        args.stdin_filename.as_deref(),
+        &args.file_selection,
+    )?;
     let run = CheckRun::new(args, &resolved.pyproject, &resolved.project_root)?;
 
-    let start = Instant::now();
-    let (results, errors): (Vec<_>, Vec<_>) = resolved
-        .files
-        .par_iter()
-        .map(|path| {
-            let settings = run.settings_for(Some(path));
-            let profile = resolve_profile(
-                args.template.profile,
-                resolved.pyproject.profile,
-                Some(path),
-            );
-            super::catch_file_panic(Some(path), || {
-                check_source(
-                    Source::File(path),
-                    profile,
-                    &settings,
-                    &run.custom_blocks,
-                    run.fix,
-                )
-            })
-        })
-        .partition_map(|result| match result {
-            Ok(r) => Left(r),
-            Err(err) => Right(*err),
-        });
+    let check_one = |source: Source<'_>| {
+        let path = source.path();
+        let settings = run.settings_for(path);
+        let profile = resolve_profile(args.template.profile, resolved.pyproject.profile, path);
+        source.catch_panic(|| check_source(source, profile, &settings, &run.custom_blocks, run.fix))
+    };
 
-    let duration = start.elapsed();
-    debug!("Checked {} files in {:.2?}", resolved.files.len(), duration);
+    let (results, errors) = match resolved.input {
+        CommandInput::ExcludedStdin => {
+            if run.fix.is_some() {
+                super::parrot_stdin()?;
+            }
+            return Ok(ExitStatus::Success);
+        }
+        CommandInput::Stdin(path) => match check_one(Source::Stdin(path.as_deref())) {
+            Ok(result) => (vec![result], Vec::new()),
+            Err(err) => (Vec::new(), vec![*err]),
+        },
+        CommandInput::Files(files) => {
+            let start = Instant::now();
+            let partitioned = files
+                .par_iter()
+                .map(|path| check_one(Source::File(path)))
+                .partition_map(|result| match result {
+                    Ok(r) => Left(r),
+                    Err(err) => Right(*err),
+                });
+            debug!("Checked {} files in {:.2?}", files.len(), start.elapsed());
+            partitioned
+        }
+    };
 
     Ok(run.report(&results, errors))
 }
@@ -384,46 +389,21 @@ fn print_show_fixes(results: &[CheckResult], total_applied: usize) {
     }
 }
 
-/// Where a checked template is read from, and where its fixed text is written back to.
-#[derive(Clone, Copy)]
-pub(crate) enum Source<'a> {
-    File(&'a Path),
-    /// Standard input, named through `--stdin-filename` when the editor knows the path.
-    Stdin(Option<&'a Path>),
-}
-
-impl<'a> Source<'a> {
-    const fn path(self) -> Option<&'a Path> {
-        match self {
-            Self::File(path) => Some(path),
-            Self::Stdin(path) => path,
-        }
-    }
-
-    fn read(self) -> std::result::Result<String, Box<CommandError>> {
-        match self {
-            Self::File(path) => fs::read_to_string(path),
-            Self::Stdin(_) => io::read_to_string(io::stdin().lock()),
-        }
-        .map_err(|err| CommandError::Read(self.path().map(Path::to_path_buf), err).into())
-    }
-}
-
 /// Check one template for linting issues, applying fixes when requested.
 #[tracing::instrument(
     level = "debug",
     skip_all,
     fields(path = ?source.path())
 )]
-pub(crate) fn check_source(
+fn check_source(
     source: Source<'_>,
     profile: Profile,
     settings: &Settings,
     custom_blocks: &[String],
     fix: Option<Applicability>,
-) -> std::result::Result<CheckResult, Box<CommandError>> {
+) -> SourceResult<CheckResult> {
     let path = source.path();
-    let display_path = path.map_or_else(|| STDIN_SENTINEL.to_owned(), relativize_path);
+    let display_path = path_display(path);
     let text = source.read()?;
 
     let outcome = lint_text(&text, settings, profile.into(), custom_blocks, fix, path);
@@ -436,21 +416,12 @@ pub(crate) fn check_source(
             .ok()
             .and_then(|outcome| outcome.as_ref()?.fixed.as_deref())
             .unwrap_or(&text);
-        io::stdout()
-            .lock()
-            .write_all(echoed.as_bytes())
-            .map_err(|err| CommandError::Write(path.map(Path::to_path_buf), err))?;
+        source.write(echoed)?;
     }
 
     let outcome = match outcome {
         Ok(outcome) => outcome,
-        Err(err) => {
-            let err = ParseError::new(&display_path, text, &FormatError::Syntax(err));
-            return Err(Box::new(CommandError::Parse(
-                path.map(Path::to_path_buf),
-                err,
-            )));
-        }
+        Err(err) => return Err(source.parse_error(text, &FormatError::Syntax(err))),
     };
     let skipped = outcome.is_none();
     if skipped {
@@ -458,8 +429,8 @@ pub(crate) fn check_source(
     }
     let outcome = outcome.unwrap_or_default();
 
-    if let (Source::File(path), Some(fixed)) = (source, &outcome.fixed) {
-        fs::write(path, fixed).map_err(|err| CommandError::Write(Some(path.to_path_buf()), err))?;
+    if let (Source::File(_), Some(fixed)) = (source, &outcome.fixed) {
+        source.write(fixed)?;
     }
     let text = outcome.fixed.unwrap_or(text);
 

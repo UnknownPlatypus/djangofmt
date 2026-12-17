@@ -348,6 +348,54 @@ fn format_stdin_parse_error_exits_2() {
 }
 
 #[test]
+fn format_stdin_normalizes_relative_filename() {
+    let project = Project::new()
+        .file(
+            ".editorconfig",
+            "root = true\n\n[sub/*.html]\nindent_size = 2\n",
+        )
+        .dir("sub");
+    assert_cmd_snapshot!(
+        cli()
+            .current_dir(project.join("sub"))
+            .args(["--stdin-filename", "./foo.html"])
+            .pass_stdin("{% block a %}\n<p>hi</p>\n{% endblock %}\n"),
+        @"
+    success: true
+    exit_code: 0
+    ----- stdout -----
+    {% block a %}
+      <p>hi</p>
+    {% endblock %}
+
+    ----- stderr -----
+    "
+    );
+    assert_cmd_snapshot!(
+        cli()
+            .current_dir(project.join("sub"))
+            .args(["--stdin-filename", "./foo.html"])
+            .pass_stdin("<div id=></div>"),
+        @"
+    success: false
+    exit_code: 2
+    ----- stdout -----
+
+    ----- stderr -----
+
+      × expected attribute value
+       ╭─[foo.html:1:9]
+     1 │ <div id=></div>
+       ·         ▲
+       ·         ╰── here
+       ╰────
+      help: Add `{# djangofmt: file-ignore[invalid-syntax] #}` at the top of
+            this file, or list it in `extend-exclude`, to skip it.
+    "
+    );
+}
+
+#[test]
 fn format_stdin_force_exclude_parrots_input() {
     let source = "<div   class=\"foo\"  ></div>\n";
     assert_cmd_snapshot!(

@@ -1,13 +1,11 @@
 //! The djangofmt CLI: file discovery, configuration, and parallel formatting and linting runs.
 
 use std::fmt;
-use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::LazyLock;
 
 use clap::CommandFactory;
 use miette::{Diagnostic, MietteHandler, MietteHandlerOpts, ReportHandler};
-use tracing::warn;
 
 use crate::args::Args;
 use crate::logging::setup_tracing;
@@ -96,47 +94,14 @@ pub fn run(
     setup_tracing(global_options.log_level());
 
     match command {
-        Some(args::Commands::Check(ref check_args)) => {
-            if is_stdin(&check_args.files, check_args.stdin_filename.as_deref()) {
-                commands::check_stdin::check_stdin(check_args)
-            } else {
-                commands::check::check(check_args)
-            }
-        }
+        Some(args::Commands::Check(ref check_args)) => commands::check::check(check_args),
         Some(args::Commands::Completions { shell }) => {
             shell.generate(&mut Args::command(), &mut std::io::stdout());
             Ok(ExitStatus::Success)
         }
-        None => {
-            if is_stdin(&fmt.files, fmt.stdin_filename.as_deref()) {
-                commands::format_stdin::format_stdin(&fmt)
-            } else {
-                commands::format::format(&fmt)
-            }
-        }
+        None => commands::format::format(&fmt),
     }
 }
 
 /// Sentinel file argument meaning "read from standard input".
 pub(crate) const STDIN_SENTINEL: &str = "-";
-
-/// Returns true if the command should read from standard input.
-fn is_stdin(files: &[PathBuf], stdin_filename: Option<&Path>) -> bool {
-    let stdin_sentinel = Path::new(STDIN_SENTINEL);
-
-    // If the user provided a `--stdin-filename`, always read from standard input.
-    if stdin_filename.is_some() {
-        if let Some(file) = files.iter().find(|file| file.as_path() != stdin_sentinel) {
-            warn!(
-                "Ignoring file {} in favor of standard input.",
-                file.display()
-            );
-        }
-        return true;
-    }
-
-    let [file] = files else {
-        return false;
-    };
-    file == stdin_sentinel
-}
