@@ -1,11 +1,9 @@
 use djangofmt_formatter::{FormatterConfig, format_text};
 use djangofmt_syntax::Profile;
 use editorconfig_parser::EditorConfig;
-use rayon::iter::Either::{Left, Right};
-use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
 use std::borrow::Cow;
 use std::fmt::Write as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Instant;
 use tracing::{debug, info, warn};
 
@@ -13,8 +11,7 @@ use crate::ExitStatus;
 use crate::args::{FormatCommand, OutputFormat};
 use crate::config::{resolve_bool_arg, resolve_profile};
 use crate::editorconfig::{self, EditorconfigSettings};
-use crate::error::Result;
-use crate::fs::relativize_path;
+use crate::error::{Result, path_display};
 use crate::pyproject::PyprojectSettings;
 
 use super::{CommandInput, Source, SourceResult};
@@ -98,7 +95,7 @@ impl<'a> FormatContext<'a> {
         };
         if !editorconfig::has_per_file_sections(context.editorconfig.as_ref()) {
             // Any filename resolves the same settings here, so build the config once.
-            context.config = Some(context.build_config(Path::new("any")));
+            context.config = Some(context.build_config(None));
         }
         context
     }
@@ -109,14 +106,16 @@ impl<'a> FormatContext<'a> {
 
     /// The config for `path`: the shared one when set, otherwise built for this file.
     fn config_for(&self, path: Option<&Path>) -> Cow<'_, FormatterConfig> {
-        self.config.as_ref().map_or_else(
-            || Cow::Owned(self.build_config(path.unwrap_or_else(|| Path::new("")))),
-            Cow::Borrowed,
-        )
+        self.config
+            .as_ref()
+            .map_or_else(|| Cow::Owned(self.build_config(path)), Cow::Borrowed)
     }
 
-    fn build_config(&self, path: &Path) -> FormatterConfig {
-        let editorconfig = editorconfig::resolve_editorconfig(self.editorconfig.as_ref(), path);
+    fn build_config(&self, path: Option<&Path>) -> FormatterConfig {
+        let editorconfig = editorconfig::resolve_editorconfig(
+            self.editorconfig.as_ref(),
+            path.unwrap_or_else(|| Path::new("")),
+        );
         formatter_config_from_args(self.args, self.pyproject, &editorconfig)
     }
 }
@@ -142,77 +141,55 @@ pub fn format(args: &FormatCommand) -> Result<ExitStatus> {
     )?;
     warn_deprecated_options(args, &resolved.pyproject);
 
-    match resolved.input {
-        CommandInput::ExcludedStdin => {
-            if !args.check {
-                super::parrot_stdin()?;
-            }
-            Ok(ExitStatus::Success)
+    let Some(input) = resolved.input else {
+        if !args.check {
+            super::parrot_stdin()?;
         }
-        CommandInput::Stdin(path) => {
-            let context = FormatContext::new(args, &resolved.pyproject);
-            let source = Source::Stdin(path.as_deref());
-            Ok(
-                match source.catch_panic(|| format_source(source, &context)) {
-                    Ok(FormatResult::Formatted) if args.check => ExitStatus::Failure,
-                    Ok(_) => ExitStatus::Success,
-                    Err(err) => {
-                        super::report_error(*err, OutputFormat::Full);
-                        ExitStatus::Error
-                    }
-                },
-            )
-        }
-        CommandInput::Files(files) => {
-            let context = FormatContext::new(args, &resolved.pyproject);
-            Ok(format_files(&files, &context))
-        }
-    }
-}
+        return Ok(ExitStatus::Success);
+    };
+    let context = FormatContext::new(args, &resolved.pyproject);
 
-fn format_files(files: &[PathBuf], context: &FormatContext) -> ExitStatus {
     let start = Instant::now();
-    let (results, errors): (Vec<_>, Vec<_>) = files
-        .par_iter()
-        .map(|entry| {
-            let source = Source::File(entry);
-            source
-                .catch_panic(|| format_source(source, context))
-                .map(|fmt_res| (entry.as_path(), fmt_res))
-        })
-        .partition_map(|result| match result {
-            Ok(fmt_res) => Left(fmt_res),
-            Err(err) => Right(*err),
-        });
+    let (results, errors) = input
+        .process(|source| format_source(source, &context).map(|fmt_res| (source.path(), fmt_res)));
 
-    debug!("Formatted {} files in {:.2?}", files.len(), start.elapsed());
+    let nb_errors = errors.len();
+    let would_reformat = args.check
+        && results
+            .iter()
+            .any(|(_, res)| *res == FormatResult::Formatted);
 
-    let nb_errors = super::report_errors(errors, "format", OutputFormat::Full);
+    if let CommandInput::Files(files) = &input {
+        debug!("Formatted {} files in {:.2?}", files.len(), start.elapsed());
+        super::report_errors(errors, "format", OutputFormat::Full);
 
-    // In check mode, list what would change instead of writing it.
-    // `files` is sorted and rayon keeps that order, so the listing is deterministic.
-    let mut would_reformat = false;
-    if context.args.check {
-        for (path, res) in &results {
-            if *res == FormatResult::Formatted {
-                would_reformat = true;
-                info!("Would reformat: {}", relativize_path(path));
+        // In check mode, list what would change instead of writing it.
+        if args.check {
+            for (path, res) in &results {
+                if *res == FormatResult::Formatted {
+                    info!("Would reformat: {}", path_display(*path));
+                }
             }
         }
-    }
 
-    let summary = build_summary(results.iter().map(|(_, res)| res), context.args.check);
-    if !summary.is_empty() {
-        info!("{} !", summary);
+        let summary = build_summary(results.iter().map(|(_, res)| res), args.check);
+        if !summary.is_empty() {
+            info!("{} !", summary);
+        }
+    } else {
+        // Stdin answers through stdout and the exit code, so only its error is logged.
+        for err in errors {
+            super::report_error(err, OutputFormat::Full);
+        }
     }
 
     if nb_errors > 0 {
-        return ExitStatus::Error;
+        return Ok(ExitStatus::Error);
     }
     if would_reformat {
-        return ExitStatus::Failure;
+        return Ok(ExitStatus::Failure);
     }
-    ExitStatus::Success
+    Ok(ExitStatus::Success)
 }
 
 /// Format a single template from disk or stdin.
@@ -228,23 +205,16 @@ fn format_source(source: Source<'_>, context: &FormatContext) -> SourceResult<Fo
         Err(err) => return Err(source.parse_error(unformatted, &err)),
     };
 
-    let Some(formatted) = formatted else {
-        if !context.args.check && matches!(source, Source::Stdin(_)) {
-            source.write(&unformatted)?;
-        }
-        return Ok(FormatResult::Skipped);
+    let result = match &formatted {
+        None => FormatResult::Skipped,
+        Some(formatted) if *formatted == unformatted => FormatResult::Unchanged,
+        Some(_) => FormatResult::Formatted,
     };
-
-    let changed = formatted != unformatted;
-    if !context.args.check && (changed || matches!(source, Source::Stdin(_))) {
-        source.write(&formatted)?;
+    if !context.args.check {
+        let updated = formatted.filter(|_| result == FormatResult::Formatted);
+        source.write_back(&unformatted, updated.as_deref())?;
     }
-
-    Ok(if changed {
-        FormatResult::Formatted
-    } else {
-        FormatResult::Unchanged
-    })
+    Ok(result)
 }
 
 /// The result of an individual formatting operation.
@@ -305,6 +275,7 @@ mod tests {
     use djangofmt_formatter::line_width::{IndentWidth, LineLength, SelfClosing};
     use djangofmt_formatter::panic::catch_unwind;
     use std::io;
+    use std::path::PathBuf;
 
     use rstest::rstest;
     #[test]

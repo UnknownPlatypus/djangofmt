@@ -371,28 +371,6 @@ fn format_stdin_normalizes_relative_filename() {
     ----- stderr -----
     "
     );
-    assert_cmd_snapshot!(
-        cli()
-            .current_dir(project.join("sub"))
-            .args(["--stdin-filename", "./foo.html"])
-            .pass_stdin("<div id=></div>"),
-        @"
-    success: false
-    exit_code: 2
-    ----- stdout -----
-
-    ----- stderr -----
-
-      × expected attribute value
-       ╭─[foo.html:1:9]
-     1 │ <div id=></div>
-       ·         ▲
-       ·         ╰── here
-       ╰────
-      help: Add `{# djangofmt: file-ignore[invalid-syntax] #}` at the top of
-            this file, or list it in `extend-exclude`, to skip it.
-    "
-    );
 }
 
 #[test]

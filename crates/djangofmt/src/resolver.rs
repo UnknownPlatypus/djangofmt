@@ -151,16 +151,14 @@ impl PathMatcher {
     }
 }
 
-/// Return `true` if the given filename should be force-excluded based on the resolved configuration.
+/// Return `true` if the given normalized filename should be force-excluded based on the resolved configuration.
 /// Returns `false` if `force_exclude` is disabled.
 pub fn is_force_excluded(filename: &Path, config: &ResolvedDiscoveryConfig) -> Result<bool, Error> {
     if !config.force_exclude {
         return Ok(false);
     }
     let exclude = PathMatcher::new(&config.exclude, &config.project_root, "exclude")?;
-    // Stdin filenames may be relative to the cwd and may not exist on disk.
-    let path = crate::fs::normalize_path(filename);
-    Ok(exclude.matches_ancestor(&path, &config.project_root))
+    Ok(exclude.matches_ancestor(filename, &config.project_root))
 }
 
 /// Resolve a list of CLI paths (files and/or directories) into a flat,

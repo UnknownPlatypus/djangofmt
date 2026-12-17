@@ -2,8 +2,6 @@ use djangofmt_lint::{Applicability, FileDiagnostics, RuleFixSummary, Settings, l
 use djangofmt_syntax::Profile;
 use markup_fmt::FormatError;
 use miette::{SourceCode, SpanContents};
-use rayon::iter::Either::{Left, Right};
-use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
 use rustc_hash::FxHashMap;
 use std::borrow::Cow;
 use std::fmt::Write;
@@ -223,37 +221,25 @@ pub fn check(args: &CheckCommand) -> Result<ExitStatus> {
     )?;
     let run = CheckRun::new(args, &resolved.pyproject, &resolved.project_root)?;
 
-    let check_one = |source: Source<'_>| {
-        let path = source.path();
-        let settings = run.settings_for(path);
-        let profile = resolve_profile(args.template.profile, resolved.pyproject.profile, path);
-        source.catch_panic(|| check_source(source, profile, &settings, &run.custom_blocks, run.fix))
+    let Some(input) = resolved.input else {
+        if run.fix.is_some() {
+            super::parrot_stdin()?;
+        }
+        return Ok(ExitStatus::Success);
     };
 
-    let (results, errors) = match resolved.input {
-        CommandInput::ExcludedStdin => {
-            if run.fix.is_some() {
-                super::parrot_stdin()?;
-            }
-            return Ok(ExitStatus::Success);
-        }
-        CommandInput::Stdin(path) => match check_one(Source::Stdin(path.as_deref())) {
-            Ok(result) => (vec![result], Vec::new()),
-            Err(err) => (Vec::new(), vec![*err]),
-        },
-        CommandInput::Files(files) => {
-            let start = Instant::now();
-            let partitioned = files
-                .par_iter()
-                .map(|path| check_one(Source::File(path)))
-                .partition_map(|result| match result {
-                    Ok(r) => Left(r),
-                    Err(err) => Right(*err),
-                });
-            debug!("Checked {} files in {:.2?}", files.len(), start.elapsed());
-            partitioned
-        }
-    };
+    let start = Instant::now();
+    let (results, errors) = input.process(|source| {
+        let profile = resolve_profile(
+            args.template.profile,
+            resolved.pyproject.profile,
+            source.path(),
+        );
+        check_source(source, profile, &run)
+    });
+    if let CommandInput::Files(files) = &input {
+        debug!("Checked {} files in {:.2?}", files.len(), start.elapsed());
+    }
 
     Ok(run.report(&results, errors))
 }
@@ -395,28 +381,27 @@ fn print_show_fixes(results: &[CheckResult], total_applied: usize) {
     skip_all,
     fields(path = ?source.path())
 )]
-fn check_source(
-    source: Source<'_>,
-    profile: Profile,
-    settings: &Settings,
-    custom_blocks: &[String],
-    fix: Option<Applicability>,
-) -> SourceResult<CheckResult> {
+fn check_source(source: Source<'_>, profile: Profile, run: &CheckRun) -> SourceResult<CheckResult> {
     let path = source.path();
     let display_path = path_display(path);
     let text = source.read()?;
 
-    let outcome = lint_text(&text, settings, profile.into(), custom_blocks, fix, path);
+    let outcome = lint_text(
+        &text,
+        &run.settings_for(path),
+        profile.into(),
+        &run.custom_blocks,
+        run.fix,
+        path,
+    );
 
-    // `--fix` on stdin always echoes the source (fixed, unchanged or even unparsable)
-    // so editors piping it back never end up with an empty buffer.
-    if matches!(source, Source::Stdin(_)) && fix.is_some() {
-        let echoed = outcome
+    // Before the parse error returns, as stdin is echoed even when unparsable.
+    if run.fix.is_some() {
+        let fixed = outcome
             .as_ref()
             .ok()
-            .and_then(|outcome| outcome.as_ref()?.fixed.as_deref())
-            .unwrap_or(&text);
-        source.write(echoed)?;
+            .and_then(|outcome| outcome.as_ref()?.fixed.as_deref());
+        source.write_back(&text, fixed)?;
     }
 
     let outcome = match outcome {
@@ -429,9 +414,6 @@ fn check_source(
     }
     let outcome = outcome.unwrap_or_default();
 
-    if let (Source::File(_), Some(fixed)) = (source, &outcome.fixed) {
-        source.write(fixed)?;
-    }
     let text = outcome.fixed.unwrap_or(text);
 
     let file_diagnostics = if outcome.diagnostics.is_empty() {

@@ -1,10 +1,13 @@
 use std::fs;
 use std::io::{self, Write as _};
-use std::panic::UnwindSafe;
+use std::panic::RefUnwindSafe;
 use std::path::{Path, PathBuf};
 
+use djangofmt_formatter::panic::catch_unwind;
 use djangofmt_syntax::ParseError;
 use markup_fmt::FormatError;
+use rayon::iter::Either::{Left, Right};
+use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
 use tracing::{error, warn};
 
 use crate::STDIN_SENTINEL;
@@ -19,19 +22,48 @@ pub mod format;
 
 pub(crate) type SourceResult<T> = std::result::Result<T, Box<CommandError>>;
 
-/// Resolved inputs for a command: discovered files, standard input, or force-excluded stdin.
+/// The templates a command runs on.
 pub(crate) enum CommandInput {
     Files(Vec<PathBuf>),
     /// Standard input, with its normalized `--stdin-filename` when provided.
     Stdin(Option<PathBuf>),
-    /// `--stdin-filename` matched `--force-exclude`; commands skip it and parrot stdin when writing.
-    ExcludedStdin,
+}
+
+impl CommandInput {
+    /// Run `f` on each template, converting a panic into a [`CommandError::Panic`] so the run survives it.
+    ///
+    /// Results and errors come in the resolved files' sorted order, which rayon keeps.
+    pub(crate) fn process<'a, T: Send>(
+        &'a self,
+        f: impl Fn(Source<'a>) -> SourceResult<T> + Sync + RefUnwindSafe,
+    ) -> (Vec<T>, Vec<CommandError>) {
+        let run = |source: Source<'a>| {
+            catch_unwind(|| f(source)).unwrap_or_else(|error| {
+                Err(CommandError::Panic(source.owned_path(), Box::new(error)).into())
+            })
+        };
+        match self {
+            Self::Files(files) => files
+                .par_iter()
+                .map(|path| run(Source::File(path)))
+                .partition_map(|result| match result {
+                    Ok(result) => Left(result),
+                    Err(err) => Right(*err),
+                }),
+            // A single template is not worth starting the thread pool for.
+            Self::Stdin(path) => match run(Source::Stdin(path.as_deref())) {
+                Ok(result) => (vec![result], Vec::new()),
+                Err(err) => (Vec::new(), vec![*err]),
+            },
+        }
+    }
 }
 
 /// Shared preamble of `format` and `check`: loads pyproject settings and resolves files or stdin.
 pub(crate) struct ResolvedCommand {
     pub pyproject: PyprojectSettings,
-    pub input: CommandInput,
+    /// [`None`] when `--stdin-filename` is force-excluded: skip it, and parrot stdin when writing.
+    pub input: Option<CommandInput>,
     /// Directory of the nearest `pyproject.toml` (or the cwd), anchoring path-relative config.
     pub project_root: PathBuf,
 }
@@ -48,16 +80,15 @@ pub(crate) fn resolve_command(
     let input = if use_stdin {
         // Normalize to an absolute path so `.editorconfig`, `per-file-ignores`,
         // and diagnostics see the same path shape as discovered files.
-        let path = stdin_filename.map(normalize_path);
-        if let Some(filename) = path.as_deref()
-            && is_force_excluded(filename, &discovery_config)?
-        {
-            CommandInput::ExcludedStdin
-        } else {
-            CommandInput::Stdin(path)
+        match stdin_filename.map(normalize_path) {
+            Some(path) if is_force_excluded(&path, &discovery_config)? => None,
+            path => Some(CommandInput::Stdin(path)),
         }
     } else {
-        CommandInput::Files(resolve_files(files, &discovery_config)?)
+        Some(CommandInput::Files(resolve_files(
+            files,
+            &discovery_config,
+        )?))
     };
 
     Ok(ResolvedCommand {
@@ -122,10 +153,16 @@ impl<'a> Source<'a> {
         .map_err(|err| CommandError::Read(self.owned_path(), err).into())
     }
 
-    pub(crate) fn write(self, content: &str) -> SourceResult<()> {
-        match self {
-            Self::File(path) => fs::write(path, content),
-            Self::Stdin(_) => io::stdout().lock().write_all(content.as_bytes()),
+    /// Write the `updated` text back, [`None`] meaning nothing changed.
+    ///
+    /// Stdin is then echoed as is, so editors piping it back never end up with an empty buffer.
+    pub(crate) fn write_back(self, original: &str, updated: Option<&str>) -> SourceResult<()> {
+        match (self, updated) {
+            (Self::File(_), None) => Ok(()),
+            (Self::File(path), Some(updated)) => fs::write(path, updated),
+            (Self::Stdin(_), _) => io::stdout()
+                .lock()
+                .write_all(updated.unwrap_or(original).as_bytes()),
         }
         .map_err(|err| CommandError::Write(self.owned_path(), err).into())
     }
@@ -135,19 +172,6 @@ impl<'a> Source<'a> {
             self.owned_path(),
             ParseError::new(path_display(self.path()), source, err),
         ))
-    }
-
-    /// Run a per-source task, converting a panic into a [`CommandError::Panic`] so the run survives it.
-    pub(crate) fn catch_panic<T>(
-        self,
-        f: impl FnOnce() -> SourceResult<T> + UnwindSafe,
-    ) -> SourceResult<T> {
-        djangofmt_formatter::panic::catch_unwind(f).unwrap_or_else(|error| {
-            Err(Box::new(CommandError::Panic(
-                self.owned_path(),
-                Box::new(error),
-            )))
-        })
     }
 }
 
@@ -161,8 +185,6 @@ pub(crate) fn report_error(err: CommandError, output_format: OutputFormat) {
 
 /// Log each error as a report, and return the count.
 /// `verb` fills the summary line, e.g. "Couldn't format N files!".
-///
-/// Errors come in the resolved files' sorted order, which rayon keeps.
 pub(crate) fn report_errors(
     errors: Vec<CommandError>,
     verb: &str,
