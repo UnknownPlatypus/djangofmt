@@ -8,11 +8,11 @@ fn main() {
 
 #[divan::bench(args = ALL_TEMPLATES)]
 fn parse_templates(bencher: divan::Bencher, template: &'static Template) {
-    let language = profile(template).into();
+    let profile = profile(template);
     let run = || {
         parse(
             divan::black_box(template.code),
-            divan::black_box(language),
+            divan::black_box(profile),
             &[],
         )
         .expect("Parsing to succeed")

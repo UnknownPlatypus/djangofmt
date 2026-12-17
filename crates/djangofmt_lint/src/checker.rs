@@ -13,8 +13,7 @@ use crate::registry::Rule;
 use crate::rule_set::RuleSet;
 use crate::rules;
 use crate::violation::Violation;
-use djangofmt_syntax::dtl;
-use djangofmt_syntax::{CommentDelimiters, HTML_COMMENT, TEMPLATE_COMMENT};
+use djangofmt_syntax::{CommentDelimiters, HTML_COMMENT, Profile, TEMPLATE_COMMENT, dtl};
 
 /// Runs the AST rules from a visitor over the `markup_fmt` tree.
 #[derive(Debug)]
@@ -46,7 +45,7 @@ impl<'a> Checker<'a> {
     /// Whether the source is parsed as a Django template rather than a Jinja one.
     #[must_use]
     pub const fn is_django(&self) -> bool {
-        matches!(self.context.language(), Language::Django)
+        matches!(self.context.profile(), Profile::Django)
     }
 
     /// The Django version the templates target, [`None`] when it is neither set nor inferred;
@@ -167,10 +166,9 @@ impl<'a> Checker<'a> {
     /// Django names a tag by its first bit; Jinja strips whitespace-control markers first.
     #[must_use]
     pub fn tag_name(&self, tag: &JinjaTag<'a>) -> &'a str {
-        if self.is_django() {
-            dtl::tag_name(tag.content)
-        } else {
-            jinja_tag_name(tag, self.context.language())
+        match self.context.profile() {
+            Profile::Django => dtl::tag_name(tag.content),
+            Profile::Jinja => jinja_tag_name(tag),
         }
     }
 
@@ -394,14 +392,14 @@ impl<'a> Checker<'a> {
 
 /// `parse_jinja_tag_name` on bytes: the name is the run of `[A-Za-z0-9_]` past the
 /// whitespace-control markers and the whitespace. The fork decodes non-ASCII whitespace.
-fn jinja_tag_name<'s>(tag: &JinjaTag<'s>, language: Language) -> &'s str {
+fn jinja_tag_name<'s>(tag: &JinjaTag<'s>) -> &'s str {
     let rest = tag
         .content
         .trim_start_matches(['+', '-'])
         .trim_ascii_start();
     match rest.bytes().next() {
         // `\x0B` and the non-ASCII code points are the whitespace ASCII trimming leaves behind.
-        Some(b) if b == b'\x0B' || b >= 0x80 => parse_jinja_tag_name(tag, language),
+        Some(b) if b == b'\x0B' || b >= 0x80 => parse_jinja_tag_name(tag, Language::Jinja),
         _ => {
             let end = rest
                 .bytes()
@@ -430,7 +428,7 @@ mod tests {
         ] {
             let tag = JinjaTag { content, start: 0 };
             assert_eq!(
-                jinja_tag_name(&tag, Language::Jinja),
+                jinja_tag_name(&tag),
                 parse_jinja_tag_name(&tag, Language::Jinja),
                 "{content:?}"
             );

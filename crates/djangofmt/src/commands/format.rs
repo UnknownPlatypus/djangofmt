@@ -1,4 +1,4 @@
-use djangofmt_formatter::{FormatterConfig, format_text};
+use djangofmt_formatter::{FormatterConfig, FormatterOptions, format_text};
 use djangofmt_syntax::{ParseError, Profile};
 use rayon::iter::Either::{Left, Right};
 use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
@@ -53,13 +53,13 @@ pub fn formatter_config_from_args(
     .or(pyproject.preserve_unquoted_attrs)
     .unwrap_or_default();
 
-    FormatterConfig::new(
+    FormatterConfig::new(FormatterOptions {
         line_length,
         indent_width,
         custom_blocks,
         html_void_self_closing,
         preserve_unquoted_attrs,
-    )
+    })
 }
 
 /// Merge custom blocks from CLI arguments and pyproject.toml settings, deduplicating entries.

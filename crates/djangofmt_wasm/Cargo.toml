@@ -20,7 +20,6 @@ doctest = false
 djangofmt_formatter = { workspace = true }
 djangofmt_lint = { workspace = true }
 djangofmt_syntax = { workspace = true }
-markup_fmt = { workspace = true }
 miette = { workspace = true }
 serde = { workspace = true }
 tsify = { workspace = true }

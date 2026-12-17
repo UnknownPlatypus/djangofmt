@@ -1,9 +1,9 @@
 //! WebAssembly bindings for the browser playground.
 
-use djangofmt_formatter::line_width::{IndentWidth, LineLength, SelfClosing};
-use djangofmt_formatter::{FormatterConfig, format_text};
+use djangofmt_formatter::line_width::{IndentWidth, LineLength};
+use djangofmt_formatter::{FormatterConfig, FormatterOptions, debug_doc_tree, format_text};
 use djangofmt_lint::{FileDiagnostics, Settings, lint_text};
-use djangofmt_syntax::{ParseError, Profile, graphical_handler};
+use djangofmt_syntax::{ParseError, Profile, SyntaxError, graphical_handler};
 use miette::GraphicalTheme;
 use serde::Serialize;
 use tsify::{Ts, Tsify};
@@ -18,7 +18,7 @@ pub fn format(
     profile: &str,
 ) -> Result<String, JsError> {
     let config = formatter_config(line_length, indent_width).map_err(|e| JsError::new(&e))?;
-    let profile = parse_profile(profile).map_err(|e| JsError::new(&e))?;
+    let profile: Profile = profile.parse().map_err(|e: String| JsError::new(&e))?;
     Ok(match format_text(source, &config, profile, None) {
         Ok(opt) => opt.unwrap_or_else(|| source.to_string()),
         Err(err) => render_parse_error(source, &err),
@@ -27,10 +27,10 @@ pub fn format(
 
 #[wasm_bindgen]
 pub fn ast(source: &str, profile: &str) -> Result<String, JsError> {
-    let profile = parse_profile(profile).map_err(|e| JsError::new(&e))?;
-    Ok(match djangofmt_syntax::parse(source, profile.into(), &[]) {
+    let profile: Profile = profile.parse().map_err(|e: String| JsError::new(&e))?;
+    Ok(match djangofmt_syntax::parse(source, profile, &[]) {
         Ok(parsed) => format!("{:#?}", parsed.ast()),
-        Err(e) => render_parse_error(source, &markup_fmt::FormatError::Syntax(e)),
+        Err(err) => render_parse_error(source, &err),
     })
 }
 
@@ -42,14 +42,8 @@ pub fn doc_tree(
     profile: &str,
 ) -> Result<String, JsError> {
     let config = formatter_config(line_length, indent_width).map_err(|e| JsError::new(&e))?;
-    let profile = parse_profile(profile).map_err(|e| JsError::new(&e))?;
-    Ok(markup_fmt::debug_doc_tree(
-        source,
-        markup_fmt::Language::from(profile),
-        &config.markup,
-        |code, _| Ok(code.into()),
-    )
-    .map_or_else(
+    let profile: Profile = profile.parse().map_err(|e: String| JsError::new(&e))?;
+    Ok(debug_doc_tree(source, &config, profile).map_or_else(
         |err| render_parse_error(source, &err),
         |ir| compact_doc_ir(&ir),
     ))
@@ -57,23 +51,11 @@ pub fn doc_tree(
 
 // `usize`, as wasm-bindgen wraps JS numbers into narrower ints: `width=65656` would arrive as 120.
 fn formatter_config(line_length: usize, indent_width: usize) -> Result<FormatterConfig, String> {
-    Ok(FormatterConfig::new(
-        LineLength::try_from(line_length)?,
-        IndentWidth::try_from(indent_width)?,
-        None,
-        SelfClosing::default(),
-        false,
-    ))
-}
-
-fn parse_profile(profile: &str) -> Result<Profile, String> {
-    match profile.to_ascii_lowercase().as_str() {
-        "django" => Ok(Profile::Django),
-        "jinja" => Ok(Profile::Jinja),
-        _ => Err(format!(
-            "Unknown profile `{profile}`, expected `django` or `jinja`"
-        )),
-    }
+    Ok(FormatterConfig::new(FormatterOptions {
+        line_length: LineLength::try_from(line_length)?,
+        indent_width: IndentWidth::try_from(indent_width)?,
+        ..FormatterOptions::default()
+    }))
 }
 
 struct DocNode {
@@ -192,19 +174,16 @@ impl LintResult {
 }
 #[wasm_bindgen]
 pub fn lint(source: &str, profile: &str) -> Result<Ts<LintResult>, JsError> {
-    let profile = parse_profile(profile).map_err(|e| JsError::new(&e))?;
+    let profile: Profile = profile.parse().map_err(|e: String| JsError::new(&e))?;
     Ok(lint_inner(source, profile)?.into_ts()?)
 }
 
 fn lint_inner(source: &str, profile: Profile) -> Result<LintResult, std::fmt::Error> {
-    let outcome = match lint_text(source, &Settings::all(), profile.into(), &[], None, None) {
+    let outcome = match lint_text(source, &Settings::all(), profile, &[], None, None) {
         Ok(Some(outcome)) => outcome,
         // A leading `file-ignore[invalid-syntax]` quarantines the file.
         Ok(None) => return Ok(LintResult::new(0, String::new())),
-        Err(e) => {
-            let err = markup_fmt::FormatError::Syntax(e);
-            return Ok(LintResult::new(1, render_parse_error(source, &err)));
-        }
+        Err(err) => return Ok(LintResult::new(1, render_parse_error(source, &err))),
     };
     let error_count = outcome.diagnostics.len();
 
@@ -222,7 +201,7 @@ fn lint_inner(source: &str, profile: Profile) -> Result<LintResult, std::fmt::Er
     Ok(result)
 }
 
-fn render_parse_error(source: &str, err: &markup_fmt::FormatError) -> String {
+fn render_parse_error(source: &str, err: &SyntaxError) -> String {
     let diagnostic = ParseError::new("template.html", source.to_string(), err);
     let handler = graphical_handler(GraphicalTheme::unicode_nocolor());
     let mut output = String::new();
@@ -236,7 +215,7 @@ fn render_parse_error(source: &str, err: &markup_fmt::FormatError) -> String {
 mod tests {
     use djangofmt_syntax::Profile;
 
-    use super::{ast, doc_tree, format, formatter_config, lint_inner, parse_profile};
+    use super::{ast, doc_tree, format, formatter_config, lint_inner};
 
     #[test]
     fn every_view_renders_the_parse_error() {
@@ -260,10 +239,6 @@ mod tests {
         assert_eq!(
             formatter_config(65656, 4).unwrap_err(),
             "line-length must be between 1 and 320 (got 65656)"
-        );
-        assert_eq!(
-            parse_profile("vue").unwrap_err(),
-            "Unknown profile `vue`, expected `django` or `jinja`"
         );
     }
 

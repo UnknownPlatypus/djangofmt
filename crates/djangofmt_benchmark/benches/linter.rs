@@ -47,8 +47,7 @@ fn check_lint_directive(bencher: divan::Bencher) {
 fn bench_directive(bencher: divan::Bencher, directive: &str) {
     let settings = Settings::default();
     let source = with_directive(&DJANGO_TEMPLATE_LARGE, directive);
-    let parsed =
-        parse(&source, profile(&DJANGO_TEMPLATE_LARGE).into(), &[]).expect("Parsing to succeed");
+    let parsed = parse(&source, profile(&DJANGO_TEMPLATE_LARGE), &[]).expect("Parsing to succeed");
 
     let run = || {
         check(
@@ -67,7 +66,7 @@ fn bench_directive(bencher: divan::Bencher, directive: &str) {
 /// Time `check` only: the AST is parsed once, outside the timed region.
 /// The `check_all_rules` − `check_no_rules` gap is then pure rule-body cost.
 fn bench_check(bencher: divan::Bencher, template: &Template, settings: &Settings) {
-    let parsed = parse(template.code, profile(template).into(), &[]).expect("Parsing to succeed");
+    let parsed = parse(template.code, profile(template), &[]).expect("Parsing to succeed");
 
     let run = || {
         check(

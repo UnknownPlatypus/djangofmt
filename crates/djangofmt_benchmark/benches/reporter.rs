@@ -27,7 +27,7 @@ static DIAGNOSTIC_HEAVY: [&Template; 3] = [
 fn render(bencher: divan::Bencher, template: &'static Template) {
     let diagnostics = lint_source(
         template.code,
-        profile(template).into(),
+        profile(template),
         &[],
         &Settings::all(),
         None,

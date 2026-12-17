@@ -8,7 +8,7 @@
 use std::borrow::Cow;
 use std::path::Path;
 
-use markup_fmt::SyntaxError;
+use djangofmt_syntax::{Profile, SyntaxError};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::fix::{Applicability, IsolationLevel};
@@ -167,7 +167,7 @@ pub enum FixerError {
 pub fn lint_fix(
     source: &str,
     settings: &Settings,
-    profile: markup_fmt::Language,
+    profile: Profile,
     custom_blocks: &[String],
     threshold: Applicability,
     path: Option<&Path>,
@@ -180,7 +180,7 @@ pub fn lint_fix(
 /// [`lint_fix`] with the lint step passed in, so tests can feed it fixes no rule makes.
 fn fix_loop(
     source: &str,
-    profile: markup_fmt::Language,
+    profile: Profile,
     custom_blocks: &[String],
     threshold: Applicability,
     check: impl Fn(&LintInput<'_>) -> Vec<LintDiagnostic>,
@@ -397,7 +397,7 @@ mod tests {
         let result = lint_fix(
             source,
             &settings,
-            markup_fmt::Language::Django,
+            Profile::Django,
             &[],
             Applicability::Safe,
             None,
@@ -409,13 +409,9 @@ mod tests {
 
     #[test]
     fn lint_fix_stops_at_the_iteration_limit() {
-        let result = fix_loop(
-            "<p></p>",
-            markup_fmt::Language::Django,
-            &[],
-            Applicability::Safe,
-            |_| vec![diag_with_fix(Fix::safe_edit(Edit::insertion(" ", 0)))],
-        )
+        let result = fix_loop("<p></p>", Profile::Django, &[], Applicability::Safe, |_| {
+            vec![diag_with_fix(Fix::safe_edit(Edit::insertion(" ", 0)))]
+        })
         .expect("fix_loop");
         assert_eq!(result.applied_count, MAX_FIX_ITERATIONS);
         assert_eq!(result.source.len(), "<p></p>".len() + MAX_FIX_ITERATIONS);
@@ -431,13 +427,9 @@ mod tests {
         ] {
             // `<p id=></p>` does not parse.
             let fix = Fix::safe_edit(Edit::insertion(" id=", source.len() - "></p>".len()));
-            let result = fix_loop(
-                source,
-                markup_fmt::Language::Django,
-                &[],
-                Applicability::Safe,
-                |_| vec![diag_with_fix(fix.clone())],
-            );
+            let result = fix_loop(source, Profile::Django, &[], Applicability::Safe, |_| {
+                vec![diag_with_fix(fix.clone())]
+            });
             assert!(
                 matches!(
                     result,

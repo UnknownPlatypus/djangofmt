@@ -9,7 +9,6 @@ use djangofmt_lint::{
 use djangofmt_syntax::{Profile, graphical_handler, parse};
 
 use insta::{assert_snapshot, glob};
-use markup_fmt::Language;
 use miette::GraphicalTheme;
 use std::fs;
 use std::path::Path;
@@ -66,7 +65,7 @@ fn fix_snapshot() {
     glob!("**/*.invalid.{html,jinja}", |path| {
         let input = fs::read_to_string(path).unwrap();
         let custom_blocks = custom_blocks();
-        let parsed = parse(&input, language_for(path), &custom_blocks)
+        let parsed = parse(&input, profile_for(path), &custom_blocks)
             .unwrap_or_else(|err| panic!("Failed to parse {}: {err:?}", path.display()));
         let stem = path.file_stem().unwrap().to_str().unwrap();
         let settings = settings_for(path);
@@ -159,7 +158,7 @@ fn settings_for(path: &Path) -> Settings {
 fn collect_diagnostics(path: &Path, input: &str) -> Vec<LintDiagnostic> {
     lint_source(
         input,
-        language_for(path),
+        profile_for(path),
         &custom_blocks(),
         &settings_for(path),
         Some(path),
@@ -173,8 +172,8 @@ fn custom_blocks() -> Vec<String> {
 }
 
 /// `.jinja` fixtures run under Jinja, the only profile allowing whitespace-control markers.
-fn language_for(path: &Path) -> Language {
-    Profile::from_path(path).unwrap_or_default().into()
+fn profile_for(path: &Path) -> Profile {
+    Profile::from_path(path).unwrap_or_default()
 }
 
 fn render_check_output(path: &Path, input: String, diagnostics: Vec<LintDiagnostic>) -> String {

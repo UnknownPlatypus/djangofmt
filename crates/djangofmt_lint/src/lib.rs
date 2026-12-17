@@ -7,10 +7,10 @@
 //!
 //! ```
 //! use djangofmt_lint::{lint_source, Settings};
-//! use markup_fmt::Language;
+//! use djangofmt_syntax::Profile;
 //!
 //! let source = r#"<form method="put"></form>"#;
-//! let diagnostics = lint_source(source, Language::Jinja, &[], &Settings::default(), None).unwrap();
+//! let diagnostics = lint_source(source, Profile::Jinja, &[], &Settings::default(), None).unwrap();
 //! assert_eq!(diagnostics.len(), 1);
 //! ```
 
@@ -44,8 +44,7 @@ pub use violation::{Violation, ViolationMetadata};
 use std::borrow::Cow;
 use std::path::Path;
 
-use djangofmt_syntax::{FileIgnores, Parsed, parse};
-use markup_fmt::{Language, SyntaxError};
+use djangofmt_syntax::{FileIgnores, Parsed, Profile, SyntaxError, parse};
 use miette::{Diagnostic, GraphicalReportHandler, NamedSource, Report, SourceSpan};
 use registry::LintSource;
 use rustc_hash::FxHashMap;
@@ -194,7 +193,7 @@ fn check_rules(
     let context = LintContext::new(
         parsed.source(),
         settings,
-        parsed.language(),
+        parsed.profile(),
         path,
         quarantined,
     );
@@ -221,10 +220,10 @@ fn check_rules(
 /// The AST then borrows a prefix of the file, so spans and fixes stay valid against the whole of it.
 pub(crate) fn parse_or_quarantine<'a>(
     source: &'a str,
-    language: Language,
+    profile: Profile,
     custom_blocks: &[String],
 ) -> Result<LintInput<'a>, SyntaxError> {
-    let error = match parse(source, language, custom_blocks) {
+    let error = match parse(source, profile, custom_blocks) {
         Ok(parsed) => {
             return Ok(LintInput {
                 parsed,
@@ -237,7 +236,7 @@ pub(crate) fn parse_or_quarantine<'a>(
         return Err(error);
     };
     Ok(LintInput {
-        parsed: parse(head, language, custom_blocks)?,
+        parsed: parse(head, profile, custom_blocks)?,
         syntax_error: Some(error),
     })
 }
@@ -247,12 +246,12 @@ pub(crate) fn parse_or_quarantine<'a>(
 /// `path` is forwarded to path-aware rules; pass [`None`] when there is no backing file.
 pub fn lint_source(
     source: &str,
-    language: Language,
+    profile: Profile,
     custom_blocks: &[String],
     settings: &Settings,
     path: Option<&Path>,
 ) -> Result<Vec<LintDiagnostic>, SyntaxError> {
-    Ok(parse_or_quarantine(source, language, custom_blocks)?.check(settings, path))
+    Ok(parse_or_quarantine(source, profile, custom_blocks)?.check(settings, path))
 }
 
 /// The rules checking ignore comments, the only ones run on a quarantined file's leading comment.
@@ -285,13 +284,13 @@ pub struct LintOutcome {
 pub fn lint_text(
     source: &str,
     settings: &Settings,
-    language: Language,
+    profile: Profile,
     custom_blocks: &[String],
     fix: Option<Applicability>,
     path: Option<&Path>,
 ) -> Result<Option<LintOutcome>, SyntaxError> {
     let check_only = || {
-        let input = parse_or_quarantine(source, language, custom_blocks)?;
+        let input = parse_or_quarantine(source, profile, custom_blocks)?;
         Ok(LintOutcome {
             diagnostics: input.check(settings, path),
             quarantined: input.quarantined(),
@@ -299,7 +298,7 @@ pub fn lint_text(
         })
     };
     let outcome = match fix
-        .map(|threshold| lint_fix(source, settings, language, custom_blocks, threshold, path))
+        .map(|threshold| lint_fix(source, settings, profile, custom_blocks, threshold, path))
     {
         Some(Ok(result)) => LintOutcome {
             fixed: (result.source != source).then_some(result.source),
@@ -331,7 +330,7 @@ mod tests {
         let settings = Settings::all();
         let quarantined = "{# djangofmt: file-ignore[invalid-syntax] #}\n<div>";
         for fix in [None, Some(Applicability::Safe)] {
-            let lint = |source| lint_text(source, &settings, Language::Jinja, &[], fix, None);
+            let lint = |source| lint_text(source, &settings, Profile::Jinja, &[], fix, None);
             assert!(
                 lint(quarantined).is_ok_and(|outcome| outcome.is_none()),
                 "{fix:?}"
@@ -344,7 +343,7 @@ mod tests {
     fn quarantining_legacy_directive_is_migrated() {
         let legacy = "{# djangofmt:ignore #}\n<div>";
         let fix = Some(Applicability::Safe);
-        let outcome = lint_text(legacy, &Settings::all(), Language::Jinja, &[], fix, None);
+        let outcome = lint_text(legacy, &Settings::all(), Profile::Jinja, &[], fix, None);
         // Not `file-ignore[format]`, which would surface the parse error the directive was hiding.
         assert_eq!(
             outcome.unwrap().unwrap().fixed.as_deref(),
@@ -358,7 +357,7 @@ mod tests {
         let source = "{% partialdef card %}<span>A card</span>{% endpartialdef %}\n\
                       {% include \"tpl.html#card\" %}";
         let codes = |path| {
-            lint_source(source, Language::Jinja, &[], &settings, path)
+            lint_source(source, Profile::Jinja, &[], &settings, path)
                 .unwrap()
                 .into_iter()
                 .map(|diagnostic| diagnostic.code)

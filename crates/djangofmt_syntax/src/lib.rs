@@ -14,6 +14,7 @@ pub use ignore::{
     FILE_IGNORE, FORMAT_IGNORE_DIRECTIVES, FileIgnores, IGNORE, IGNORE_DIRECTIVE, IgnoreDirective,
     LEGACY_IGNORE_DIRECTIVE, NAMESPACE, ReservedCode,
 };
+pub use markup_fmt::SyntaxError;
 pub use parse::{Parsed, parse};
 pub use parse_error::{ParseError, SKIP_FILE_HINT};
 pub use profile::Profile;

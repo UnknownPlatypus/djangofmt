@@ -1,6 +1,8 @@
+use markup_fmt::SyntaxError;
 use markup_fmt::ast::Root;
 use markup_fmt::parser::Parser;
-use markup_fmt::{Language, SyntaxError};
+
+use crate::Profile;
 
 /// A parsed template: the AST, the source it borrows, and the profile it was parsed with.
 ///
@@ -9,7 +11,7 @@ use markup_fmt::{Language, SyntaxError};
 #[derive(Debug)]
 pub struct Parsed<'a> {
     source: &'a str,
-    language: Language,
+    profile: Profile,
     ast: Root<'a>,
 }
 
@@ -28,8 +30,8 @@ impl<'a> Parsed<'a> {
 
     /// The profile the source was parsed with.
     #[must_use]
-    pub const fn language(&self) -> Language {
-        self.language
+    pub const fn profile(&self) -> Profile {
+        self.profile
     }
 }
 
@@ -40,12 +42,12 @@ impl<'a> Parsed<'a> {
 /// different AST than the one the formatter sees.
 pub fn parse<'a>(
     source: &'a str,
-    language: Language,
+    profile: Profile,
     custom_blocks: &[String],
 ) -> Result<Parsed<'a>, SyntaxError> {
     Ok(Parsed {
         source,
-        language,
-        ast: Parser::new(source, language, custom_blocks.to_vec()).parse_root()?,
+        profile,
+        ast: Parser::new(source, profile.markup_language(), custom_blocks.to_vec()).parse_root()?,
     })
 }

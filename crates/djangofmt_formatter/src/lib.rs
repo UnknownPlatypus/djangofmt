@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use djangofmt_syntax::{
-    FORMAT_IGNORE_DIRECTIVES, FileIgnores, LEGACY_IGNORE_DIRECTIVE, Profile, dtl,
+    FORMAT_IGNORE_DIRECTIVES, FileIgnores, LEGACY_IGNORE_DIRECTIVE, Profile, SyntaxError, dtl,
 };
 use tracing::{debug, warn};
 
@@ -21,6 +21,16 @@ use crate::panic::catch_unwind;
 /// Arena memory `dprint-plugin-json` reuses across snippets, shared by every thread.
 static JSON_MEMORY: LazyLock<dprint_plugin_json::FormatMemory> =
     LazyLock::new(dprint_plugin_json::FormatMemory::new);
+
+/// User-facing options used to build a [`FormatterConfig`].
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct FormatterOptions {
+    pub line_length: LineLength,
+    pub indent_width: IndentWidth,
+    pub custom_blocks: Option<Vec<String>>,
+    pub html_void_self_closing: SelfClosing,
+    pub preserve_unquoted_attrs: bool,
+}
 
 /// Pre-built configuration for all formatters.
 #[derive(Debug, Clone)]
@@ -35,47 +45,43 @@ pub struct FormatterConfig {
 
 impl FormatterConfig {
     #[must_use]
-    pub fn new(
-        print_width: LineLength,
-        indent_width: IndentWidth,
-        custom_blocks: Option<Vec<String>>,
-        html_void_self_closing: SelfClosing,
-        preserve_unquoted_attrs: bool,
-    ) -> Self {
+    pub fn new(options: FormatterOptions) -> Self {
+        let indent_width = options.indent_width;
         Self {
-            markup: build_markup_options(
-                print_width,
-                indent_width,
-                custom_blocks,
-                html_void_self_closing,
-                preserve_unquoted_attrs,
-            ),
+            markup: build_markup_options(options),
             malva: build_malva_config(indent_width),
             json: build_json_config(indent_width),
         }
     }
 }
 
+impl Default for FormatterConfig {
+    fn default() -> Self {
+        Self::new(FormatterOptions::default())
+    }
+}
+
+const fn markup_language(profile: Profile) -> markup_fmt::Language {
+    match profile {
+        Profile::Django => markup_fmt::Language::Django,
+        Profile::Jinja => markup_fmt::Language::Jinja,
+    }
+}
+
 /// Build default `markup_fmt` options for HTML/Jinja formatting.
 #[must_use]
-pub fn build_markup_options(
-    print_width: LineLength,
-    indent_width: IndentWidth,
-    custom_blocks: Option<Vec<String>>,
-    html_void_self_closing: SelfClosing,
-    preserve_unquoted_attrs: bool,
-) -> markup_fmt::config::FormatOptions {
+fn build_markup_options(options: FormatterOptions) -> markup_fmt::config::FormatOptions {
     markup_fmt::config::FormatOptions {
         layout: markup_fmt::config::LayoutOptions {
-            print_width: print_width.into(),
-            indent_width: indent_width.into(),
+            print_width: options.line_length.into(),
+            indent_width: options.indent_width.into(),
             ..markup_fmt::config::LayoutOptions::default()
         },
         language: markup_fmt::config::LanguageOptions {
             // HTML void elements should not be self-closing by default:
             // See https://developer.mozilla.org/en-US/docs/Glossary/Void_element#self-closing_tags
             // <br/> -> <br>
-            html_void_self_closing: html_void_self_closing.into(),
+            html_void_self_closing: options.html_void_self_closing.into(),
             // SVG elements should be self-closing:
             // <circle cx="50" cy="50" r="50"></circle> -> <circle cx="50" cy="50" r="50" />
             svg_self_closing: Some(true),
@@ -96,10 +102,10 @@ pub fn build_markup_options(
             // For ex "stage,cache,flatblock,section,csp_compress"
             // {% stage %}...{% endstage %}
             // {% cache %}...{% endcache %}
-            custom_blocks,
+            custom_blocks: options.custom_blocks,
             // Preserve unquoted HTML attribute values:
             // <c-button editable=True /> -> stays as editable=True
-            preserve_unquoted_attrs,
+            preserve_unquoted_attrs: options.preserve_unquoted_attrs,
             // Ignore formatting node with comment directive:
             //  - {# djangofmt: ignore[format] #}
             //  - {# djangofmt: ignore #} (deprecated)
@@ -168,14 +174,14 @@ pub fn format_text(
     config: &FormatterConfig,
     profile: Profile,
     path: Option<&Path>,
-) -> Result<Option<String>, markup_fmt::FormatError> {
+) -> Result<Option<String>, SyntaxError> {
     let ignores = FileIgnores::parse(source);
     if ignores.format {
         return Ok(None);
     }
     let result = markup_fmt::format_text(
         source,
-        markup_fmt::Language::from(profile),
+        markup_language(profile),
         &config.markup,
         |code, hints| {
             match hints.ext {
@@ -261,9 +267,33 @@ pub fn format_text(
         },
     );
     match result {
+        Ok(formatted) => Ok(Some(formatted)),
         // `file-ignore[invalid-syntax]` quarantines the file instead of reporting.
         Err(markup_fmt::FormatError::Syntax(_)) if ignores.invalid_syntax => Ok(None),
-        other => other.map(Some),
+        Err(markup_fmt::FormatError::Syntax(err)) => Err(err),
+        Err(markup_fmt::FormatError::External(_)) => {
+            unreachable!("embedded formatters fall back to source instead of returning Err")
+        }
+    }
+}
+
+/// Build the intermediate `Doc` IR tree for debugging (e.g. the playground).
+pub fn debug_doc_tree(
+    source: &str,
+    config: &FormatterConfig,
+    profile: Profile,
+) -> Result<String, SyntaxError> {
+    match markup_fmt::debug_doc_tree(
+        source,
+        markup_language(profile),
+        &config.markup,
+        |code, _| Ok(code.into()),
+    ) {
+        Ok(ir) => Ok(ir),
+        Err(markup_fmt::FormatError::Syntax(err)) => Err(err),
+        Err(markup_fmt::FormatError::External(_)) => {
+            unreachable!("passthrough external formatter never returns Err")
+        }
     }
 }
 

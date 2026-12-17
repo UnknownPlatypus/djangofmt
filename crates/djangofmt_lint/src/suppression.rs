@@ -245,7 +245,7 @@ fn is_whitespace_text(node: &Node<'_>) -> bool {
 mod tests {
     use super::*;
     use crate::{Settings, lint_source};
-    use markup_fmt::Language;
+    use djangofmt_syntax::Profile;
     use rstest::rstest;
 
     #[rstest]
@@ -349,7 +349,7 @@ mod tests {
     }
 
     fn diagnostics(source: &str) -> Vec<LintDiagnostic> {
-        lint_source(source, Language::Django, &[], &Settings::all(), None).expect("parse")
+        lint_source(source, Profile::Django, &[], &Settings::all(), None).expect("parse")
     }
 
     /// Suppression does not hinge on the rules about ignore comments being on.
@@ -360,7 +360,7 @@ mod tests {
             ..Settings::all()
         };
         let source = "{# djangofmt: ignore[invalid-attr-value] #}\n<form method=\"yes\"></form>";
-        let diagnostics = lint_source(source, Language::Django, &[], &settings, None);
+        let diagnostics = lint_source(source, Profile::Django, &[], &settings, None);
         assert!(diagnostics.expect("parse").is_empty());
     }
 

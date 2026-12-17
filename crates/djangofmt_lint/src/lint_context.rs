@@ -7,7 +7,6 @@
 use std::cell::{Ref, RefCell};
 use std::path::Path;
 
-use markup_fmt::Language;
 use miette::SourceSpan;
 
 use crate::LintDiagnostic;
@@ -15,7 +14,7 @@ use crate::Settings;
 use crate::fix::Fix;
 use crate::registry::Rule;
 use crate::violation::Violation;
-use djangofmt_syntax::span;
+use djangofmt_syntax::{Profile, span};
 
 /// A type for collecting diagnostics in a given file.
 ///
@@ -26,7 +25,7 @@ pub struct LintContext<'a> {
     diagnostics: RefCell<Vec<LintDiagnostic>>,
     source: &'a str,
     settings: &'a Settings,
-    language: Language,
+    profile: Profile,
     path: Option<&'a Path>,
     quarantined: bool,
 }
@@ -36,14 +35,14 @@ impl<'a> LintContext<'a> {
     pub const fn new(
         source: &'a str,
         settings: &'a Settings,
-        language: Language,
+        profile: Profile,
         path: Option<&'a Path>,
         quarantined: bool,
     ) -> Self {
         Self {
             source,
             settings,
-            language,
+            profile,
             path,
             quarantined,
             diagnostics: RefCell::new(Vec::new()),
@@ -56,10 +55,10 @@ impl<'a> LintContext<'a> {
         self.source
     }
 
-    /// The template language the source is parsed as.
+    /// The template profile the source is parsed with.
     #[must_use]
-    pub const fn language(&self) -> Language {
-        self.language
+    pub const fn profile(&self) -> Profile {
+        self.profile
     }
 
     /// The path of the file being linted, or [`None`] when there is no backing file.
@@ -202,7 +201,7 @@ mod tests {
     fn source_offset_rejects_a_slice_running_past_the_source() {
         let text = "<p>a</p><p>b</p>";
         let settings = Settings::all();
-        let context = LintContext::new(&text[..8], &settings, Language::Django, None, false);
+        let context = LintContext::new(&text[..8], &settings, Profile::Django, None, false);
         let _ = context.source_offset(&text[4..12]);
     }
 }
