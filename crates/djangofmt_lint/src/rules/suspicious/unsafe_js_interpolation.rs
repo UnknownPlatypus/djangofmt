@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::iter;
 
-use djangofmt_syntax::dtl::{FilterExpression, filter_expression, is_space, tag_name};
+use djangofmt_syntax::dtl::{FilterExpression, filter_expression, is_number, is_space, tag_name};
 use markup_fmt::ast::NativeAttribute;
 
 use crate::Checker;
@@ -24,7 +24,8 @@ use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 /// inside single or double quotes: it leaves `alert(1)` and `${alert(1)}` unchanged. In Jinja,
 /// `tojson` needs the opposite, no quotes around it, and either a single-quoted attribute or a
 /// `forceescape` filter after it.
-/// Primary keys, constants and filters with a fixed output such as `length` are not reported.
+/// Constants, loop counters and filters with a fixed output such as `length` are not reported.
+/// A primary key is reported like any other data, since it can be a string.
 ///
 /// ## Example
 /// ```html
@@ -316,13 +317,13 @@ enum Output {
 
 fn output(checker: &Checker<'_>, expr: &str) -> Output {
     if let Some(FilterExpression { var, filters }) = filter_expression(expr) {
-        let start = if is_fixed_value(var) {
+        let start = if is_fixed_value(checker, var) {
             Output::Safe
         } else {
             Output::Raw
         };
         return filters.iter().fold(start, |output, filter| {
-            let fixed_arg = filter.arg.is_none_or(is_fixed_value);
+            let fixed_arg = filter.arg.is_none_or(|arg| is_fixed_value(checker, arg));
             apply(checker, output, filter.name, fixed_arg)
         });
     }
@@ -339,7 +340,8 @@ fn output(checker: &Checker<'_>, expr: &str) -> Output {
     let outline = outline(expr);
     let terms = outline.split('|').map(str::trim);
     // Jinja applies a filter to the last operand only, as in `name ~ other|tojson`.
-    if terms.clone().any(|term| term.contains([' ', '~', '+'])) {
+    let is_operand = |c: char| c.is_alphanumeric() || matches!(c, '_' | '.');
+    if terms.clone().any(|term| !term.chars().all(is_operand)) {
         return Output::Raw;
     }
     // The outline drops arguments, so none of them is known to be a constant.
@@ -354,15 +356,13 @@ fn apply(checker: &Checker<'_>, output: Output, name: &str, fixed_arg: bool) -> 
     match (name, output) {
         // HTML escaping, which the browser undoes before htmx reads the attribute.
         ("safe" | "escape" | "e" | "force_escape", _) => output,
-        // An output the data cannot choose.
-        ("length" | "int", _) => Output::Safe,
         _ if settings.safe_filters.iter().any(|safe| safe == name) => Output::Safe,
-        ("yesno", _) if fixed_arg => Output::Safe,
-        // A value a user cannot choose stays that way.
-        ("escapejs" | "tojson", Output::Safe) => Output::Safe,
-        ("add" | "default" | "default_if_none" | "stringformat" | "unlocalize", Output::Safe)
-            if fixed_arg =>
-        {
+        // Jinja's filters, which are a project's own code in Django.
+        ("int" | "tojson" | "forceescape", _) if checker.is_django() => Output::Raw,
+        // An output the data cannot choose, or a value it did not choose that stays so.
+        ("length" | "int", _) | ("escapejs" | "tojson", Output::Safe) => Output::Safe,
+        // The same two, through a filter whose argument can carry data.
+        ("yesno", _) | ("add" | "stringformat" | "unlocalize", Output::Safe) if fixed_arg => {
             Output::Safe
         }
         ("escapejs", _) => Output::EscapeJs,
@@ -467,25 +467,22 @@ fn outline(expr: &str) -> String {
     outline
 }
 
-/// Whether the template author or the database picks `var`, rather than a user.
-fn is_fixed_value(var: &str) -> bool {
-    let is_constant = var
-        .starts_with(|c: char| matches!(c, '"' | '\'' | '-' | '+') || c.is_ascii_digit())
+/// Whether a user cannot pick what `var` writes: a constant, the CSRF token or a loop counter.
+fn is_fixed_value(checker: &Checker<'_>, var: &str) -> bool {
+    let is_constant = var.starts_with(['"', '\''])
         || var.starts_with("_(")
+        || is_number(var)
         || matches!(var, "True" | "False" | "None" | "csrf_token");
+    let (loop_var, counters) = if checker.is_django() {
+        (
+            "forloop.",
+            ["counter", "counter0", "revcounter", "revcounter0"],
+        )
+    } else {
+        ("loop.", ["index", "index0", "revindex", "revindex0"])
+    };
     let is_counter = var
-        .strip_prefix("forloop.")
-        .or_else(|| var.strip_prefix("loop."))
-        .is_some_and(|path| {
-            matches!(
-                path.trim_start_matches("parentloop.")
-                    .trim_start_matches("rev")
-                    .trim_end_matches('0'),
-                "counter" | "index"
-            )
-        });
-    // Query parameters and cookies can be named like a primary key.
-    let is_key = matches!(var.rsplit(['.', '_']).next(), Some("id" | "pk"))
-        && (!var.starts_with("request.") || var.starts_with("request.user."));
-    is_constant || is_counter || is_key
+        .strip_prefix(loop_var)
+        .is_some_and(|path| counters.contains(&path.trim_start_matches("parentloop.")));
+    is_constant || is_counter
 }

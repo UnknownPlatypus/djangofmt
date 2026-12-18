@@ -188,16 +188,16 @@ source: crates/djangofmt_lint/tests/check/main.rs
  28 │ <button hx-on:click="$(`#stage{{ stage.name|escapejs }}`).click()">Select</button>
     ·                               ────────────┬────────────
     ·                                           ╰── here
- 29 │ <button hx-on:click="log('it\'s \{{ item.id }}'); select({{ item.name|escapejs }})">Select</button>
+ 29 │ <button hx-on:click="log('it\'s \{{ forloop.counter }}'); select({{ item.name|escapejs }})">Select</button>
     ╰────
   help: Put it inside a single or double-quoted string
 
   × Misplaced `escapejs` leaves interpolated data unsafe in `hx-on:click`
-    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:29:58]
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:29:66]
  28 │ <button hx-on:click="$(`#stage{{ stage.name|escapejs }}`).click()">Select</button>
- 29 │ <button hx-on:click="log('it\'s \{{ item.id }}'); select({{ item.name|escapejs }})">Select</button>
-    ·                                                          ────────────┬───────────
-    ·                                                                      ╰── here
+ 29 │ <button hx-on:click="log('it\'s \{{ forloop.counter }}'); select({{ item.name|escapejs }})">Select</button>
+    ·                                                                  ────────────┬───────────
+    ·                                                                              ╰── here
  30 │ 
     ╰────
   help: Put it inside a single or double-quoted string
@@ -208,33 +208,33 @@ source: crates/djangofmt_lint/tests/check/main.rs
  32 │ <button hx-on:click="select('{{ item.name|escapejs|default:item.slug }}')">Select</button>
     ·                              ─────────────────────┬────────────────────
     ·                                                   ╰── here
- 33 │ <button hx-on:click="select('{{ item.pk|default:item.name }}')">Select</button>
+ 33 │ <button hx-on:click="select('{{ forloop.counter|add:item.name }}')">Select</button>
     ╰────
   help: Read it from a `data-*` attribute instead
 
   × Interpolated data runs as JavaScript in `hx-on:click`
     ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:33:30]
  32 │ <button hx-on:click="select('{{ item.name|escapejs|default:item.slug }}')">Select</button>
- 33 │ <button hx-on:click="select('{{ item.pk|default:item.name }}')">Select</button>
-    ·                              ───────────────┬───────────────
-    ·                                             ╰── here
- 34 │ <button hx-on:click="select('{{ item.pk|get_item_name }}')">Select</button>
+ 33 │ <button hx-on:click="select('{{ forloop.counter|add:item.name }}')">Select</button>
+    ·                              ─────────────────┬─────────────────
+    ·                                               ╰── here
+ 34 │ <button hx-on:click="select('{{ forloop.counter|get_item_name }}')">Select</button>
     ╰────
   help: Read it from a `data-*` attribute instead
 
   × Interpolated data runs as JavaScript in `hx-on:click`
     ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:34:30]
- 33 │ <button hx-on:click="select('{{ item.pk|default:item.name }}')">Select</button>
- 34 │ <button hx-on:click="select('{{ item.pk|get_item_name }}')">Select</button>
-    ·                              ─────────────┬─────────────
-    ·                                           ╰── here
+ 33 │ <button hx-on:click="select('{{ forloop.counter|add:item.name }}')">Select</button>
+ 34 │ <button hx-on:click="select('{{ forloop.counter|get_item_name }}')">Select</button>
+    ·                              ─────────────────┬─────────────────
+    ·                                               ╰── here
  35 │ <button hx-on:click="select('{{ item.active|yesno:item.labels }}')">Select</button>
     ╰────
   help: Read it from a `data-*` attribute instead
 
   × Interpolated data runs as JavaScript in `hx-on:click`
     ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:35:30]
- 34 │ <button hx-on:click="select('{{ item.pk|get_item_name }}')">Select</button>
+ 34 │ <button hx-on:click="select('{{ forloop.counter|get_item_name }}')">Select</button>
  35 │ <button hx-on:click="select('{{ item.active|yesno:item.labels }}')">Select</button>
     ·                              ─────────────────┬─────────────────
     ·                                               ╰── here
@@ -243,10 +243,30 @@ source: crates/djangofmt_lint/tests/check/main.rs
   help: Read it from a `data-*` attribute instead
 
   × Interpolated data runs as JavaScript in `hx-on:click`
-    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:38:30]
- 37 │ <!-- A query parameter named like a primary key -->
- 38 │ <button hx-on:click="select('{{ request.GET.id }}')">Select</button>
-    ·                              ──────────┬─────────
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:38:29]
+ 37 │ <!-- A primary key, which can be a string -->
+ 38 │ <button hx-on:click="select({{ item.pk }})">Select</button>
+    ·                             ──────┬──────
+    ·                                   ╰── here
+ 39 │ 
+    ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-on:click`
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:41:29]
+ 40 │ <!-- A name, as it is not a number -->
+ 41 │ <button hx-on:click="select({{ 2fa_code }})">Select</button>
+    ·                             ───────┬──────
+    ·                                    ╰── here
+ 42 │ 
+    ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-on:click`
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:44:29]
+ 43 │ <!-- `tojson` is a project's own filter in Django -->
+ 44 │ <button hx-on:click='select({{ item.name|tojson }})'>Select</button>
+    ·                             ───────────┬──────────
     ·                                        ╰── here
     ╰────
   help: Read it from a `data-*` attribute instead

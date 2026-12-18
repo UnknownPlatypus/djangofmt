@@ -26,13 +26,19 @@
 <!-- `escapejs` outside a quoted string -->
 <button hx-on:click="select({{ item.name|escapejs }})">Select</button>
 <button hx-on:click="$(`#stage{{ stage.name|escapejs }}`).click()">Select</button>
-<button hx-on:click="log('it\'s \{{ item.id }}'); select({{ item.name|escapejs }})">Select</button>
+<button hx-on:click="log('it\'s \{{ forloop.counter }}'); select({{ item.name|escapejs }})">Select</button>
 
 <!-- Filters that do not escape for JavaScript -->
 <button hx-on:click="select('{{ item.name|escapejs|default:item.slug }}')">Select</button>
-<button hx-on:click="select('{{ item.pk|default:item.name }}')">Select</button>
-<button hx-on:click="select('{{ item.pk|get_item_name }}')">Select</button>
+<button hx-on:click="select('{{ forloop.counter|add:item.name }}')">Select</button>
+<button hx-on:click="select('{{ forloop.counter|get_item_name }}')">Select</button>
 <button hx-on:click="select('{{ item.active|yesno:item.labels }}')">Select</button>
 
-<!-- A query parameter named like a primary key -->
-<button hx-on:click="select('{{ request.GET.id }}')">Select</button>
+<!-- A primary key, which can be a string -->
+<button hx-on:click="select({{ item.pk }})">Select</button>
+
+<!-- A name, as it is not a number -->
+<button hx-on:click="select({{ 2fa_code }})">Select</button>
+
+<!-- `tojson` is a project's own filter in Django -->
+<button hx-on:click='select({{ item.name|tojson }})'>Select</button>
