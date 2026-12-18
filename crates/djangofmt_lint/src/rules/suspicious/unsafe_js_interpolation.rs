@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::iter;
 
-use djangofmt_syntax::dtl::{filter_expression, is_space, tag_name};
+use djangofmt_syntax::dtl::{FilterExpression, filter_expression, is_space, tag_name};
 use markup_fmt::ast::NativeAttribute;
 
 use crate::Checker;
@@ -46,8 +46,8 @@ use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 /// - [OWASP: Cross Site Scripting Prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html)
 #[derive(Debug, PartialEq, Eq, ViolationMetadata)]
 #[violation_metadata(preview_since = "NEXT_DJANGOFMT_VERSION")]
-pub struct UnsafeJsInterpolation {
-    pub attribute: String,
+pub struct UnsafeJsInterpolation<'a> {
+    pub attribute: &'a str,
     pub kind: InterpolationViolation,
 }
 
@@ -63,7 +63,7 @@ pub enum InterpolationViolation {
     Prefix,
 }
 
-impl Violation for UnsafeJsInterpolation {
+impl Violation for UnsafeJsInterpolation<'_> {
     const RULE: Rule = Rule::UnsafeJsInterpolation;
     const CATEGORY: RuleCategory = RuleCategory::Suspicious;
 
@@ -108,28 +108,10 @@ impl Violation for UnsafeJsInterpolation {
 /// The prefixes that make htmx evaluate a value, which it matches case-sensitively.
 const JS_PREFIXES: [&str; 2] = ["js:", "javascript:"];
 
-/// Filters whose output the data cannot choose.
-const FIXED_OUTPUT_FILTERS: [&str; 2] = ["length", "int"];
-
-/// Filters that keep a value a user cannot choose that way.
-const NEUTRAL_FILTERS: [&str; 7] = [
-    "add",
-    "default",
-    "default_if_none",
-    "escapejs",
-    "stringformat",
-    "tojson",
-    "unlocalize",
-];
-
-/// Filters on HTML escaping, which the browser undoes before htmx reads the attribute.
-const HTML_FILTERS: [&str; 4] = ["safe", "escape", "e", "force_escape"];
-
 /// The caller guarantees `attr` is outside a Jinja `{% raw %}` body.
 pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>) {
-    // Every attribute gets here, so its first byte is all that is tested in line.
-    if matches!(attr.name.as_bytes(), [b'h' | b'H' | b'd' | b'D', ..]) {
-        check_htmx(checker, attr);
+    if let Some(name) = htmx_name(attr.name) {
+        check_htmx(checker, attr, name);
     }
 }
 
@@ -145,46 +127,29 @@ fn strip_prefix_ignore_case<'s>(name: &'s str, prefix: &str) -> Option<&'s str> 
 }
 
 #[cold]
-fn check_htmx(checker: &Checker<'_>, attr: &NativeAttribute<'_>) {
-    let (Some((value, _)), Some(name)) = (attr.value, htmx_name(attr.name)) else {
+fn check_htmx(checker: &Checker<'_>, attr: &NativeAttribute<'_>, name: &str) {
+    let Some((value, _)) = attr.value.filter(|(value, _)| value.contains("{{")) else {
         return;
     };
-    if !value.contains("{{") {
-        return;
-    }
     let name = name.to_ascii_lowercase();
-    // htmx 4 accepts both suffixes, in this order.
-    let name = name
-        .trim_end_matches(":append")
-        .trim_end_matches(":inherited");
-    match name {
-        "trigger" => {
+    // Up to an event, as in `hx-on:click` or `hx-on-click`,
+    // or an htmx 4 suffix such as `:inherited`.
+    match name.split([':', '-']).next() {
+        Some("trigger") => {
             for filter in trigger_filters(value) {
                 check_code(checker, attr, filter);
             }
         }
-        "vals" | "headers" | "request" => {
+        Some("vals" | "headers" | "request") => {
             let (suppliers, code) = js_prefix(value);
             for tag in suppliers {
-                let kind = match output(checker, tag) {
-                    Output::Safe => continue,
-                    Output::ToJson { escaped } if escaped || attr.quote == Some('\'') => continue,
-                    Output::ToJson { .. } => InterpolationViolation::MisplacedTojson,
-                    Output::EscapeJs | Output::Raw => InterpolationViolation::Prefix,
-                };
-                report(checker, attr, tag, kind);
+                check_tag(checker, attr, tag, None, true);
             }
             if let Some(code) = code {
                 check_code(checker, attr, code);
             }
         }
-        "vars" | "on" | "live" => check_code(checker, attr, value),
-        _ if ["on:", "on-", "live:"]
-            .iter()
-            .any(|prefix| name.starts_with(prefix)) =>
-        {
-            check_code(checker, attr, value);
-        }
+        Some("on" | "vars" | "live") => check_code(checker, attr, value),
         _ => {}
     }
 }
@@ -233,13 +198,9 @@ fn trigger_filters(value: &str) -> Vec<&str> {
             }
             Piece::Char(']') if depth > 0 && quote.is_none() => {
                 depth -= 1;
+                let words: Vec<_> = trigger.text.split_whitespace().collect();
                 // An event name, or `every` and its interval.
-                let words = if trigger.text.trim_start().starts_with("every ") {
-                    2
-                } else {
-                    1
-                };
-                if depth == 0 && trigger.text.split_whitespace().count() <= words {
+                if depth == 0 && matches!(words[..], [] | [_] | ["every", _]) {
                     filters.push(&value[filter_start..at]);
                 }
             }
@@ -290,34 +251,124 @@ fn js_prefix(value: &str) -> (Vec<&str>, Option<&str>) {
 // shortcut: comments, regex literals and `${}` nesting are read as plain code,
 // upgrade to a JavaScript lexer if one of them misreports on a real template.
 fn check_code(checker: &Checker<'_>, attr: &NativeAttribute<'_>, code: &str) {
-    let mut quote = None;
-    let mut escaped = false;
+    let (mut quote, mut escaped) = (None, false);
     for (at, piece) in pieces(code) {
         match piece {
             Piece::Interpolation(tag) => {
                 escaped = false;
-                let kind = match output(checker, tag) {
-                    Output::Safe => continue,
-                    Output::EscapeJs if matches!(quote, Some('\'' | '"')) => continue,
-                    Output::ToJson { escaped }
-                        if (escaped || attr.quote == Some('\''))
-                            && matches!(quote, None | Some('\'')) =>
-                    {
-                        continue;
-                    }
-                    Output::EscapeJs => InterpolationViolation::MisplacedEscapejs,
-                    Output::ToJson { .. } => InterpolationViolation::MisplacedTojson,
-                    Output::Raw => InterpolationViolation::Unescaped,
-                };
-                report(checker, attr, tag, kind);
+                check_tag(checker, attr, tag, quote, false);
             }
             Piece::Tag(_) => {}
             Piece::Char(_) if escaped => escaped = false,
             Piece::Char('\\') => escaped = true,
-            Piece::Char(c) => {
-                track_quote(&mut quote, entity_quote(&code[at..]).unwrap_or(c));
-            }
+            Piece::Char(c) => track_quote(&mut quote, entity_quote(&code[at..]).unwrap_or(c)),
         }
+    }
+}
+
+/// Reports the `{{ }}` `tag` if its filters leave it unsafe inside the JavaScript string `quote`,
+/// or, with `prefix`, where it can supply the `js:` prefix.
+fn check_tag(
+    checker: &Checker<'_>,
+    attr: &NativeAttribute<'_>,
+    tag: &str,
+    quote: Option<char>,
+    prefix: bool,
+) {
+    let expr = tag
+        .trim_matches(['{', '}'])
+        .trim_matches(['-', '+'])
+        .trim_matches(is_space);
+    let kind = match output(checker, expr) {
+        Output::Safe => return,
+        Output::EscapeJs if matches!(quote, Some('\'' | '"')) => return,
+        Output::ToJson { escaped }
+            if (escaped || attr.quote == Some('\'')) && matches!(quote, None | Some('\'')) =>
+        {
+            return;
+        }
+        Output::ToJson { .. } => InterpolationViolation::MisplacedTojson,
+        Output::EscapeJs | Output::Raw if prefix => InterpolationViolation::Prefix,
+        Output::EscapeJs => InterpolationViolation::MisplacedEscapejs,
+        Output::Raw => InterpolationViolation::Unescaped,
+    };
+    checker.report_diagnostic(
+        &UnsafeJsInterpolation {
+            attribute: attr.name,
+            kind,
+        },
+        checker.source_span(tag),
+    );
+}
+
+/// What a `{{ }}` writes, after each of its filters in turn.
+#[derive(Clone, Copy)]
+enum Output {
+    /// Text that cannot run as code, wherever it is.
+    Safe,
+    EscapeJs,
+    /// `escaped` when the double quotes it writes are safe in a double-quoted attribute.
+    ToJson {
+        escaped: bool,
+    },
+    Raw,
+}
+
+fn output(checker: &Checker<'_>, expr: &str) -> Output {
+    if let Some(FilterExpression { var, filters }) = filter_expression(expr) {
+        let start = if is_fixed_value(var) {
+            Output::Safe
+        } else {
+            Output::Raw
+        };
+        return filters.iter().fold(start, |output, filter| {
+            let fixed_arg = filter.arg.is_none_or(is_fixed_value);
+            apply(checker, output, filter.name, fixed_arg)
+        });
+    }
+    // Jinja syntax that Django cannot lex, such as a conditional or `{"id": item.id}|tojson`.
+    let safe = |expr: &str| matches!(output(checker, expr.trim()), Output::Safe);
+    if expr.split_once(" if ").is_some_and(|(value, rest)| {
+        safe(value)
+            && rest
+                .split_once(" else ")
+                .is_none_or(|(_, other)| safe(other))
+    }) {
+        return Output::Safe;
+    }
+    let outline = outline(expr);
+    let terms = outline.split('|').map(str::trim);
+    // Jinja applies a filter to the last operand only, as in `name ~ other|tojson`.
+    if terms.clone().any(|term| term.contains([' ', '~', '+'])) {
+        return Output::Raw;
+    }
+    // The outline drops arguments, so none of them is known to be a constant.
+    terms.skip(1).fold(Output::Raw, |output, name| {
+        apply(checker, output, name, false)
+    })
+}
+
+/// What `output` becomes through the filter `name`, whose argument is a constant if `fixed_arg`.
+fn apply(checker: &Checker<'_>, output: Output, name: &str, fixed_arg: bool) -> Output {
+    let settings = &checker.context().settings().unsafe_js_interpolation;
+    match (name, output) {
+        // HTML escaping, which the browser undoes before htmx reads the attribute.
+        ("safe" | "escape" | "e" | "force_escape", _) => output,
+        // An output the data cannot choose.
+        ("length" | "int", _) => Output::Safe,
+        _ if settings.safe_filters.iter().any(|safe| safe == name) => Output::Safe,
+        ("yesno", _) if fixed_arg => Output::Safe,
+        // A value a user cannot choose stays that way.
+        ("escapejs" | "tojson", Output::Safe) => Output::Safe,
+        ("add" | "default" | "default_if_none" | "stringformat" | "unlocalize", Output::Safe)
+            if fixed_arg =>
+        {
+            Output::Safe
+        }
+        ("escapejs", _) => Output::EscapeJs,
+        ("tojson", _) => Output::ToJson { escaped: false },
+        ("forceescape", Output::ToJson { .. }) => Output::ToJson { escaped: true },
+        _ => Output::Raw,
     }
 }
 
@@ -342,21 +393,6 @@ fn entity_quote(text: &str) -> Option<char> {
     ]
     .into_iter()
     .find_map(|(entity, quote)| text.starts_with(entity).then_some(quote))
-}
-
-fn report(
-    checker: &Checker<'_>,
-    attr: &NativeAttribute<'_>,
-    tag: &str,
-    kind: InterpolationViolation,
-) {
-    checker.report_diagnostic(
-        &UnsafeJsInterpolation {
-            attribute: attr.name.to_owned(),
-            kind,
-        },
-        checker.source_span(tag),
-    );
 }
 
 enum Piece<'s> {
@@ -412,51 +448,6 @@ fn interpolation_end(text: &str) -> Option<usize> {
     text.find("}}")
 }
 
-/// What a `{{ }}` writes, by the filter that has the last word on it.
-enum Output {
-    /// Text that cannot run as code, wherever it is.
-    Safe,
-    EscapeJs,
-    /// `escaped` when the double quotes it writes are safe in a double-quoted attribute.
-    ToJson {
-        escaped: bool,
-    },
-    Raw,
-}
-
-fn output(checker: &Checker<'_>, tag: &str) -> Output {
-    let expr = tag
-        .trim_matches(['{', '}'])
-        .trim_matches(['-', '+'])
-        .trim_matches(is_space);
-    if is_fixed(expr) {
-        return Output::Safe;
-    }
-    let outline = outline(expr);
-    let mut terms = outline.split('|').map(str::trim);
-    // Jinja applies a filter to the last operand only, as in `name ~ other|tojson`.
-    if terms.clone().any(|term| term.contains([' ', '~', '+'])) {
-        return Output::Raw;
-    }
-    terms.next();
-    let mut filters = terms.rev().filter(|filter| !HTML_FILTERS.contains(filter));
-    let settings = &checker.context().settings().unsafe_js_interpolation;
-    match filters.next() {
-        Some("escapejs") => Output::EscapeJs,
-        Some("tojson") => Output::ToJson { escaped: false },
-        Some("forceescape") if filters.next() == Some("tojson") => Output::ToJson { escaped: true },
-        // The outline drops a literal argument, so this is `yesno` without a variable one.
-        Some("yesno" | "yesno:") => Output::Safe,
-        Some(name)
-            if FIXED_OUTPUT_FILTERS.contains(&name)
-                || settings.safe_filters.iter().any(|safe| safe == name) =>
-        {
-            Output::Safe
-        }
-        _ => Output::Raw,
-    }
-}
-
 /// `expr` without its strings and what its brackets hold.
 fn outline(expr: &str) -> String {
     let mut outline = String::new();
@@ -476,24 +467,7 @@ fn outline(expr: &str) -> String {
     outline
 }
 
-/// Whether the template author or the database picks what `expr` writes, rather than a user.
-fn is_fixed(expr: &str) -> bool {
-    let Some(expression) = filter_expression(expr) else {
-        // A Jinja conditional, such as `"active" if item.active else ""`.
-        return expr.split_once(" if ").is_some_and(|(value, rest)| {
-            is_fixed(value.trim())
-                && rest
-                    .split_once(" else ")
-                    .is_none_or(|(_, other)| is_fixed(other.trim()))
-        });
-    };
-    is_fixed_value(expression.var)
-        && expression.filters.iter().all(|filter| {
-            (NEUTRAL_FILTERS.contains(&filter.name) || HTML_FILTERS.contains(&filter.name))
-                && filter.arg.is_none_or(is_fixed_value)
-        })
-}
-
+/// Whether the template author or the database picks `var`, rather than a user.
 fn is_fixed_value(var: &str) -> bool {
     let is_constant = var
         .starts_with(|c: char| matches!(c, '"' | '\'' | '-' | '+') || c.is_ascii_digit())
