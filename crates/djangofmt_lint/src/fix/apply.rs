@@ -1,17 +1,16 @@
 //! Fix applier and re-lint loop.
 //!
 //! [`apply_fixes`] runs a single forward pass over the source, applying
-//! non-overlapping, non-isolation-conflicted fixes from the supplied
-//! diagnostic list. [`lint_fix`] drives the multi-pass cascade (parse,
+//! non-overlapping fixes from the supplied diagnostic list. [`lint_fix`] drives the multi-pass cascade (parse,
 //! lint, apply, re-parse) up to [`MAX_FIX_ITERATIONS`].
 
 use std::borrow::Cow;
 use std::path::Path;
 
 use markup_fmt::SyntaxError;
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 
-use crate::fix::{Applicability, IsolationLevel};
+use crate::fix::Applicability;
 use crate::{LintDiagnostic, LintInput, Settings};
 
 /// Metadata about a single applied fix, captured for `--show-fixes`.
@@ -65,7 +64,6 @@ pub fn apply_fixes(
     let mut output = String::with_capacity(source.len());
     let mut last_pos: usize = 0;
     let mut applied_count = 0usize;
-    let mut applied_groups: FxHashSet<u32> = FxHashSet::default();
     let mut applied_fixes: Vec<AppliedFix> = Vec::new();
 
     for diag in fixable {
@@ -76,12 +74,6 @@ pub fn apply_fixes(
         let Some(first) = edits.first() else {
             continue;
         };
-
-        if let IsolationLevel::Group(id) = fix.isolation()
-            && applied_groups.contains(&id)
-        {
-            continue;
-        }
 
         // Strict `<` so adjacent insertions at the same offset can both apply.
         if first.start() < last_pos {
@@ -96,9 +88,6 @@ pub fn apply_fixes(
             last_pos = edit.end();
         }
 
-        if let IsolationLevel::Group(id) = fix.isolation() {
-            applied_groups.insert(id);
-        }
         applied_count += 1;
         applied_fixes.push(AppliedFix {
             code: diag.code,
@@ -306,25 +295,6 @@ mod tests {
         let result = apply_fixes(source, &diags, Applicability::Safe);
         // First one applied, second overlaps and is skipped.
         assert_eq!(result.output, "XXfghij");
-        assert_eq!(result.applied_count, 1);
-    }
-
-    #[test]
-    fn isolation_groups() {
-        let source = "abcdefghij";
-        let diags = vec![
-            diag_with_fix(
-                Fix::safe_edit(Edit::replacement("X", span(0, 1)))
-                    .isolate(IsolationLevel::Group(1)),
-            ),
-            diag_with_fix(
-                Fix::safe_edit(Edit::replacement("Y", span(5, 1)))
-                    .isolate(IsolationLevel::Group(1)),
-            ),
-        ];
-        let result = apply_fixes(source, &diags, Applicability::Safe);
-        // Only the first fix in group 1 applies.
-        assert_eq!(result.output, "Xbcdefghij");
         assert_eq!(result.applied_count, 1);
     }
 

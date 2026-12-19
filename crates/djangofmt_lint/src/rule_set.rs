@@ -62,20 +62,6 @@ impl RuleSet {
         self.0[index] & (1u64 << shift) != 0
     }
 
-    /// Whether any of `rules` is in the set.
-    #[must_use]
-    #[inline]
-    pub const fn contains_any(self, rules: &[Rule]) -> bool {
-        let mut i = 0;
-        while i < rules.len() {
-            if self.contains(rules[i]) {
-                return true;
-            }
-            i += 1;
-        }
-        false
-    }
-
     /// Iterate the rules in ascending discriminant order.
     #[must_use]
     pub const fn iter(self) -> RuleSetIterator {
@@ -187,13 +173,5 @@ mod tests {
         assert!(!set.contains(Rule::EmptyTagPair));
         assert_eq!(set, RuleSet::empty());
         assert_eq!(set.into_iter().collect::<Vec<_>>(), vec![]);
-    }
-
-    #[test]
-    fn contains_any_reflects_membership() {
-        let set = RuleSet::from_rule(Rule::UseHttps);
-        assert!(set.contains_any(&[Rule::InvalidAttrValue, Rule::UseHttps]));
-        assert!(!set.contains_any(&[Rule::InvalidAttrValue]));
-        assert!(!set.contains_any(&[]));
     }
 }

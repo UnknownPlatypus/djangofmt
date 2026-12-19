@@ -33,7 +33,7 @@ pub use fix::apply::{
     AppliedFix, ApplyResult, FixerError, FixerResult, MAX_FIX_ITERATIONS, RuleFixSummary,
     apply_fixes, lint_fix,
 };
-pub use fix::{Applicability, Edit, Fix, FixAvailability, IsolationLevel};
+pub use fix::{Applicability, Edit, Fix, FixAvailability};
 pub use lint_context::{DiagnosticGuard, LintContext};
 pub use registry::{Rule, RuleCategory, RuleGroup, RuleIter};
 pub use rule_selector::{RuleSelector, SelectionWarning, SelectorParseError};
