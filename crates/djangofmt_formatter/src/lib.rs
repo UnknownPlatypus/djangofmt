@@ -70,7 +70,7 @@ impl Default for FormatterConfig {
 
 /// Build default `markup_fmt` options for HTML/Jinja formatting.
 #[must_use]
-pub fn build_markup_options(
+fn build_markup_options(
     print_width: LineLength,
     indent_width: IndentWidth,
     custom_blocks: Option<Vec<String>>,
@@ -211,14 +211,20 @@ fn format_embedded<'a>(
     profile: Profile,
     path: Option<&Path>,
 ) -> Cow<'a, str> {
-    match hints.ext {
+    // `lang` is case-insensitive: `<style lang="SCSS">` is SCSS.
+    let ext = if hints.ext.bytes().any(|byte| byte.is_ascii_uppercase()) {
+        Cow::Owned(hints.ext.to_ascii_lowercase())
+    } else {
+        Cow::Borrowed(hints.ext)
+    };
+    match &*ext {
         "json" | "jsonc" => {
             // dprint mangles such a snippet instead of rejecting it, leaving a string that gains indentation on every pass -> https://github.com/dprint/dprint-plugin-json/issues/63
             if json_has_raw_control_char(code) {
                 debug!("JSON string holds a raw control character, leaving it unformatted.");
                 return code.into();
             }
-            let fake_filename = PathBuf::from(format!("djangofmt_fmt_stdin.{}", hints.ext));
+            let fake_filename = PathBuf::from(format!("djangofmt_fmt_stdin.{ext}"));
             let mut json_config = config.json.clone();
             json_config.line_width = u32::try_from(hints.print_width).unwrap_or(u32::MAX);
             format_or_fallback("JSON", path, || {
@@ -228,7 +234,7 @@ fn format_embedded<'a>(
             .unwrap_or(Cow::Borrowed(code))
         }
         "css" | "scss" | "sass" | "less" => {
-            let syntax = match hints.ext {
+            let syntax = match &*ext {
                 "scss" => malva::Syntax::Scss,
                 "sass" => malva::Syntax::Sass,
                 "less" => malva::Syntax::Less,
@@ -346,7 +352,7 @@ fn format_or_fallback<T, E: Debug>(
                 .map_or_else(String::new, |location| format!(" at {location}"));
             warn!(
                 "{}: the embedded {language} formatter panicked{location} ({}), leaving that snippet unformatted. Please report it at {}/issues",
-                path.unwrap_or_else(|| Path::new("<source>")).display(),
+                path.unwrap_or_else(|| Path::new("-")).display(),
                 err.payload,
                 env!("CARGO_PKG_REPOSITORY"),
             );

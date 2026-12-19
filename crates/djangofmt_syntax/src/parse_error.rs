@@ -35,7 +35,7 @@ pub struct ParseError {
 }
 
 /// Escape hatches suggested when a file cannot be parsed.
-pub const SKIP_FILE_HINT: &str = "Add `{# djangofmt: file-ignore[invalid-syntax] #}` at the top of this file, or list it in `extend-exclude`, to skip it.";
+const SKIP_FILE_HINT: &str = "Add `{# djangofmt: file-ignore[invalid-syntax] #}` at the top of this file, or list it in `extend-exclude`, to skip it.";
 
 /// Elements whose end tag HTML5 allows omitting, while djangofmt keeps requiring it.
 /// <https://html.spec.whatwg.org/multipage/syntax.html#optional-tags>.

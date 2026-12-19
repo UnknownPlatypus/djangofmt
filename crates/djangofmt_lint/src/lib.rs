@@ -312,7 +312,7 @@ pub fn lint_text(
         Some(Err(FixerError::SyntaxRegression { iteration, .. })) => {
             tracing::error!(
                 "Fix introduced a syntax error in {} at iteration {iteration}, leaving file unchanged",
-                path.unwrap_or_else(|| Path::new("<source>")).display()
+                path.unwrap_or_else(|| Path::new("-")).display()
             );
             check_only()?
         }
