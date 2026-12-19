@@ -1,5 +1,5 @@
 use djangofmt_formatter::panic::PanicError;
-use djangofmt_syntax::ParseError;
+use djangofmt_syntax::{ParseError, STDIN_SENTINEL};
 use miette::Diagnostic;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -24,7 +24,7 @@ pub enum Error {
 /// A missing path means the source came from stdin, report it as the stdin sentinel `-`.
 #[must_use]
 pub fn path_display(path: Option<&Path>) -> String {
-    path.map_or_else(|| crate::STDIN_SENTINEL.to_string(), relativize_path)
+    path.map_or_else(|| STDIN_SENTINEL.to_string(), relativize_path)
 }
 
 /// An error that can occur while processing a file in a command (format or check).

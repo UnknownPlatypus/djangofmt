@@ -11,13 +11,12 @@ use std::path::Path;
 use std::time::Instant;
 use tracing::{debug, error, info, warn};
 
+use crate::ExitStatus;
 use crate::args::{CheckCommand, OutputFormat};
 use crate::config::{resolve_bool_arg, resolve_lint_configuration, resolve_profile};
-use crate::error::{CommandError, Error, Result};
-use crate::fs::relativize_path;
+use crate::error::{CommandError, Error, Result, path_display};
 use crate::per_file_ignores::PerFileIgnores;
 use crate::pyproject::{LintSettings, PyprojectSettings};
-use crate::{ExitStatus, STDIN_SENTINEL};
 
 use super::format::merge_custom_blocks;
 
@@ -417,7 +416,7 @@ pub(crate) fn check_source(
     fix: Option<Applicability>,
 ) -> std::result::Result<CheckResult, Box<CommandError>> {
     let path = source.path();
-    let display_path = path.map_or_else(|| STDIN_SENTINEL.to_owned(), relativize_path);
+    let display_path = path_display(path);
     let text = source.read()?;
 
     let outcome = lint_text(&text, settings, profile.into(), custom_blocks, fix, path);

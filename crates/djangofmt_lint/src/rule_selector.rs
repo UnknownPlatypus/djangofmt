@@ -86,6 +86,7 @@ impl FromStr for RuleSelector {
     type Err = SelectorParseError;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
+        let value = value.trim();
         if let Some(group) = value.strip_prefix(CATEGORY_PREFIX) {
             return match group {
                 ALL_GROUP => Ok(Self::All),
@@ -117,7 +118,7 @@ impl<'de> serde::Deserialize<'de> for RuleSelector {
         D: serde::Deserializer<'de>,
     {
         let value = <String as serde::Deserialize>::deserialize(deserializer)?;
-        value.trim().parse().map_err(serde::de::Error::custom)
+        value.parse().map_err(serde::de::Error::custom)
     }
 }
 

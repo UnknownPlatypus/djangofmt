@@ -6,6 +6,7 @@ use std::process::ExitCode;
 use std::sync::LazyLock;
 
 use clap::CommandFactory;
+use djangofmt_syntax::STDIN_SENTINEL;
 use miette::{Diagnostic, MietteHandler, ReportHandler};
 use tracing::warn;
 
@@ -112,9 +113,6 @@ pub fn run(
         }
     }
 }
-
-/// Sentinel file argument meaning "read from standard input".
-pub(crate) const STDIN_SENTINEL: &str = "-";
 
 /// Returns true if the command should read from standard input.
 fn is_stdin(files: &[PathBuf], stdin_filename: Option<&Path>) -> bool {

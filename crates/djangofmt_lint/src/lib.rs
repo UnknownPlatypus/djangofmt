@@ -44,7 +44,7 @@ pub use violation::{Violation, ViolationMetadata};
 use std::borrow::Cow;
 use std::path::Path;
 
-use djangofmt_syntax::{FileIgnores, Parsed, parse};
+use djangofmt_syntax::{FileIgnores, Parsed, STDIN_SENTINEL, parse};
 use markup_fmt::{Language, SyntaxError};
 use miette::{Diagnostic, GraphicalReportHandler, NamedSource, Report, SourceSpan};
 use registry::LintSource;
@@ -312,7 +312,7 @@ pub fn lint_text(
         Some(Err(FixerError::SyntaxRegression { iteration, .. })) => {
             tracing::error!(
                 "Fix introduced a syntax error in {} at iteration {iteration}, leaving file unchanged",
-                path.unwrap_or_else(|| Path::new("<source>")).display()
+                path.unwrap_or_else(|| Path::new(STDIN_SENTINEL)).display()
             );
             check_only()?
         }

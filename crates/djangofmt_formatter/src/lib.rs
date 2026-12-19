@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use djangofmt_syntax::{
-    FORMAT_IGNORE_DIRECTIVES, FileIgnores, LEGACY_IGNORE_DIRECTIVE, Profile, dtl,
+    FORMAT_IGNORE_DIRECTIVES, FileIgnores, LEGACY_IGNORE_DIRECTIVE, Profile, STDIN_SENTINEL, dtl,
 };
 use tracing::{debug, warn};
 
@@ -70,7 +70,7 @@ impl Default for FormatterConfig {
 
 /// Build default `markup_fmt` options for HTML/Jinja formatting.
 #[must_use]
-pub fn build_markup_options(
+fn build_markup_options(
     print_width: LineLength,
     indent_width: IndentWidth,
     custom_blocks: Option<Vec<String>>,
@@ -227,13 +227,7 @@ fn format_embedded<'a>(
             })
             .unwrap_or(Cow::Borrowed(code))
         }
-        "css" | "scss" | "sass" | "less" => {
-            let syntax = match hints.ext {
-                "scss" => malva::Syntax::Scss,
-                "sass" => malva::Syntax::Sass,
-                "less" => malva::Syntax::Less,
-                _ => malva::Syntax::Css,
-            };
+        ext if let Some(syntax) = style_syntax(ext) => {
             let mut malva_config = config.malva.clone();
             malva_config.layout.print_width = hints.print_width;
 
@@ -282,6 +276,18 @@ fn format_embedded<'a>(
         }
         _ => code.into(),
     }
+}
+
+/// The malva syntax a `<style lang>` names.
+fn style_syntax(lang: &str) -> Option<malva::Syntax> {
+    [
+        ("css", malva::Syntax::Css),
+        ("scss", malva::Syntax::Scss),
+        ("sass", malva::Syntax::Sass),
+        ("less", malva::Syntax::Less),
+    ]
+    .into_iter()
+    .find_map(|(name, syntax)| lang.eq_ignore_ascii_case(name).then_some(syntax))
 }
 
 /// Whether the only whitespace in a tag `body` is single plain spaces.
@@ -346,7 +352,7 @@ fn format_or_fallback<T, E: Debug>(
                 .map_or_else(String::new, |location| format!(" at {location}"));
             warn!(
                 "{}: the embedded {language} formatter panicked{location} ({}), leaving that snippet unformatted. Please report it at {}/issues",
-                path.unwrap_or_else(|| Path::new("<source>")).display(),
+                path.unwrap_or_else(|| Path::new(STDIN_SENTINEL)).display(),
                 err.payload,
                 env!("CARGO_PKG_REPOSITORY"),
             );
