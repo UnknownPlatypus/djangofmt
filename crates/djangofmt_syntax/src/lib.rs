@@ -9,7 +9,7 @@ mod parse_error;
 mod profile;
 
 pub use comment::{CommentDelimiters, HTML_COMMENT, TEMPLATE_COMMENT, strip_bom};
-pub use diagnostic::{clamp_offset, graphical_handler, handler_opts, span};
+pub use diagnostic::{clamp_offset, graphical_handler, handler_opts, line_column, span};
 pub use ignore::{
     FILE_IGNORE, FORMAT_IGNORE_DIRECTIVES, FileIgnores, IGNORE, IGNORE_DIRECTIVE, IgnoreDirective,
     LEGACY_IGNORE_DIRECTIVE, NAMESPACE, ReservedCode,

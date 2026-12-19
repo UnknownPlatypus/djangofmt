@@ -1,6 +1,5 @@
 use djangofmt_lint::{Applicability, FileDiagnostics, RuleFixSummary, Settings, lint_text};
-use djangofmt_syntax::{ParseError, Profile};
-use miette::{SourceCode, SpanContents};
+use djangofmt_syntax::{ParseError, Profile, line_column};
 use rayon::iter::Either::{Left, Right};
 use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
 use rustc_hash::FxHashMap;
@@ -276,11 +275,7 @@ fn print_concise(results: &[CheckResult], threshold: Applicability) {
         // One record per file: stderr is unbuffered, so a record per diagnostic costs a syscall each.
         let mut rendered = String::new();
         for diag in &result.file_diagnostics.diagnostics {
-            let (line, column) = source
-                .read_span(&diag.span, 0, 0)
-                .map_or((0, 0), |contents| {
-                    (contents.line() + 1, contents.column() + 1)
-                });
+            let (line, column) = line_column(source, diag.span);
             let fixable = if diag.fix.as_ref().is_some_and(|fix| fix.applies(threshold)) {
                 " [*]"
             } else {
