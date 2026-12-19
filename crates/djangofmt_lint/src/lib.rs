@@ -38,7 +38,9 @@ pub use lint_context::{DiagnosticGuard, LintContext};
 pub use registry::{Rule, RuleCategory, RuleGroup, RuleIter};
 pub use rule_selector::{RuleSelector, SelectionWarning, SelectorParseError};
 pub use rule_set::{RuleSet, RuleSetIterator};
-pub use settings::{LintConfiguration, Settings, endblock_label, unsorted_tailwind_classes};
+pub use settings::{
+    LintConfiguration, Settings, endblock_label, unsafe_js_interpolation, unsorted_tailwind_classes,
+};
 pub use violation::{Violation, ViolationMetadata};
 
 use std::borrow::Cow;

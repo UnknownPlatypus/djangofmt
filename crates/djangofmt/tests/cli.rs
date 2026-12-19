@@ -990,6 +990,28 @@ fn check_respects_pyproject_rule_settings() {
 }
 
 #[test]
+fn check_respects_pyproject_safe_filters() {
+    let project = Project::new()
+        .file(
+            "pyproject.toml",
+            "[tool.djangofmt.lint]\nselect = [\"unsafe-js-interpolation\"]\npreview = true\n\n\
+             [tool.djangofmt.lint.unsafe-js-interpolation]\nsafe-filters = [\"escape_js\"]\n",
+        )
+        .file(
+            "test.html",
+            "<a hx-on:click=\"f({{ name|escape_js }})\"></a>\n",
+        );
+    assert_cmd_snapshot!(cli().current_dir(project.path()).args(["check", "test.html"]), @"
+    success: true
+    exit_code: 0
+    ----- stdout -----
+
+    ----- stderr -----
+    All checks passed!
+    ");
+}
+
+#[test]
 fn check_endblock_label_custom_block_must_be_parsed() {
     let project = Project::new()
         .file(

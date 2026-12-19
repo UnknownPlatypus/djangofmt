@@ -1,0 +1,34 @@
+<!-- Data read from the DOM -->
+<button data-name="{{ item.name }}" hx-on:click="remove(this.dataset.name)">Remove</button>
+
+<!-- `escapejs` inside a quoted string -->
+<button hx-on:click="remove('{{ item.name|escapejs }}')">Remove</button>
+<button hx-on:click="remove(&quot;{{ item.name|escapejs }}&quot;)">Remove</button>
+<button hx-on:click='remove("{{ item.name|escapejs|safe }}")'>Remove</button>
+<button hx-on:click="remove('{{ item.name|escapejs|default:'-' }}')">Remove</button>
+
+<!-- Values a user does not pick -->
+<button hx-on:click="select({{ forloop.parentloop.revcounter0|add:1 }}, {{ items|length }}, {{ item.active|yesno:'true,false' }})">Select</button>
+<button hx-on:click="alert('{{ _("Saved") }}')">Select</button>
+
+<!-- A filter from the `safe-filters` option -->
+<button hx-on:click="select({{ item.name|escape_alpine }})">Select</button>
+
+<!-- Outside the filter of a trigger -->
+<div hx-get="/search" hx-trigger="click[ctrlKey] from:[data-menus='all,{{ menu.name }}']"></div>
+<div hx-get="/search" hx-trigger="every 2s from:[data-menu='{{ menu.name }}']"></div>
+<div hx-get="/search" hx-trigger="click from:(.a, [data-menu='{{ menu.name }}'])"></div>
+<div hx-get="/search" hx-trigger="click] from:#{{ menu.name }}"></div>
+
+<!-- JSON values -->
+<body hx-headers="js:{'X-CSRFToken': '{{ csrf_token }}'}"></body>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'></body>
+<div hx-get="/items" hx-vals='{% if item %}{"name": "{{ item.name }}"}{% endif %}'></div>
+
+<!-- Attributes htmx does not evaluate -->
+<div hx-get="{{ url }}" hx-target="#row-{{ item.slug }}" hx-confirm="{{ message }}"></div>
+<a href="{{ url }}" data-on="{{ item.name }}" data-vars="{{ item.name }}">Link</a>
+
+<!-- Not rendered, or rendered as is -->
+<button hx-on:click="{# {{ item.name }} #}remove()">Remove</button>
+{% verbatim %}<button hx-on:click="remove('{{ name }}')">Remove</button>{% endverbatim %}

@@ -63,7 +63,7 @@ fn tag_name_slow(content: &str) -> &str {
 #[derive(Debug)]
 pub struct FilterExpression<'a> {
     /// The head, a string constant (`"x"`, `_("x")`) or a variable (`user.name`, `1.5`).
-    var: &'a str,
+    pub var: &'a str,
     pub filters: Vec<Filter<'a>>,
 }
 
@@ -141,10 +141,13 @@ fn is_variable(var: &str) -> bool {
     !(var.starts_with('_') || var.contains("._") || var.contains(['+', '-'])) || is_number(var)
 }
 
-/// Whether `Variable` reads `var` as a number: Python's `float()` when it holds a `.` or an `e`,
-/// `int()` otherwise, and never with a trailing `.`.
+/// Whether Django's `Variable` reads `var` as a number.
+///
+/// That is Python's `float()` when it holds a `.` or an `e`, `int()` otherwise,
+/// and never with a trailing `.`.
 /// Rejecting Python's `_` digit separators only leaves such rare numbers verbatim.
-fn is_number(var: &str) -> bool {
+#[must_use]
+pub fn is_number(var: &str) -> bool {
     if var.contains(['.', 'e', 'E']) {
         !var.ends_with('.') && var.parse::<f64>().is_ok()
     } else {

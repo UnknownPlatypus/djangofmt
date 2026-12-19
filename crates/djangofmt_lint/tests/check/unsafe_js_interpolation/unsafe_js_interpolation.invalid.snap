@@ -1,0 +1,292 @@
+---
+source: crates/djangofmt_lint/tests/check/main.rs
+---
+
+  × Interpolated data runs as JavaScript in `hx-on:click`
+   ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:2:30]
+ 1 │ <!-- Attributes htmx always evaluates -->
+ 2 │ <button hx-on:click="remove('{{ item.name }}')">Remove</button>
+   ·                              ───────┬───────
+   ·                                     ╰── here
+ 3 │ <button hx-on-click="remove('{{ item.name }}')">Remove</button>
+   ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-on-click`
+   ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:3:30]
+ 2 │ <button hx-on:click="remove('{{ item.name }}')">Remove</button>
+ 3 │ <button hx-on-click="remove('{{ item.name }}')">Remove</button>
+   ·                              ───────┬───────
+   ·                                     ╰── here
+ 4 │ <button hx-on="click -> remove('{{ item.name }}')">Remove</button>
+   ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-on`
+   ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:4:33]
+ 3 │ <button hx-on-click="remove('{{ item.name }}')">Remove</button>
+ 4 │ <button hx-on="click -> remove('{{ item.name }}')">Remove</button>
+   ·                                 ───────┬───────
+   ·                                        ╰── here
+ 5 │ <button DATA-HX-ON::after-request="remove('{{ item.name }}')">Remove</button>
+   ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `DATA-HX-ON::after-request`
+   ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:5:44]
+ 4 │ <button hx-on="click -> remove('{{ item.name }}')">Remove</button>
+ 5 │ <button DATA-HX-ON::after-request="remove('{{ item.name }}')">Remove</button>
+   ·                                            ───────┬───────
+   ·                                                   ╰── here
+ 6 │ <button hx-get="/items" hx-vars="name: '{{ item.name }}'">Load</button>
+   ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-vars`
+   ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:6:41]
+ 5 │ <button DATA-HX-ON::after-request="remove('{{ item.name }}')">Remove</button>
+ 6 │ <button hx-get="/items" hx-vars="name: '{{ item.name }}'">Load</button>
+   ·                                         ───────┬───────
+   ·                                                ╰── here
+ 7 │ <p hx-live="render('{{ item.name }}')"></p>
+   ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-live`
+   ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:7:21]
+ 6 │ <button hx-get="/items" hx-vars="name: '{{ item.name }}'">Load</button>
+ 7 │ <p hx-live="render('{{ item.name }}')"></p>
+   ·                     ───────┬───────
+   ·                            ╰── here
+ 8 │ <p hx-live:text="'{{ item.name }}'"></p>
+   ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-live:text`
+   ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:8:19]
+ 7 │ <p hx-live="render('{{ item.name }}')"></p>
+ 8 │ <p hx-live:text="'{{ item.name }}'"></p>
+   ·                   ───────┬───────
+   ·                          ╰── here
+ 9 │ 
+   ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-trigger`
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:11:85]
+ 10 │ <!-- The filter of a trigger, wherever its trigger is -->
+ 11 │ <div hx-get="/page" hx-trigger="{% if lazy %}intersect once{% else %}load[hash === '{{ page }}']{% endif %}"></div>
+    ·                                                                                     ─────┬────
+    ·                                                                                          ╰── here
+ 12 │ <div hx-get="/page" hx-trigger="click from:body, every {{ poll }}s [tab == '{{ page }}']"></div>
+    ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-trigger`
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:12:77]
+ 11 │ <div hx-get="/page" hx-trigger="{% if lazy %}intersect once{% else %}load[hash === '{{ page }}']{% endif %}"></div>
+ 12 │ <div hx-get="/page" hx-trigger="click from:body, every {{ poll }}s [tab == '{{ page }}']"></div>
+    ·                                                                             ─────┬────
+    ·                                                                                  ╰── here
+ 13 │ <div hx-get="/page" hx-trigger="keyup[key == ']' || key == '[' || key == '\'' || key == '{{ key }}']"></div>
+    ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-trigger`
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:13:90]
+ 12 │ <div hx-get="/page" hx-trigger="click from:body, every {{ poll }}s [tab == '{{ page }}']"></div>
+ 13 │ <div hx-get="/page" hx-trigger="keyup[key == ']' || key == '[' || key == '\'' || key == '{{ key }}']"></div>
+    ·                                                                                          ────┬────
+    ·                                                                                              ╰── here
+ 14 │ 
+    ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-vals`
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:16:55]
+ 15 │ <!-- Values with a `js:` prefix -->
+ 16 │ <div hx-get="/items" hx-vals="{% if item %}js:{name: '{{ item.name }}'}{% endif %}"></div>
+    ·                                                       ───────┬───────
+    ·                                                              ╰── here
+ 17 │ <div hx-get="/items" hx-headers="javascript:{name: '{{ item.name }}'}"></div>
+    ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-headers`
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:17:53]
+ 16 │ <div hx-get="/items" hx-vals="{% if item %}js:{name: '{{ item.name }}'}{% endif %}"></div>
+ 17 │ <div hx-get="/items" hx-headers="javascript:{name: '{{ item.name }}'}"></div>
+    ·                                                     ───────┬───────
+    ·                                                            ╰── here
+ 18 │ <div hx-get="/items" hx-vals:inherited="js:{name: '{{ item.name }}'}"></div>
+    ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-vals:inherited`
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:18:52]
+ 17 │ <div hx-get="/items" hx-headers="javascript:{name: '{{ item.name }}'}"></div>
+ 18 │ <div hx-get="/items" hx-vals:inherited="js:{name: '{{ item.name }}'}"></div>
+    ·                                                    ───────┬───────
+    ·                                                           ╰── here
+ 19 │ 
+    ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data can start `hx-vals` with `js:` and run
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:21:31]
+ 20 │ <!-- Data that can supply the prefix -->
+ 21 │ <div hx-get="/items" hx-vals="{{ hx_vals }}"></div>
+    ·                               ──────┬──────
+    ·                                     ╰── here
+ 22 │ <div hx-get="/items" hx-vals=" {% if empty %}{}{% else %}{{ vals|escapejs }}{% endif %}"></div>
+    ╰────
+  help: Start the value with literal text such as `{`
+
+  × Interpolated data can start `hx-vals` with `js:` and run
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:22:58]
+ 21 │ <div hx-get="/items" hx-vals="{{ hx_vals }}"></div>
+ 22 │ <div hx-get="/items" hx-vals=" {% if empty %}{}{% else %}{{ vals|escapejs }}{% endif %}"></div>
+    ·                                                          ─────────┬─────────
+    ·                                                                   ╰── here
+ 23 │ <div hx-get="/items" hx-vals="{% if empty %}{}{% endif %}{{ vals }}"></div>
+    ╰────
+  help: Start the value with literal text such as `{`
+
+  × Interpolated data can start `hx-vals` with `js:` and run
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:23:58]
+ 22 │ <div hx-get="/items" hx-vals=" {% if empty %}{}{% else %}{{ vals|escapejs }}{% endif %}"></div>
+ 23 │ <div hx-get="/items" hx-vals="{% if empty %}{}{% endif %}{{ vals }}"></div>
+    ·                                                          ─────┬────
+    ·                                                               ╰── here
+ 24 │ <div hx-get="/items" hx-request="j{{ config }}"></div>
+    ╰────
+  help: Start the value with literal text such as `{`
+
+  × Interpolated data can start `hx-request` with `js:` and run
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:24:35]
+ 23 │ <div hx-get="/items" hx-vals="{% if empty %}{}{% endif %}{{ vals }}"></div>
+ 24 │ <div hx-get="/items" hx-request="j{{ config }}"></div>
+    ·                                   ──────┬─────
+    ·                                         ╰── here
+ 25 │ 
+    ╰────
+  help: Start the value with literal text such as `{`
+
+  × Misplaced `escapejs` leaves interpolated data unsafe in `hx-on:click`
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:27:29]
+ 26 │ <!-- `escapejs` outside a quoted string -->
+ 27 │ <button hx-on:click="select({{ item.name|escapejs }})">Select</button>
+    ·                             ────────────┬───────────
+    ·                                         ╰── here
+ 28 │ <button hx-on:click="$(`#stage{{ stage.name|escapejs }}`).click()">Select</button>
+    ╰────
+  help: Put it inside a single or double-quoted string
+
+  × Misplaced `escapejs` leaves interpolated data unsafe in `hx-on:click`
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:28:31]
+ 27 │ <button hx-on:click="select({{ item.name|escapejs }})">Select</button>
+ 28 │ <button hx-on:click="$(`#stage{{ stage.name|escapejs }}`).click()">Select</button>
+    ·                               ────────────┬────────────
+    ·                                           ╰── here
+ 29 │ <button hx-on:click="log('it\'s \{{ forloop.counter }}'); select({{ item.name|escapejs }})">Select</button>
+    ╰────
+  help: Put it inside a single or double-quoted string
+
+  × Misplaced `escapejs` leaves interpolated data unsafe in `hx-on:click`
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:29:66]
+ 28 │ <button hx-on:click="$(`#stage{{ stage.name|escapejs }}`).click()">Select</button>
+ 29 │ <button hx-on:click="log('it\'s \{{ forloop.counter }}'); select({{ item.name|escapejs }})">Select</button>
+    ·                                                                  ────────────┬───────────
+    ·                                                                              ╰── here
+ 30 │ <button hx-on:click="select({% if quoted %}'{% endif %}{{ item.name|escapejs }}{% if quoted %}'{% endif %})">Select</button>
+    ╰────
+  help: Put it inside a single or double-quoted string
+
+  × Misplaced `escapejs` leaves interpolated data unsafe in `hx-on:click`
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:30:56]
+ 29 │ <button hx-on:click="log('it\'s \{{ forloop.counter }}'); select({{ item.name|escapejs }})">Select</button>
+ 30 │ <button hx-on:click="select({% if quoted %}'{% endif %}{{ item.name|escapejs }}{% if quoted %}'{% endif %})">Select</button>
+    ·                                                        ────────────┬───────────
+    ·                                                                    ╰── here
+ 31 │ 
+    ╰────
+  help: Put it inside a single or double-quoted string
+
+  × Interpolated data runs as JavaScript in `hx-on:click`
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:34:1]
+ 33 │ <button hx-on:click="console.log(`{#
+ 34 │ {{ item.name }}
+    · ───────┬───────
+    ·        ╰── here
+ 35 │ #}`)">Log</button>
+    ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-on:click`
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:38:30]
+ 37 │ <!-- Filters that do not escape for JavaScript -->
+ 38 │ <button hx-on:click="select('{{ item.name|escapejs|default:item.slug }}')">Select</button>
+    ·                              ─────────────────────┬────────────────────
+    ·                                                   ╰── here
+ 39 │ <button hx-on:click="select('{{ forloop.counter|add:item.name }}')">Select</button>
+    ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-on:click`
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:39:30]
+ 38 │ <button hx-on:click="select('{{ item.name|escapejs|default:item.slug }}')">Select</button>
+ 39 │ <button hx-on:click="select('{{ forloop.counter|add:item.name }}')">Select</button>
+    ·                              ─────────────────┬─────────────────
+    ·                                               ╰── here
+ 40 │ <button hx-on:click="select('{{ forloop.counter|get_item_name }}')">Select</button>
+    ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-on:click`
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:40:30]
+ 39 │ <button hx-on:click="select('{{ forloop.counter|add:item.name }}')">Select</button>
+ 40 │ <button hx-on:click="select('{{ forloop.counter|get_item_name }}')">Select</button>
+    ·                              ─────────────────┬─────────────────
+    ·                                               ╰── here
+ 41 │ <button hx-on:click="select('{{ item.active|yesno:item.labels }}')">Select</button>
+    ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-on:click`
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:41:30]
+ 40 │ <button hx-on:click="select('{{ forloop.counter|get_item_name }}')">Select</button>
+ 41 │ <button hx-on:click="select('{{ item.active|yesno:item.labels }}')">Select</button>
+    ·                              ─────────────────┬─────────────────
+    ·                                               ╰── here
+ 42 │ 
+    ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-on:click`
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:44:29]
+ 43 │ <!-- A primary key, which can be a string -->
+ 44 │ <button hx-on:click="select({{ item.pk }})">Select</button>
+    ·                             ──────┬──────
+    ·                                   ╰── here
+ 45 │ 
+    ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-on:click`
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:47:29]
+ 46 │ <!-- A name, as it is not a number -->
+ 47 │ <button hx-on:click="select({{ 2fa_code }})">Select</button>
+    ·                             ───────┬──────
+    ·                                    ╰── here
+ 48 │ 
+    ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-on:click`
+    ╭─[tests/check/unsafe_js_interpolation/unsafe_js_interpolation.invalid.html:50:29]
+ 49 │ <!-- `tojson` is a project's own filter in Django -->
+ 50 │ <button hx-on:click='select({{ item.name|tojson }})'>Select</button>
+    ·                             ───────────┬──────────
+    ·                                        ╰── here
+    ╰────
+  help: Read it from a `data-*` attribute instead
