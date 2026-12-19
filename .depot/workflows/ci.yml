@@ -121,7 +121,7 @@ jobs:
           # djangofmt was built above, don't rebuild it via project install and maturin
           UV_NO_PROJECT: 1
         run: |
-          uv venv --python 3.12
+          uv venv --python 3.15
           uv pip install ./python/ecosystem-check
 
           # Each check prints one status line, plus collapsed details when it found something.
