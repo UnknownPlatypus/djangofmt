@@ -215,6 +215,7 @@ strip = true
 strict = true
 
 [tool.ruff]
+target-version = "py311"
 unsafe-fixes = true
 fix = true
 
@@ -259,8 +260,8 @@ ignore = [
   "absolute-sibling-import",  # we prefer absolute imports
 ]
 
-[tool.typos.default]
-extend-ignore-re = ["60ba20f"]
+[tool.typos.files]
+extend-exclude = ["CHANGELOG.md", "docs/changelog.md"]
 
 [[tool.unref.overrides]]
 # Django's template engine calls these Parser hooks itself.
