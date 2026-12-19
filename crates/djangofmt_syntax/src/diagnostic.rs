@@ -1,4 +1,5 @@
-use miette::{GraphicalReportHandler, GraphicalTheme, SourceSpan};
+use miette::{GraphicalReportHandler, GraphicalTheme, MietteHandlerOpts, SourceSpan};
+use textwrap::{WordSeparator, WordSplitter};
 
 /// Narrow a `usize` byte offset or length to the `u32` `oxc-miette` stores.
 ///
@@ -8,14 +9,26 @@ pub fn clamp_offset(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
 }
 
-/// Wrap help and note text without splitting URLs.
-/// `textwrap` treats `/` and `-` as break opportunities, so a URL is not one word.
+const WORD_SEPARATOR: WordSeparator = WordSeparator::AsciiSpace;
+const WORD_SPLITTER: WordSplitter = WordSplitter::NoHyphenation;
+const BREAK_WORDS: bool = false;
+
+/// A graphical handler that keeps URLs unbroken when wrapping.
 #[must_use]
 pub fn graphical_handler(theme: GraphicalTheme) -> GraphicalReportHandler {
     GraphicalReportHandler::new_themed(theme)
-        .with_word_separator(textwrap::WordSeparator::AsciiSpace)
-        .with_word_splitter(textwrap::WordSplitter::NoHyphenation)
-        .with_break_words(false)
+        .with_word_separator(WORD_SEPARATOR)
+        .with_word_splitter(WORD_SPLITTER)
+        .with_break_words(BREAK_WORDS)
+}
+
+/// Terminal-detecting handler options with the wrap policy of [`graphical_handler`].
+#[must_use]
+pub fn handler_opts() -> MietteHandlerOpts {
+    MietteHandlerOpts::new()
+        .word_separator(WORD_SEPARATOR)
+        .word_splitter(WORD_SPLITTER)
+        .break_words(BREAK_WORDS)
 }
 
 /// Build a [`SourceSpan`] from `usize` byte offsets.
