@@ -31,7 +31,7 @@ pub fn ast(source: &str, profile: &str) -> Result<String, JsError> {
     let profile = parse_profile(profile)?;
     Ok(match djangofmt_syntax::parse(source, profile.into(), &[]) {
         Ok(parsed) => format!("{:#?}", parsed.ast()),
-        Err(e) => render_parse_error(source, &markup_fmt::FormatError::Syntax(e)),
+        Err(e) => render_parse_error(source, &e),
     })
 }
 
@@ -51,7 +51,12 @@ pub fn doc_tree(
         |code, _| Ok(code.into()),
     )
     .map_or_else(
-        |err| render_parse_error(source, &err),
+        |err| match err {
+            markup_fmt::FormatError::Syntax(err) => render_parse_error(source, &err),
+            markup_fmt::FormatError::External(_) => {
+                unreachable!("the identity formatter never fails")
+            }
+        },
         |ir| compact_doc_ir(&ir),
     ))
 }
@@ -197,8 +202,7 @@ fn lint_inner(source: &str, profile: Profile) -> Result<LintResult, std::fmt::Er
         // A leading `file-ignore[invalid-syntax]` quarantines the file.
         Ok(None) => return Ok(LintResult::new(0, String::new())),
         Err(e) => {
-            let err = markup_fmt::FormatError::Syntax(e);
-            return Ok(LintResult::new(1, render_parse_error(source, &err)));
+            return Ok(LintResult::new(1, render_parse_error(source, &e)));
         }
     };
     let error_count = outcome.diagnostics.len();
@@ -217,7 +221,7 @@ fn lint_inner(source: &str, profile: Profile) -> Result<LintResult, std::fmt::Er
     Ok(result)
 }
 
-fn render_parse_error(source: &str, err: &markup_fmt::FormatError) -> String {
+fn render_parse_error(source: &str, err: &markup_fmt::SyntaxError) -> String {
     let diagnostic = ParseError::new("template.html", source.to_string(), err);
     let handler = graphical_handler(GraphicalTheme::unicode_nocolor());
     let mut output = String::new();

@@ -180,7 +180,7 @@ pub fn format_text(
     config: &FormatterConfig,
     profile: Profile,
     path: Option<&Path>,
-) -> Result<Option<String>, markup_fmt::FormatError> {
+) -> Result<Option<String>, markup_fmt::SyntaxError> {
     let ignores = FileIgnores::parse(source);
     if ignores.format {
         return Ok(None);
@@ -189,93 +189,98 @@ pub fn format_text(
         source,
         markup_fmt::Language::from(profile),
         &config.markup,
-        |code, hints| {
-            match hints.ext {
-                "json" | "jsonc" => {
-                    // dprint mangles such a snippet instead of rejecting it, leaving a string that gains indentation on every pass -> https://github.com/dprint/dprint-plugin-json/issues/63
-                    if json_has_raw_control_char(code) {
-                        debug!(
-                            "JSON string holds a raw control character, leaving it unformatted."
-                        );
-                        return Ok(code.into());
-                    }
-                    let fake_filename = PathBuf::from(format!("djangofmt_fmt_stdin.{}", hints.ext));
-                    let mut json_config = config.json.clone();
-                    json_config.line_width = u32::try_from(hints.print_width).unwrap_or(u32::MAX);
-                    Ok(format_or_fallback("JSON", path, || {
-                        dprint_plugin_json::format_text(
-                            &fake_filename,
-                            code,
-                            &json_config,
-                            &JSON_MEMORY,
-                        )
-                        .map(|formatted| formatted.map_or(Cow::Borrowed(code), Cow::from))
-                    })
-                    .unwrap_or(Cow::Borrowed(code)))
-                }
-                "css" | "scss" | "sass" | "less" => {
-                    let syntax = match hints.ext {
-                        "scss" => malva::Syntax::Scss,
-                        "sass" => malva::Syntax::Sass,
-                        "less" => malva::Syntax::Less,
-                        _ => malva::Syntax::Css,
-                    };
-                    let mut malva_config = config.malva.clone();
-                    malva_config.layout.print_width = hints.print_width;
-
-                    // malva can return nothing at all: `single_line_top_level_declarations` drops
-                    // comments, and an unterminated `/*` swallows the sheet. Keep the source.
-                    let Some(formatted_css) = format_or_fallback("CSS", path, || {
-                        malva::format_text(code, syntax, &malva_config)
-                    })
-                    .filter(|css| !css.trim().is_empty()) else {
-                        return Ok(code.into());
-                    };
-
-                    // Workaround a bug in malva -> https://github.com/g-plane/malva/issues/44
-                    // Tries to keep on formatting style attr on a single line like expected with
-                    // single_line_top_level_declarations = true
-                    if hints.attr {
-                        Ok(formatted_css
-                            .lines()
-                            .map(str::trim)
-                            .collect::<Vec<_>>()
-                            .join(" ")
-                            .into())
-                    } else {
-                        Ok(formatted_css.into())
-                    }
-                }
-                // markup_fmt trims what these return and wraps it in one space on each side.
-                "markup-fmt-jinja-stmt" if profile == Profile::Django => {
-                    let body = code.trim_matches(dtl::is_space);
-                    Ok(if is_single_spaced(body) {
-                        code.into()
-                    } else {
-                        dtl::bits(body).join(" ").into()
-                    })
-                }
-                "markup-fmt-jinja-expr" if profile == Profile::Django => {
-                    let expr = code.trim_matches(dtl::is_space);
-                    // Only whitespace around `|` can go, and an expression Django rejects stays verbatim.
-                    Ok(
-                        if has_spaced_pipe(expr)
-                            && let Some(expression) = dtl::filter_expression(expr)
-                        {
-                            expression.to_string().into()
-                        } else {
-                            code.into()
-                        },
-                    )
-                }
-                _ => Ok(code.into()),
-            }
-        },
+        |code, hints| Ok(format_embedded(code, &hints, config, profile, path)),
     );
     match result {
+        Ok(formatted) => Ok(Some(formatted)),
         // `file-ignore[invalid-syntax]` quarantines the file instead of reporting.
         Err(markup_fmt::FormatError::Syntax(_)) if ignores.invalid_syntax => Ok(None),
-        other => other.map(Some),
+        Err(markup_fmt::FormatError::Syntax(err)) => Err(err),
+        Err(markup_fmt::FormatError::External(_)) => {
+            unreachable!("format_embedded has no error to return")
+        }
+    }
+}
+
+/// Format a snippet `markup_fmt` hands off (embedded CSS or JSON, or a Django tag),
+/// keeping it as written when that fails.
+fn format_embedded<'a>(
+    code: &'a str,
+    hints: &markup_fmt::Hints,
+    config: &FormatterConfig,
+    profile: Profile,
+    path: Option<&Path>,
+) -> Cow<'a, str> {
+    match hints.ext {
+        "json" | "jsonc" => {
+            // dprint mangles such a snippet instead of rejecting it, leaving a string that gains indentation on every pass -> https://github.com/dprint/dprint-plugin-json/issues/63
+            if json_has_raw_control_char(code) {
+                debug!("JSON string holds a raw control character, leaving it unformatted.");
+                return code.into();
+            }
+            let fake_filename = PathBuf::from(format!("djangofmt_fmt_stdin.{}", hints.ext));
+            let mut json_config = config.json.clone();
+            json_config.line_width = u32::try_from(hints.print_width).unwrap_or(u32::MAX);
+            format_or_fallback("JSON", path, || {
+                dprint_plugin_json::format_text(&fake_filename, code, &json_config, &JSON_MEMORY)
+                    .map(|formatted| formatted.map_or(Cow::Borrowed(code), Cow::from))
+            })
+            .unwrap_or(Cow::Borrowed(code))
+        }
+        "css" | "scss" | "sass" | "less" => {
+            let syntax = match hints.ext {
+                "scss" => malva::Syntax::Scss,
+                "sass" => malva::Syntax::Sass,
+                "less" => malva::Syntax::Less,
+                _ => malva::Syntax::Css,
+            };
+            let mut malva_config = config.malva.clone();
+            malva_config.layout.print_width = hints.print_width;
+
+            // malva can return nothing at all: `single_line_top_level_declarations` drops
+            // comments, and an unterminated `/*` swallows the sheet. Keep the source.
+            let Some(formatted_css) = format_or_fallback("CSS", path, || {
+                malva::format_text(code, syntax, &malva_config)
+            })
+            .filter(|css| !css.trim().is_empty()) else {
+                return code.into();
+            };
+
+            // Workaround a bug in malva -> https://github.com/g-plane/malva/issues/44
+            // Tries to keep on formatting style attr on a single line like expected with
+            // single_line_top_level_declarations = true
+            if hints.attr {
+                formatted_css
+                    .lines()
+                    .map(str::trim)
+                    .collect::<Vec<_>>()
+                    .join(" ")
+                    .into()
+            } else {
+                formatted_css.into()
+            }
+        }
+        // markup_fmt trims what these return and wraps it in one space on each side.
+        "markup-fmt-jinja-stmt" if profile == Profile::Django => {
+            let body = code.trim_matches(dtl::is_space);
+            if is_single_spaced(body) {
+                code.into()
+            } else {
+                dtl::bits(body).join(" ").into()
+            }
+        }
+        "markup-fmt-jinja-expr" if profile == Profile::Django => {
+            let expr = code.trim_matches(dtl::is_space);
+            // Only whitespace around `|` can go, and an expression Django rejects stays verbatim.
+            if has_spaced_pipe(expr)
+                && let Some(expression) = dtl::filter_expression(expr)
+            {
+                expression.to_string().into()
+            } else {
+                code.into()
+            }
+        }
+        _ => code.into(),
     }
 }
 
