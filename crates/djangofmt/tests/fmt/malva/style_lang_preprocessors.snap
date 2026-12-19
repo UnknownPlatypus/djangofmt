@@ -22,3 +22,8 @@ source: crates/djangofmt/tests/fmt/main.rs
         }
     }
 </style>
+<style lang="SASS">
+    .c
+        .d
+            color: red
+</style>

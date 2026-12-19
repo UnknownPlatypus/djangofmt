@@ -37,7 +37,7 @@ malva = {
 }
 markup_fmt = {
   git = "https://github.com/UnknownPlatypus/markup_fmt",
-  rev = "b73fdfb093b699a96257fa022fdbc39d88d8a459",
+  rev = "e57b9a17d1c1927a48c3082d6c2c025a10d8b4cf",
 }
 memchr = { version = "2.8.3" }
 miette = { package = "oxc-miette", version = "3.0.1", features = ["fancy"] }
