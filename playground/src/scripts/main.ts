@@ -23,7 +23,7 @@ function formatCode(
   mode: string,
 ): { formatted: string; duration: number } {
   const start = performance.now();
-  const formatted = orError(() => format(source, width, indent, mode.toLowerCase()));
+  const formatted = orError(() => format(source, width, indent, mode));
   const duration = performance.now() - start;
   return { formatted, duration };
 }
@@ -32,7 +32,7 @@ const ansiConverter = new AnsiToHtml({ escapeXML: true });
 
 function lintCode(source: string, mode: string): { text: string; errorCount: number } {
   try {
-    const result = lint(source, mode.toLowerCase());
+    const result = lint(source, mode);
     const text = result.output ? ansiConverter.toHtml(result.output) : "✓ No lint issues found.";
     return { text, errorCount: result.error_count };
   } catch (e) {

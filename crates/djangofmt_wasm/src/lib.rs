@@ -5,7 +5,8 @@ use djangofmt_formatter::{FormatterConfig, format_text};
 use djangofmt_lint::{FileDiagnostics, Settings, lint_text};
 use djangofmt_syntax::{ParseError, Profile, graphical_handler};
 use miette::GraphicalTheme;
-use serde::Serialize;
+use serde::de::IntoDeserializer;
+use serde::{Deserialize, Serialize};
 use tsify::{Ts, Tsify};
 use wasm_bindgen::JsError;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -18,7 +19,7 @@ pub fn format(
     profile: &str,
 ) -> Result<String, JsError> {
     let config = formatter_config(line_length, indent_width).map_err(|e| JsError::new(&e))?;
-    let profile = parse_profile(profile).map_err(|e| JsError::new(&e))?;
+    let profile = parse_profile(profile)?;
     Ok(match format_text(source, &config, profile, None) {
         Ok(opt) => opt.unwrap_or_else(|| source.to_string()),
         Err(err) => render_parse_error(source, &err),
@@ -27,7 +28,7 @@ pub fn format(
 
 #[wasm_bindgen]
 pub fn ast(source: &str, profile: &str) -> Result<String, JsError> {
-    let profile = parse_profile(profile).map_err(|e| JsError::new(&e))?;
+    let profile = parse_profile(profile)?;
     Ok(match djangofmt_syntax::parse(source, profile.into(), &[]) {
         Ok(parsed) => format!("{:#?}", parsed.ast()),
         Err(e) => render_parse_error(source, &markup_fmt::FormatError::Syntax(e)),
@@ -42,7 +43,7 @@ pub fn doc_tree(
     profile: &str,
 ) -> Result<String, JsError> {
     let config = formatter_config(line_length, indent_width).map_err(|e| JsError::new(&e))?;
-    let profile = parse_profile(profile).map_err(|e| JsError::new(&e))?;
+    let profile = parse_profile(profile)?;
     Ok(markup_fmt::debug_doc_tree(
         source,
         markup_fmt::Language::from(profile),
@@ -66,14 +67,8 @@ fn formatter_config(line_length: usize, indent_width: usize) -> Result<Formatter
     ))
 }
 
-fn parse_profile(profile: &str) -> Result<Profile, String> {
-    match profile.to_ascii_lowercase().as_str() {
-        "django" => Ok(Profile::Django),
-        "jinja" => Ok(Profile::Jinja),
-        _ => Err(format!(
-            "Unknown profile `{profile}`, expected `django` or `jinja`"
-        )),
-    }
+fn parse_profile(profile: &str) -> Result<Profile, serde::de::value::Error> {
+    Profile::deserialize(profile.to_ascii_lowercase().into_deserializer())
 }
 
 struct DocNode {
@@ -192,7 +187,7 @@ impl LintResult {
 }
 #[wasm_bindgen]
 pub fn lint(source: &str, profile: &str) -> Result<Ts<LintResult>, JsError> {
-    let profile = parse_profile(profile).map_err(|e| JsError::new(&e))?;
+    let profile = parse_profile(profile)?;
     Ok(lint_inner(source, profile)?.into_ts()?)
 }
 
@@ -262,8 +257,8 @@ mod tests {
             "line-length must be between 1 and 320 (got 65656)"
         );
         assert_eq!(
-            parse_profile("vue").unwrap_err(),
-            "Unknown profile `vue`, expected `django` or `jinja`"
+            parse_profile("vue").unwrap_err().to_string(),
+            "unknown variant `vue`, expected `django` or `jinja`"
         );
     }
 
