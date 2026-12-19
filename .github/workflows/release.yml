@@ -50,9 +50,6 @@ on:
 # Release artifacts must not be built from caches that other workflows can write.
 env:
   ACTIONS_CACHE_MODE: none
-  # renovate: datasource=github-release-attachments depName=astral-sh/uv
-  UV_VERSION: 0.13.13
-  UV_CHECKSUM: f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9 # x86_64-unknown-linux-gnu
 
 jobs:
   # Run 'dist plan' (or host) to determine what tasks we need to do
@@ -76,8 +73,8 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
-          checksum: ${{ env.UV_CHECKSUM }}
+          version: latest-known
+          require-checksums: true
           enable-cache: false
       # sure would be cool if github gave us proper conditionals...
       # so here's a doubly-nested ternary-via-truthiness to try to provide the best possible
@@ -134,8 +131,8 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
-          checksum: ${{ env.UV_CHECKSUM }}
+          version: latest-known
+          require-checksums: true
           enable-cache: false
       # Get all the local artifacts for the global tasks to use (for e.g. checksums)
       - name: Fetch local artifacts
@@ -195,8 +192,8 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
-          checksum: ${{ env.UV_CHECKSUM }}
+          version: latest-known
+          require-checksums: true
           enable-cache: false
       # Fetch artifacts from scratch-storage
       - name: Fetch artifacts

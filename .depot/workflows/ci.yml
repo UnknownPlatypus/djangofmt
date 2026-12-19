@@ -19,9 +19,6 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  # renovate: datasource=github-release-attachments depName=astral-sh/uv
-  UV_VERSION: 0.13.13
-  UV_CHECKSUM: f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9 # x86_64-unknown-linux-gnu
   # renovate: datasource=github-release-attachments depName=astral-sh/hawk
   HAWK_VERSION: 0.1.18
   HAWK_CHECKSUM: 84e2b65a8571d0aaa84fe1fea154abdbf88effff64e59a890abfb1d554ad78a1 # x86_64-unknown-linux-gnu
@@ -109,8 +106,8 @@ jobs:
       - name: Setup uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
-          checksum: ${{ env.UV_CHECKSUM }}
+          version: latest-known
+          require-checksums: true
           enable-cache: false
 
       - name: Install rustywind
@@ -265,12 +262,12 @@ jobs:
       - name: Setup uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
-          checksum: ${{ env.UV_CHECKSUM }}
+          version: latest-known
+          require-checksums: true
           enable-cache: false
-      - run: uv run --only-dev cargo shear
+      - run: uv run --only-dev cargo shear --locked --deny-warnings
       - if: ${{ !cancelled() }}
-        run: uv run --only-dev cargo deny check licenses sources bans
+        run: uv run --only-dev cargo deny --locked check licenses sources bans
 
   hawk:
     name: "cargo hawk"
@@ -323,8 +320,8 @@ jobs:
       - name: Setup uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
-          checksum: ${{ env.UV_CHECKSUM }}
+          version: latest-known
+          require-checksums: true
           enable-cache: false
       - name: Run tests with coverage, rejecting orphaned snapshot files
         run: |
