@@ -8,7 +8,7 @@ license.workspace = true
 publish = false
 
 [features]
-clap = ["dep:clap", "djangofmt_syntax/clap"]
+clap = ["dep:clap"]
 
 [lib]
 doctest = false
