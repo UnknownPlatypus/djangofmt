@@ -143,16 +143,6 @@
       packageNameTemplate: "rust-lang/rust",
       datasourceTemplate: "github-releases",
     },
-    // Deno version used in setup-deno
-    {
-      customType: "regex",
-      managerFilePatterns: ["/.github/workflows/publish-playground-and-docs\\.yml$/"],
-      matchStrings: ['deno-version: "(?<currentValue>\\d+\\.\\d+\\.\\d+)"'],
-      depNameTemplate: "deno",
-      packageNameTemplate: "denoland/deno",
-      datasourceTemplate: "github-releases",
-      extractVersionTemplate: "^v(?<version>.*)$",
-    },
     // Official dprint plugins (plugins.dprint.dev/<name>-<version>.wasm)
     {
       customType: "regex",
