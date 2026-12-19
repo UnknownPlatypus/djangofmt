@@ -1,7 +1,8 @@
 use std::borrow::Cow;
-use std::iter;
+use std::{iter, mem};
 
 use djangofmt_syntax::dtl::{FilterExpression, filter_expression, is_number, is_space, tag_name};
+use markup_fmt::Language;
 use markup_fmt::ast::NativeAttribute;
 
 use crate::Checker;
@@ -22,8 +23,8 @@ use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 ///
 /// Data is safe in a `data-*` attribute that the code reads. `escapejs` also protects it, but only
 /// inside single or double quotes: it leaves `alert(1)` and `${alert(1)}` unchanged. In Jinja,
-/// `tojson` needs the opposite, no quotes around it, and either a single-quoted attribute or a
-/// `forceescape` filter after it.
+/// `tojson` needs the opposite, no quotes around it, in a single-quoted attribute or, with a
+/// `forceescape` filter after it, a double-quoted one.
 /// Constants, loop counters and filters with a fixed output such as `length` are not reported.
 /// A primary key is reported like any other data, since it can be a string.
 ///
@@ -132,19 +133,20 @@ fn check_htmx(checker: &Checker<'_>, attr: &NativeAttribute<'_>, name: &str) {
     let Some((value, _)) = attr.value.filter(|(value, _)| value.contains("{{")) else {
         return;
     };
+    let language = checker.context().language();
     let name = name.to_ascii_lowercase();
     // Up to an event, as in `hx-on:click` or `hx-on-click`,
     // or an htmx 4 suffix such as `:inherited`.
     match name.split([':', '-']).next() {
         Some("trigger") => {
-            for filter in trigger_filters(value) {
+            for filter in trigger_filters(value, language) {
                 check_code(checker, attr, filter);
             }
         }
         Some("vals" | "headers" | "request") => {
-            let (suppliers, code) = js_prefix(value);
+            let (suppliers, code) = js_prefix(value, language);
             for tag in suppliers {
-                check_tag(checker, attr, tag, None, true);
+                check_tag(checker, attr, tag, [None], true);
             }
             if let Some(code) = code {
                 check_code(checker, attr, code);
@@ -155,26 +157,53 @@ fn check_htmx(checker: &Checker<'_>, attr: &NativeAttribute<'_>, name: &str) {
     }
 }
 
-/// The literal text before a position in a value, along one branch of each `{% if %}`.
-#[derive(Default)]
-struct Lead {
-    text: String,
-    before_if: Vec<String>,
+/// The states a scan of a value can be in at a position, one per path through its `{% if %}`s.
+struct Paths<S> {
+    states: Vec<S>,
+    open: Vec<Branches<S>>,
 }
 
-impl Lead {
+/// An `{% if %}` that has not ended yet.
+struct Branches<S> {
+    before: Vec<S>,
+    /// Where its finished branches end.
+    ends: Vec<S>,
+    has_else: bool,
+}
+
+impl<S: Default> Default for Paths<S> {
+    fn default() -> Self {
+        Self {
+            states: vec![S::default()],
+            open: Vec::new(),
+        }
+    }
+}
+
+impl<S: Clone + Ord> Paths<S> {
     fn enter_tag(&mut self, name: &str) {
         match name {
-            "if" => self.before_if.push(self.text.clone()),
+            "if" => self.open.push(Branches {
+                before: self.states.clone(),
+                ends: Vec::new(),
+                has_else: false,
+            }),
             "elif" | "else" => {
-                if let Some(text) = self.before_if.last() {
-                    self.text.clone_from(text);
+                if let Some(branches) = self.open.last_mut() {
+                    branches.ends.append(&mut self.states);
+                    self.states.clone_from(&branches.before);
+                    branches.has_else |= name == "else";
                 }
             }
-            // No branch may render, so what follows can be right after the text before them.
             "endif" => {
-                if let Some(text) = self.before_if.pop() {
-                    self.text = text;
+                if let Some(branches) = self.open.pop() {
+                    self.states.extend(branches.ends);
+                    // Without an `{% else %}`, no branch may run.
+                    if !branches.has_else {
+                        self.states.extend(branches.before);
+                    }
+                    self.states.sort_unstable();
+                    self.states.dedup();
                 }
             }
             _ => {}
@@ -184,35 +213,41 @@ impl Lead {
 
 /// The `[filter]` following the event name of each comma-separated trigger.
 /// Brackets elsewhere belong to a CSS selector, as in `click from:[data-menu]`.
-fn trigger_filters(value: &str) -> Vec<&str> {
+fn trigger_filters(value: &str, language: Language) -> Vec<&str> {
     let mut filters = Vec::new();
     // The current trigger, without its brackets.
-    let mut trigger = Lead::default();
-    let (mut filter_start, mut depth, mut quote) = (0, 0usize, None);
-    for (at, piece) in pieces(value) {
+    let mut trigger = Paths::<String>::default();
+    let (mut filter_start, mut depth, mut js) = (0, 0usize, Js::default());
+    for (at, piece) in pieces(value, language) {
         match piece {
-            Piece::Char('[') if quote.is_none() => {
+            Piece::Char('[') if js == Js::default() => {
                 if depth == 0 {
                     filter_start = at;
                 }
                 depth += 1;
             }
-            Piece::Char(']') if depth > 0 && quote.is_none() => {
+            Piece::Char(']') if depth > 0 && js == Js::default() => {
                 depth -= 1;
-                let words: Vec<_> = trigger.text.split_whitespace().collect();
                 // An event name, or `every` and its interval.
-                if depth == 0 && matches!(words[..], [] | [_] | ["every", _]) {
+                let ends_event = |text: &String| {
+                    let words: Vec<_> = text.split_whitespace().collect();
+                    matches!(words[..], [] | [_] | ["every", _])
+                };
+                if depth == 0 && trigger.states.iter().any(ends_event) {
                     filters.push(&value[filter_start..at]);
                 }
             }
-            Piece::Char(c) if depth > 0 => track_quote(&mut quote, c),
-            // Not a comma inside a selector list, as in `click from:(.a, .b)`.
-            Piece::Char(',')
-                if trigger.text.rfind(['(', '{']) <= trigger.text.rfind([')', '}']) =>
-            {
-                trigger.text.clear();
+            Piece::Char(_) if depth > 0 => js.read(&value[at..]),
+            Piece::Char(c) => {
+                for text in &mut trigger.states {
+                    // Not a comma inside a selector list, as in `click from:(.a, .b)`.
+                    if c == ',' && text.rfind(['(', '{']) <= text.rfind([')', '}']) {
+                        text.clear();
+                    } else {
+                        text.push(c);
+                    }
+                }
             }
-            Piece::Char(c) => trigger.text.push(c),
             Piece::Tag(name) => trigger.enter_tag(name),
             Piece::Interpolation(_) => {}
         }
@@ -221,26 +256,37 @@ fn trigger_filters(value: &str) -> Vec<&str> {
 }
 
 /// The `{{ }}` that can supply the `js:` prefix of `value`, and the code from the `:` of a literal one.
-fn js_prefix(value: &str) -> (Vec<&str>, Option<&str>) {
+fn js_prefix(value: &str, language: Language) -> (Vec<&str>, Option<&str>) {
     let mut suppliers = Vec::new();
-    let mut lead = Lead::default();
-    for (at, piece) in pieces(value) {
+    // The literal text before a position.
+    let mut lead = Paths::<String>::default();
+    for (at, piece) in pieces(value, language) {
         match piece {
-            Piece::Char(c) if lead.text.is_empty() && is_space(c) => {}
             Piece::Char(c) => {
-                lead.text.push(c);
-                if JS_PREFIXES.contains(&lead.text.as_str()) {
+                for text in &mut lead.states {
+                    if !(text.is_empty() && is_space(c)) {
+                        text.push(c);
+                    }
+                }
+                if lead
+                    .states
+                    .iter()
+                    .any(|text| JS_PREFIXES.contains(&text.as_str()))
+                {
                     return (suppliers, Some(&value[at..]));
                 }
             }
             Piece::Interpolation(tag) => {
-                if JS_PREFIXES
-                    .iter()
-                    .any(|prefix| prefix.starts_with(&lead.text))
-                {
+                if lead.states.iter().any(|text| {
+                    JS_PREFIXES
+                        .iter()
+                        .any(|prefix| prefix.starts_with(text.as_str()))
+                }) {
                     suppliers.push(tag);
                 }
-                lead.text.push_str(tag);
+                for text in &mut lead.states {
+                    text.push_str(tag);
+                }
             }
             Piece::Tag(name) => lead.enter_tag(name),
         }
@@ -252,46 +298,58 @@ fn js_prefix(value: &str) -> (Vec<&str>, Option<&str>) {
 // shortcut: comments, regex literals and `${}` nesting are read as plain code,
 // upgrade to a JavaScript lexer if one of them misreports on a real template.
 fn check_code(checker: &Checker<'_>, attr: &NativeAttribute<'_>, code: &str) {
-    let (mut quote, mut escaped) = (None, false);
-    for (at, piece) in pieces(code) {
+    let mut paths = Paths::<Js>::default();
+    for (at, piece) in pieces(code, checker.context().language()) {
         match piece {
             Piece::Interpolation(tag) => {
-                escaped = false;
-                check_tag(checker, attr, tag, quote, false);
+                let quotes = paths.states.iter().map(|js| js.quote);
+                check_tag(checker, attr, tag, quotes, false);
+                for js in &mut paths.states {
+                    js.escaped = false;
+                }
             }
-            Piece::Tag(_) => {}
-            Piece::Char(_) if escaped => escaped = false,
-            Piece::Char('\\') => escaped = true,
-            Piece::Char(c) => track_quote(&mut quote, entity_quote(&code[at..]).unwrap_or(c)),
+            Piece::Tag(name) => paths.enter_tag(name),
+            Piece::Char(_) => {
+                for js in &mut paths.states {
+                    js.read(&code[at..]);
+                }
+            }
         }
     }
 }
 
-/// Reports the `{{ }}` `tag` if its filters leave it unsafe inside the JavaScript string `quote`,
-/// or, with `prefix`, where it can supply the `js:` prefix.
+/// Reports the `{{ }}` `tag` if its filters leave it unsafe inside any of the JavaScript strings
+/// `quotes`, or, with `prefix`, where it can supply the `js:` prefix.
 fn check_tag(
     checker: &Checker<'_>,
     attr: &NativeAttribute<'_>,
     tag: &str,
-    quote: Option<char>,
+    quotes: impl IntoIterator<Item = Option<char>>,
     prefix: bool,
 ) {
     let expr = tag
         .trim_matches(['{', '}'])
         .trim_matches(['-', '+'])
         .trim_matches(is_space);
-    let kind = match output(checker, expr) {
-        Output::Safe => return,
-        Output::EscapeJs if matches!(quote, Some('\'' | '"')) => return,
+    let output = output(checker, expr);
+    let violation = |quote: Option<char>| match output {
+        Output::Safe => None,
+        Output::EscapeJs if matches!(quote, Some('\'' | '"')) => None,
+        // Its double quotes end a double-quoted attribute unless escaped,
+        // and its spaces end an unquoted one.
         Output::ToJson { escaped }
-            if (escaped || attr.quote == Some('\'')) && matches!(quote, None | Some('\'')) =>
+            if matches!((attr.quote, escaped), (Some('\''), _) | (Some(_), true))
+                && matches!(quote, None | Some('\'')) =>
         {
-            return;
+            None
         }
-        Output::ToJson { .. } => InterpolationViolation::MisplacedTojson,
-        Output::EscapeJs | Output::Raw if prefix => InterpolationViolation::Prefix,
-        Output::EscapeJs => InterpolationViolation::MisplacedEscapejs,
-        Output::Raw => InterpolationViolation::Unescaped,
+        Output::ToJson { .. } => Some(InterpolationViolation::MisplacedTojson),
+        Output::EscapeJs | Output::Raw if prefix => Some(InterpolationViolation::Prefix),
+        Output::EscapeJs => Some(InterpolationViolation::MisplacedEscapejs),
+        Output::Raw => Some(InterpolationViolation::Unescaped),
+    };
+    let Some(kind) = quotes.into_iter().find_map(violation) else {
+        return;
     };
     checker.report_diagnostic(
         &UnsafeJsInterpolation {
@@ -337,34 +395,63 @@ fn output(checker: &Checker<'_>, expr: &str) -> Output {
     }) {
         return Output::Safe;
     }
-    let outline = outline(expr);
-    let terms = outline.split('|').map(str::trim);
+    let is_name = |text: &str| {
+        text.chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '_' | '.'))
+    };
+    let mut terms = split_top_level(expr, '|');
+    let head = outline(terms.next().unwrap_or_default());
+    let head = head.trim();
     // Jinja applies a filter to the last operand only, as in `name ~ other|tojson`.
-    let is_operand = |c: char| c.is_alphanumeric() || matches!(c, '_' | '.');
-    if terms.clone().any(|term| !term.chars().all(is_operand)) {
+    if !(is_name(head) || is_number(head)) {
         return Output::Raw;
     }
-    // The outline drops arguments, so none of them is known to be a constant.
-    terms.skip(1).fold(Output::Raw, |output, name| {
-        apply(checker, output, name, false)
-    })
+    terms
+        .try_fold(Output::Raw, |output, filter| {
+            let name = outline(filter);
+            let name = name.trim();
+            if !is_name(name) {
+                return None;
+            }
+            // The arguments of a call, as in `int(default=0)`.
+            let args = filter
+                .split_once('(')
+                .and_then(|(_, args)| args.rsplit_once(')'))
+                .map_or("", |(args, _)| args);
+            let fixed_arg = split_top_level(args, ',')
+                .map(str::trim)
+                .filter(|arg| !arg.is_empty())
+                .all(|arg| {
+                    let value = arg
+                        .split_once('=')
+                        .filter(|(key, value)| is_name(key.trim()) && !value.starts_with('='))
+                        .map_or(arg, |(_, value)| value.trim());
+                    is_fixed_value(checker, value)
+                });
+            Some(apply(checker, output, name, fixed_arg))
+        })
+        .unwrap_or(Output::Raw)
 }
 
-/// What `output` becomes through the filter `name`, whose argument is a constant if `fixed_arg`.
+/// What `output` becomes through the filter `name`, whose arguments are constants if `fixed_arg`.
 fn apply(checker: &Checker<'_>, output: Output, name: &str, fixed_arg: bool) -> Output {
     let settings = &checker.context().settings().unsafe_js_interpolation;
     match (name, output) {
+        _ if settings.safe_filters.iter().any(|safe| safe == name) => Output::Safe,
         // HTML escaping, which the browser undoes before htmx reads the attribute.
         ("safe" | "escape" | "e" | "force_escape", _) => output,
-        _ if settings.safe_filters.iter().any(|safe| safe == name) => Output::Safe,
         // Jinja's filters, which are a project's own code in Django.
         ("int" | "tojson" | "forceescape", _) if checker.is_django() => Output::Raw,
         // An output the data cannot choose, or a value it did not choose that stays so.
-        ("length" | "int", _) | ("escapejs" | "tojson", Output::Safe) => Output::Safe,
+        ("length", _) | ("escapejs" | "tojson", Output::Safe) => Output::Safe,
         // The same two, through a filter whose argument can carry data.
-        ("yesno", _) | ("add" | "stringformat" | "unlocalize", Output::Safe) if fixed_arg => {
+        ("int" | "yesno", _) | ("add" | "stringformat" | "unlocalize", Output::Safe)
+            if fixed_arg =>
+        {
             Output::Safe
         }
+        // A constant in place of an empty value.
+        ("default" | "default_if_none", _) if fixed_arg => output,
         ("escapejs", _) => Output::EscapeJs,
         ("tojson", _) => Output::ToJson { escaped: false },
         ("forceescape", Output::ToJson { .. }) => Output::ToJson { escaped: true },
@@ -372,12 +459,28 @@ fn apply(checker: &Checker<'_>, output: Output, name: &str, fixed_arg: bool) -> 
     }
 }
 
-/// Updates the `quote` of the JavaScript string a position is in, if any, for the next character.
-fn track_quote(quote: &mut Option<char>, c: char) {
-    if *quote == Some(c) {
-        *quote = None;
-    } else if quote.is_none() && matches!(c, '\'' | '"' | '`') {
-        *quote = Some(c);
+/// Where a position in JavaScript is: in the string `quote`, if any, and right after a `\` if `escaped`.
+#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+struct Js {
+    quote: Option<char>,
+    escaped: bool,
+}
+
+impl Js {
+    /// Moves past the character `text` starts with.
+    fn read(&mut self, text: &str) {
+        let Some(c) = entity_quote(text).or_else(|| text.chars().next()) else {
+            return;
+        };
+        if mem::take(&mut self.escaped) {
+            return;
+        }
+        match c {
+            '\\' => self.escaped = true,
+            _ if self.quote == Some(c) => self.quote = None,
+            '\'' | '"' | '`' if self.quote.is_none() => self.quote = Some(c),
+            _ => {}
+        }
     }
 }
 
@@ -404,27 +507,31 @@ enum Piece<'s> {
 }
 
 /// The characters of `text` with each `{{ }}` and `{% %}` as one piece, leaving out `{# #}`.
-fn pieces(text: &str) -> impl Iterator<Item = (usize, Piece<'_>)> {
+fn pieces(text: &str, language: Language) -> impl Iterator<Item = (usize, Piece<'_>)> {
     let mut rest = text;
     iter::from_fn(move || {
         loop {
             let at = text.len() - rest.len();
-            let (open, end) = match rest.get(..2) {
-                Some(open @ "{{") => (open, interpolation_end(rest)),
-                Some(open @ "{%") => (open, rest.find("%}")),
-                Some(open @ "{#") => (open, rest.find("#}")),
-                _ => {
-                    let mut chars = rest.chars();
-                    let c = chars.next()?;
-                    rest = chars.as_str();
-                    return Some((at, Piece::Char(c)));
-                }
+            let open = rest.get(..2);
+            let end = match open {
+                Some("{{") => interpolation_end(rest),
+                Some("{%") => rest.find("%}"),
+                Some("{#") => rest.find("#}"),
+                _ => None,
+            }
+            // Django reads each of them within one line.
+            .filter(|&end| language != Language::Django || !rest[..end].contains('\n'));
+            let Some(end) = end else {
+                let mut chars = rest.chars();
+                let c = chars.next()?;
+                rest = chars.as_str();
+                return Some((at, Piece::Char(c)));
             };
             let tag;
-            (tag, rest) = rest.split_at(end.map_or(rest.len(), |end| end + 2));
+            (tag, rest) = rest.split_at(end + 2);
             match open {
-                "{{" => return Some((at, Piece::Interpolation(tag))),
-                "{%" => {
+                Some("{{") => return Some((at, Piece::Interpolation(tag))),
+                Some("{%") => {
                     let content = tag.trim_matches(['{', '%', '}', '-', '+']);
                     return Some((at, Piece::Tag(tag_name(content))));
                 }
@@ -448,23 +555,39 @@ fn interpolation_end(text: &str) -> Option<usize> {
     text.find("}}")
 }
 
-/// `expr` without its strings and what its brackets hold.
-fn outline(expr: &str) -> String {
-    let mut outline = String::new();
-    let mut quote = None;
-    let mut depth = 0usize;
-    for c in expr.chars() {
+/// The characters of a Jinja expression outside its strings and brackets, with their positions.
+fn top_level(expr: &str) -> impl Iterator<Item = (usize, char)> {
+    let (mut quote, mut depth) = (None, 0usize);
+    expr.char_indices().filter(move |&(_, c)| {
         match c {
             _ if quote == Some(c) => quote = None,
             _ if quote.is_some() => {}
             '"' | '\'' => quote = Some(c),
             '(' | '[' | '{' => depth += 1,
             ')' | ']' | '}' => depth = depth.saturating_sub(1),
-            _ if depth == 0 => outline.push(c),
-            _ => {}
+            _ => return depth == 0,
         }
-    }
-    outline
+        false
+    })
+}
+
+/// `expr` without its strings and what its brackets hold.
+fn outline(expr: &str) -> String {
+    top_level(expr).map(|(_, c)| c).collect()
+}
+
+/// The parts of a Jinja expression between each `sep` outside its strings and brackets.
+fn split_top_level(expr: &str, sep: char) -> impl Iterator<Item = &str> {
+    let mut start = 0;
+    top_level(expr)
+        .filter(move |&(_, c)| c == sep)
+        .map(|(at, _)| at)
+        .chain(iter::once(expr.len()))
+        .map(move |end| {
+            let part = &expr[start..end];
+            start = end + sep.len_utf8();
+            part
+        })
 }
 
 /// Whether a user cannot pick what `var` writes: a constant, the CSRF token or a loop counter.

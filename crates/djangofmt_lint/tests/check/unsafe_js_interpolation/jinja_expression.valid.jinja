@@ -5,3 +5,7 @@
 <button hx-on:click="select({{ item.name|tojson|forceescape }})">Select</button>
 <button hx-on:click="select({{ 'true' if item.active else 'false' }})">Select</button>
 <div hx-get="/items" hx-vals='{{ {"filter": {"name": item.name}}|tojson }}'></div>
+<button hx-on:click="select({{ -1|int(default=0) }})">Select</button>
+<button hx-on:click="console.log(`{#
+{{ item.name }}
+#}`)">Log</button>

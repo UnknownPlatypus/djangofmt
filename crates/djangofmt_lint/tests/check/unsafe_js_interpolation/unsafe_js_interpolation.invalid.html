@@ -10,7 +10,7 @@
 <!-- The filter of a trigger, wherever its trigger is -->
 <div hx-get="/page" hx-trigger="{% if lazy %}intersect once{% else %}load[hash === '{{ page }}']{% endif %}"></div>
 <div hx-get="/page" hx-trigger="click from:body, every {{ poll }}s [tab == '{{ page }}']"></div>
-<div hx-get="/page" hx-trigger="keyup[key == ']' || key == '[' || key == '{{ key }}']"></div>
+<div hx-get="/page" hx-trigger="keyup[key == ']' || key == '[' || key == '\'' || key == '{{ key }}']"></div>
 
 <!-- Values with a `js:` prefix -->
 <div hx-get="/items" hx-vals="{% if item %}js:{name: '{{ item.name }}'}{% endif %}"></div>
@@ -27,6 +27,12 @@
 <button hx-on:click="select({{ item.name|escapejs }})">Select</button>
 <button hx-on:click="$(`#stage{{ stage.name|escapejs }}`).click()">Select</button>
 <button hx-on:click="log('it\'s \{{ forloop.counter }}'); select({{ item.name|escapejs }})">Select</button>
+<button hx-on:click="select({% if quoted %}'{% endif %}{{ item.name|escapejs }}{% if quoted %}'{% endif %})">Select</button>
+
+<!-- Not a comment, as Django reads one within a line -->
+<button hx-on:click="console.log(`{#
+{{ item.name }}
+#}`)">Log</button>
 
 <!-- Filters that do not escape for JavaScript -->
 <button hx-on:click="select('{{ item.name|escapejs|default:item.slug }}')">Select</button>

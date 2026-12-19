@@ -3,6 +3,7 @@
 <button hx-on:click='select("{{ item.name|tojson }}")'>Select</button>
 <button hx-on:click='select(`{{ item.name|tojson }}`)'>Select</button>
 <div hx-get="/items" hx-vals="{{ vals|tojson }}"></div>
+<button hx-on:click=select({{item.name|tojson|forceescape}})>Select</button>
 
 {# The filter applies to the last operand only #}
 <button hx-on:click='select({{ item.name|e ~ suffix|tojson }})'>Select</button>
@@ -11,6 +12,7 @@
 
 {# Only one side is a constant #}
 <button hx-on:click="select('{{ 'all' if everything else item.name if item else 'none' }}')">Select</button>
+<button hx-on:click="select({{ item.id|int(default=item.name) }})">Select</button>
 
 {# HTML escaping alone #}
 <button hx-on:click="select('{{ item.name|forceescape }}')">Select</button>
