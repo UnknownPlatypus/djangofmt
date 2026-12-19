@@ -397,7 +397,7 @@ mod tests {
             .into_iter()
             .chain(flags(&check, "lint."))
             .filter(|(prefix, flag)| {
-                options.find(&format!("{prefix}{flag}")).is_none() && options.find(flag).is_none()
+                !options.contains(&format!("{prefix}{flag}")) && !options.contains(flag)
             })
             .map(|(_, flag)| format!("--{flag}"))
             .collect();

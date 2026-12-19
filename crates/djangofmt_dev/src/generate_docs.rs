@@ -114,7 +114,7 @@ fn link_options(rule: Rule, explanation: &str) -> Result<String> {
             None
         };
         match option {
-            Some(option) if PyprojectSettings::metadata().find(option).is_none() => {
+            Some(option) if !PyprojectSettings::metadata().contains(option) => {
                 bail!("rule `{rule}` references unknown option `{option}`");
             }
             Some(option) => {

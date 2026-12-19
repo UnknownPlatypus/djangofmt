@@ -34,15 +34,6 @@ pub trait OptionsMetadata {
     }
 }
 
-/// An option that is either a single [`OptionField`] or a nested [`OptionSet`].
-#[derive(Debug)]
-pub enum OptionEntry {
-    /// A single option.
-    Field(OptionField),
-    /// A nested table of options.
-    Set(OptionSet),
-}
-
 /// A set of options, extracted by calling [`OptionsMetadata::record`].
 #[derive(Debug, Copy, Clone)]
 pub struct OptionSet {
@@ -72,43 +63,45 @@ impl OptionSet {
         (self.doc)()
     }
 
-    /// Looks up an option by its dotted path, e.g. `lint.unsorted-tailwind-classes.prefix`.
+    /// Whether an option or table exists at the dotted path, e.g. `lint.unsorted-tailwind-classes.prefix`.
     #[must_use]
-    pub fn find(self, name: &str) -> Option<OptionEntry> {
+    pub fn contains(self, name: &str) -> bool {
         struct FindVisitor<'a> {
-            entry: Option<OptionEntry>,
+            found: bool,
             rest: std::str::Split<'a, char>,
             needle: &'a str,
         }
 
         impl Visit for FindVisitor<'_> {
-            fn record_field(&mut self, name: &str, field: OptionField) {
-                if self.entry.is_none() && name == self.needle && self.rest.next().is_none() {
-                    self.entry = Some(OptionEntry::Field(field));
+            fn record_field(&mut self, name: &str, _field: OptionField) {
+                if !self.found && name == self.needle && self.rest.next().is_none() {
+                    self.found = true;
                 }
             }
 
             fn record_set(&mut self, name: &str, set: OptionSet) {
-                if self.entry.is_none() && name == self.needle {
+                if !self.found && name == self.needle {
                     if let Some(next) = self.rest.next() {
                         self.needle = next;
                         set.record(self);
                     } else {
-                        self.entry = Some(OptionEntry::Set(set));
+                        self.found = true;
                     }
                 }
             }
         }
 
         let mut rest = name.split('.');
-        let first = rest.next()?;
+        let Some(first) = rest.next() else {
+            return false;
+        };
         let mut visitor = FindVisitor {
-            entry: None,
+            found: false,
             rest,
             needle: first,
         };
         self.record(&mut visitor);
-        visitor.entry
+        visitor.found
     }
 }
 
