@@ -172,10 +172,7 @@ pub struct RuleSelectionArgs {
 
 /// Parse a single rule selector, surfacing the grammar error as a clap error.
 fn parse_rule_selector(value: &str) -> Result<RuleSelector, String> {
-    value
-        .trim()
-        .parse::<RuleSelector>()
-        .map_err(|err| err.to_string())
+    value.parse::<RuleSelector>().map_err(|err| err.to_string())
 }
 
 #[derive(Clone, Debug, Default, clap::Parser)]

@@ -15,5 +15,5 @@ pub use ignore::{
     LEGACY_IGNORE_DIRECTIVE, NAMESPACE, ReservedCode,
 };
 pub use parse::{Parsed, parse};
-pub use parse_error::{ParseError, SKIP_FILE_HINT};
+pub use parse_error::ParseError;
 pub use profile::Profile;
