@@ -1,3 +1,7 @@
+[env]
+# Let snapshot tests locate the workspace without invoking `cargo metadata` per test binary.
+INSTA_WORKSPACE_ROOT = { value = ".", relative = true }
+
 # statically link the C runtime so the executable does not depend on
 # that shared/dynamic library.
 #
