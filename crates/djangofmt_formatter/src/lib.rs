@@ -56,6 +56,18 @@ impl FormatterConfig {
     }
 }
 
+impl Default for FormatterConfig {
+    fn default() -> Self {
+        Self::new(
+            LineLength::default(),
+            IndentWidth::default(),
+            None,
+            SelfClosing::default(),
+            false,
+        )
+    }
+}
+
 /// Build default `markup_fmt` options for HTML/Jinja formatting.
 #[must_use]
 pub fn build_markup_options(
