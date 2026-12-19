@@ -42,9 +42,6 @@ permissions: {}
 env:
   # Fail instead of silently re-resolving when `uv.lock` is out of date.
   UV_LOCKED: 1
-  # renovate: datasource=github-release-attachments depName=astral-sh/uv
-  UV_VERSION: 0.13.13
-  UV_CHECKSUM: f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9 # x86_64-unknown-linux-gnu
   # renovate: datasource=github-release-attachments depName=wasm-bindgen/wasm-pack
   WASM_PACK_VERSION: v0.15.1
   WASM_PACK_CHECKSUM: 410101009739b9d01c7d5affaaad6e9c9a24b4cba6791a4805db8e89b9bf7af2 # x86_64-unknown-linux-musl
@@ -108,8 +105,8 @@ jobs:
       - name: Setup uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
-          checksum: ${{ env.UV_CHECKSUM }}
+          version: latest-known
+          require-checksums: true
           # Release runs deploy this build, so they must not read a cache PRs can write.
           enable-cache: ${{ github.event_name == 'pull_request' }}
       - name: Regenerate rule docs and synced pages

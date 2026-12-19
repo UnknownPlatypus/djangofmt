@@ -16,6 +16,9 @@ default-run = "djangofmt"
 [package.metadata.dist]
 dist = true
 
+[package.metadata.cargo-shear]
+ignored-paths = ["tests/common/mod.rs"]
+
 [features]
 default = ["use-jemalloc"]
 use-jemalloc = ["tikv-jemallocator"]
