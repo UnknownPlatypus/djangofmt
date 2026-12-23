@@ -185,4 +185,7 @@ debug = "none"
 
 [profile.profiling]
 inherits = "release"
+# Override `profile.release`'s `strip = true` so profilers can resolve symbols.
+debug = "full"
+strip = false
 codegen-units = 1
