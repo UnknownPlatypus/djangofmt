@@ -1,0 +1,69 @@
+---
+source: crates/djangofmt_lint/tests/check/main.rs
+---
+
+  × Unknown attribute `aria-described-by`
+   ╭─[tests/check/unknown_attr/unknown_attr.invalid.html:2:24]
+ 1 │ <!-- Extra separator -->
+ 2 │ <input type="password" aria-described-by="password-help">
+   ·                        ────────┬────────
+   ·                                ╰── here
+ 3 │ 
+   ╰────
+  help: Did you mean `aria-describedby`?
+
+  × Unknown attribute `ARIA-MODLA`
+   ╭─[tests/check/unknown_attr/unknown_attr.invalid.html:5:20]
+ 4 │ <!-- Swapped letters, whatever the case -->
+ 5 │ <div role="dialog" ARIA-MODLA="true"></div>
+   ·                    ─────┬────
+   ·                         ╰── here
+ 6 │ 
+   ╰────
+  help: Did you mean `aria-modal`?
+
+  × Unknown attribute `aria-labelby`
+   ╭─[tests/check/unknown_attr/unknown_attr.invalid.html:8:6]
+ 7 │ <!-- Longer than a known name, closer in meaning to another one -->
+ 8 │ <div aria-labelby="title"></div>
+   ·      ──────┬─────
+   ·            ╰── here
+ 9 │ 
+   ╰────
+  help: Did you mean `aria-labelledby`?
+
+  × Unknown attribute `aria-hiddenn`
+    ╭─[tests/check/unknown_attr/unknown_attr.invalid.html:11:6]
+ 10 │ <!-- Known name with one letter too many -->
+ 11 │ <div aria-hiddenn="true"></div>
+    ·      ──────┬─────
+    ·            ╰── here
+ 12 │ 
+    ╰────
+  help: Did you mean `aria-hidden`?
+
+  × Unknown attribute `aria-min`
+    ╭─[tests/check/unknown_attr/unknown_attr.invalid.html:14:25]
+ 13 │ <!-- Real-world name, not close to a known one: only `aria-valuemin` exists -->
+ 14 │ <div role="progressbar" aria-min="0"></div>
+    ·                         ────┬───
+    ·                             ╰── here
+ 15 │ 
+    ╰────
+
+  × Unknown attribute `aria-invisible`
+    ╭─[tests/check/unknown_attr/unknown_attr.invalid.html:17:7]
+ 16 │ <!-- Without a value -->
+ 17 │ <span aria-invisible></span>
+    ·       ───────┬──────
+    ·              ╰── here
+ 18 │ 
+    ╰────
+
+  × Unknown attribute `aria-title`
+    ╭─[tests/check/unknown_attr/unknown_attr.invalid.html:20:24]
+ 19 │ <!-- Inside a template branch, on an SVG element -->
+ 20 │ <svg {% if icon_only %}aria-title="Search"{% endif %}></svg>
+    ·                        ─────┬────
+    ·                             ╰── here
+    ╰────

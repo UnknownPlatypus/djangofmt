@@ -233,5 +233,15 @@ source: crates/djangofmt_lint/tests/check/main.rs
  66 │ <div aria-relevant="additions bogus"></div>
     ·                               ──┬──
     ·                                 ╰── here
+ 67 │ 
     ╰────
   help: Use one of: additions, all, removals, text
+
+  × Invalid value `no` for attribute `autocomplete`
+    ╭─[tests/check/invalid_attr_value/invalid_attr_value.invalid.html:69:21]
+ 68 │ <!-- One swap away from the opposite keyword, which the help must not suggest -->
+ 69 │ <form autocomplete="no"></form>
+    ·                     ─┬
+    ·                      ╰── here
+    ╰────
+  help: Use one of: off, on

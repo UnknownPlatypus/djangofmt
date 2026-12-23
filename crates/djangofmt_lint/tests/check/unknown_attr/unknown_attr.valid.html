@@ -1,0 +1,15 @@
+<!-- Known attributes, whatever their case or ARIA version -->
+<button ARIA-LABEL="Close" aria-expanded="true" aria-description="Close the menu"></button>
+
+<!-- Deprecated but defined -->
+<li aria-grabbed="false"></li>
+
+<!-- Templated names -->
+<div aria-{{ relation }}="help"></div>
+<div aria-value{% if named %}text="Low"{% else %}now="1"{% endif %}></div>
+
+<!-- Framework bindings and similar names -->
+<div :aria-foo="x" x-bind:aria-foo="x" data-aria-foo="x" aria="x"></div>
+
+<!-- Attributes of a component -->
+<c-modal aria-id="dialog"></c-modal>
