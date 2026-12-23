@@ -27,6 +27,7 @@
 <button hx-on:click="select({{ item.name|escapejs }})">Select</button>
 <button hx-on:click="$(`#stage{{ stage.name|escapejs }}`).click()">Select</button>
 <button hx-on:click="log('it\'s \{{ forloop.counter }}'); select({{ item.name|escapejs }})">Select</button>
+<button hx-on:click='log("it&#39;s"); select({{ item.name|escapejs }})'>Select</button>
 <button hx-on:click="select({% if quoted %}'{% endif %}{{ item.name|escapejs }}{% if quoted %}'{% endif %})">Select</button>
 
 <!-- Not a comment, as Django reads one within a line -->

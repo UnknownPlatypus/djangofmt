@@ -6,6 +6,7 @@
 <button hx-on:click="remove(&quot;{{ item.name|escapejs }}&quot;)">Remove</button>
 <button hx-on:click='remove("{{ item.name|escapejs|safe }}")'>Remove</button>
 <button hx-on:click="remove('{{ item.name|escapejs|default:'-' }}')">Remove</button>
+<button hx-on:click="remove({% if item.draft %}'draft-{% else %}'item-{% endif %}{{ item.name|escapejs }}')">Remove</button>
 
 <!-- Values a user does not pick -->
 <button hx-on:click="select({{ forloop.parentloop.revcounter0|add:1 }}, {{ items|length }}, {{ item.active|yesno:'true,false' }})">Select</button>

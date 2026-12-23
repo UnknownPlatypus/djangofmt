@@ -424,7 +424,7 @@ fn output(checker: &Checker<'_>, expr: &str) -> Output {
                 .all(|arg| {
                     let value = arg
                         .split_once('=')
-                        .filter(|(key, value)| is_name(key.trim()) && !value.starts_with('='))
+                        .filter(|(key, _)| is_name(key.trim()))
                         .map_or(arg, |(_, value)| value.trim());
                     is_fixed_value(checker, value)
                 });
