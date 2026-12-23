@@ -116,6 +116,8 @@ fn report(checker: &Checker<'_>, body: &str) {
         || markup_fmt::parse_directive(body, NAMESPACE, &[]).is_some()
         // The template may need a tag that runs, and a `{% endcomment %}` would end the block early.
         || contains_interpolation(body)
+        // Django would read `{{% endcomment %}` as the start of a variable.
+        || body.ends_with('{')
     {
         Remedy::SingleLines
     } else {

@@ -71,3 +71,13 @@ source: crates/djangofmt_lint/tests/check/main.rs
  34 │     form #}
     ╰────
   help: Move it out of the `{% blocktranslate %}` block
+
+  × Multi-line `{# #}` comment
+    ╭─[tests/check/multiline_comment/multiline_comment.invalid.html:38:1]
+ 37 │ <!-- Not fixed: the last brace would join the closing tag -->
+ 38 │ {# The total includes VAT {
+    · ─────────────┬─────────────
+    ·              ╰── here
+ 39 │ {#}
+    ╰────
+  help: Use single-line `{# #}` comments instead
