@@ -1,0 +1,53 @@
+---
+source: crates/djangofmt_lint/tests/check/main.rs
+---
+
+  × Content outside `{% block %}` is never rendered
+   ╭─[tests/check/content_outside_block/content_outside_block_jinja.invalid.jinja:4:1]
+ 3 │ <!-- Variable: Jinja does not even evaluate it -->
+ 4 │ {{ render_menu() }}
+   · ─────────┬─────────
+   ·          ╰── here
+ 5 │ {%- block a -%}{%- endblock -%}
+   ╰────
+  help: Move it into a `{% block %}` or the parent template, or remove it
+
+  × Content outside `{% block %}` is never rendered
+    ╭─[tests/check/content_outside_block/content_outside_block_jinja.invalid.jinja:9:2]
+  8 │ {% set active_page = "home" %}
+  9 │ <p>Lost</p>
+    ·  ┬
+    ·  ╰── here
+ 10 │ {% block nav %}{% set nav %}Captured{% endset %}{% endblock %}
+    ╰────
+  help: Move it into a `{% block %}` or the parent template, or remove it
+
+  × Content outside `{% block %}` is never rendered
+    ╭─[tests/check/content_outside_block/content_outside_block_jinja.invalid.jinja:13:12]
+ 12 │ <!-- Blocks that only Jinja has -->
+ 13 │ {% trans %}Hello{% endtrans %}
+    ·            ──┬──
+    ·              ╰── here
+ 14 │ {% block b %}{% endblock %}
+    ╰────
+  help: Move it into a `{% block %}` or the parent template, or remove it
+
+  × Content outside `{% block %}` is never rendered
+    ╭─[tests/check/content_outside_block/content_outside_block_jinja.invalid.jinja:15:10]
+ 14 │ {% block b %}{% endblock %}
+ 15 │ {% raw %}{{ title }}{% endraw %}
+    ·          ─────┬─────
+    ·               ╰── here
+ 16 │ {% block c %}{% endblock %}
+    ╰────
+  help: Move it into a `{% block %}` or the parent template, or remove it
+
+  × Content outside `{% block %}` is never rendered
+    ╭─[tests/check/content_outside_block/content_outside_block_jinja.invalid.jinja:19:2]
+ 18 │ <!-- Real-world: edent/SuperTinyIcons src/sti/templates/index.html -->
+ 19 │ <style>
+    ·  ──┬──
+    ·    ╰── here
+ 20 │ {% block style %}{{ super() }}
+    ╰────
+  help: Move it into a `{% block %}` or the parent template, or remove it

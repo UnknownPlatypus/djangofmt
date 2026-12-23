@@ -1,8 +1,10 @@
 use std::iter;
 use std::slice;
+use std::sync::LazyLock;
 
 use djangofmt_syntax::CommentDelimiters;
 use markup_fmt::ast::{Attribute, JinjaTagOrChildren, NativeAttribute};
+use memchr::memmem::Finder;
 use smallvec::{SmallVec, smallvec};
 
 use crate::{Checker, LintContext};
@@ -13,6 +15,16 @@ use crate::{Checker, LintContext};
 #[inline]
 pub fn contains_interpolation(value: &str) -> bool {
     value.contains("{{") || value.contains("{%") || value.contains("{#")
+}
+
+/// What follows each `{%` in `raw`, up to the end of `raw`.
+pub fn tag_openings(raw: &str) -> impl Iterator<Item = &str> {
+    /// Built once: on a short text, a per-call searcher costs more than the scan.
+    static OPENING: LazyLock<Finder<'static>> = LazyLock::new(|| Finder::new(b"{%"));
+
+    OPENING
+        .find_iter(raw.as_bytes())
+        .map(|start| &raw[start + 2..])
 }
 
 /// A [django-cotton](https://django-cotton.com) component (`<c-button>`), whose attributes and

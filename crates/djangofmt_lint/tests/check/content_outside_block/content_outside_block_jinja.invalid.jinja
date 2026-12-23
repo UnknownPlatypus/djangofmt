@@ -1,0 +1,23 @@
+{%- extends "base.html" -%}
+
+<!-- Variable: Jinja does not even evaluate it -->
+{{ render_menu() }}
+{%- block a -%}{%- endblock -%}
+
+<!-- An assignment has no body, even with a block set further down -->
+{% set active_page = "home" %}
+<p>Lost</p>
+{% block nav %}{% set nav %}Captured{% endset %}{% endblock %}
+
+<!-- Blocks that only Jinja has -->
+{% trans %}Hello{% endtrans %}
+{% block b %}{% endblock %}
+{% raw %}{{ title }}{% endraw %}
+{% block c %}{% endblock %}
+
+<!-- Real-world: edent/SuperTinyIcons src/sti/templates/index.html -->
+<style>
+{% block style %}{{ super() }}
+    .thumb img { border-radius: 0; }
+{% endblock %}
+</style>

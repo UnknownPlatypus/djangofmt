@@ -1,0 +1,36 @@
+{# Header comment #}
+{% extends "base.html" %}
+{% load static %}
+
+<!-- <p>Markup in an HTML comment</p> -->
+{# Template comment #}
+{% comment %}<p>Comment block</p>{% endcomment %}
+
+<!-- In a block, at any depth -->
+{% block content %}
+    Text
+    {% block inner %}<p>nested</p>{% endblock %}
+{% endblock %}
+
+<!-- A block in an if -->
+{% if user %}
+    {% block sidebar %}<p>Hello</p>{% endblock %}
+{% endif %}
+
+<!-- Regression: djLint f84fdbf1 — a partialdef captures its body, inline or not -->
+{% partialdef card inline %}<div>{{ title }}</div>{% endpartialdef %}
+
+<!-- A `custom-blocks` entry -->
+{% stage "footer" %}<p>Captured</p>{% endstage %}
+
+<!-- A project's own block tag, which the parser leaves unpaired -->
+{% capture title %}Text <b>{{ value }}</b>{% endcapture %}
+
+<!-- Nested in themselves -->
+{% panel "outer" %}a{% panel "inner" %}b{% endpanel %}c{% endpanel %}
+
+<!-- Around half an element -->
+{% capture head %}<section>{% endcapture %}{% capture foot %}</section>{% endcapture %}
+
+<!-- Used with and without a body -->
+{% component "card" %}{% component "icon" / %}<p>Text</p>{% endcomponent %}

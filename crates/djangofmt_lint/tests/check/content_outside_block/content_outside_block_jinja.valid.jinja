@@ -1,0 +1,14 @@
+{% import "macros.html" as macros %}
+{% extends "base.html" %}
+
+<!-- A macro and a block set capture their body -->
+{% macro card(title) %}<p>{{ title }}</p>{% endmacro %}
+{% set nav %}<p>Captured</p>{% endset %}
+<!-- Regression: djLint f84fdbf1 — the `=` of a filter argument does not make it an assignment -->
+{% set body | indent(width=2) %}<p>Captured</p>{% endset %}
+
+<!-- Jinja outputs these, even in a template that extends another -->
+{% call card("x") %}<p>Body</p>{% endcall %}
+{% include "tracking.html" %}
+
+{% block content %}{{ card("x") }}{% endblock %}
