@@ -59,6 +59,17 @@ fn tag_name_slow(content: &str) -> &str {
         .unwrap_or("")
 }
 
+/// The names of the `{% %}` tags Django reads in `source`, `{% verbatim %}` bodies included.
+pub fn tag_names(source: &str) -> impl Iterator<Item = &str> {
+    // `tag_re`, django/template/base.py
+    static TAG: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"\{%(.*?)%\}|\{\{.*?\}\}|\{#.*?#\}").expect("tag pattern is valid")
+    });
+    TAG.captures_iter(source)
+        .filter_map(|token| token.get(1))
+        .map(|content| tag_name(content.as_str()))
+}
+
 /// A `{{ }}` body: a constant or variable followed by its filters.
 #[derive(Debug)]
 pub struct FilterExpression<'a> {

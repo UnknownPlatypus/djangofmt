@@ -172,7 +172,7 @@ fn siblings_after<'n, 's>(
     }
 }
 
-/// What the comment at `offset` guards: the first node after it and the HTML comments in between,
+/// What the comment at `offset` guards: the first node after it and the comments in between,
 /// minus that node's children other than text and HTML comments, which can hold no ignore comment.
 fn guarded_ranges(
     root: &Root<'_>,
@@ -187,11 +187,10 @@ fn guarded_ranges(
     let mut target = None;
     for node in siblings {
         match &node.kind {
-            // Django reads the tags in an HTML comment too, and no ignore comment can bind to one.
-            NodeKind::Comment(_) => {
+            // Rules report on comments too, and no ignore comment can bind to one.
+            NodeKind::Comment(_) | NodeKind::JinjaComment(_) => {
                 ranges.push(context.source_offset(node.raw)..context.source_end(node.raw));
             }
-            NodeKind::JinjaComment(_) => {}
             _ if is_whitespace_text(node) => {}
             _ => {
                 target = Some(node);
@@ -298,13 +297,20 @@ mod tests {
         );
     }
 
-    /// An ignore comment reaches past an HTML comment to its target, and covers both.
+    /// An ignore comment reaches past the comments before its target, and covers them all.
     #[test]
-    fn node_ignore_covers_the_html_comments_before_its_target() {
+    fn node_ignore_covers_the_comments_before_its_target() {
         assert_eq!(
             codes(
                 "{# djangofmt: ignore[duplicate-block-name, invalid-attr-value] #}\n\
                  <!-- {% block a %}{% block a %} -->\n<form method=\"yes\"></form>"
+            ),
+            Vec::<&str>::new()
+        );
+        assert_eq!(
+            codes(
+                "{# djangofmt: ignore[multiline-comment, invalid-attr-value] #}\n\
+                 {# a\n b #}\n<form method=\"yes\"></form>"
             ),
             Vec::<&str>::new()
         );
