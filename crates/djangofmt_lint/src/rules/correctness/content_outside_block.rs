@@ -1,12 +1,9 @@
 use std::borrow::Cow;
 
-use markup_fmt::ast::{JinjaTag, JinjaTagOrChildren, Node, NodeKind, Root};
-use smallvec::SmallVec;
+use markup_fmt::ast::{JinjaBlock, JinjaTag, JinjaTagOrChildren, Node, NodeKind, Root};
 
 use crate::Checker;
 use crate::registry::{Rule, RuleCategory};
-use crate::rules::correctness::duplicate_block_name::block_names_in_text;
-use crate::rules::helpers::tag_openings;
 use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 
 /// ## What it does
@@ -23,7 +20,8 @@ use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 /// `{% if %}` that is outside every block.
 ///
 /// Comments and template tags are not flagged, nor is the body of a tag that may output it
-/// elsewhere, such as `{% macro %}`, `{% partialdef %}` or a project's own block tags.
+/// elsewhere, such as `{% macro %}`, `{% partialdef %}` or a project's own
+/// `{% capture %}...{% endcapture %}`.
 ///
 /// ## Example
 /// ```html
@@ -63,89 +61,122 @@ impl Violation for ContentOutsideBlock {
 }
 
 pub fn check<'a>(checker: &Checker<'a>, root: &Root<'a>) {
+    if are_inert(checker, &root.children) {
+        return;
+    }
     let mut nodes = root.children.iter();
     // What comes before the `{% extends %}` is output.
     // So is what follows one in a Jinja `{% if %}` that is false, hence only the root counts.
     if nodes.any(
         |node| matches!(&node.kind, NodeKind::JinjaTag(tag) if checker.tag_name(tag) == "extends"),
     ) {
-        Visitor {
-            checker,
-            unpaired: SmallVec::new(),
-            captured_until: 0,
-            reported: false,
+        report_dropped(checker, nodes.as_slice());
+    }
+}
+
+/// Whether `nodes` have no content to drop.
+/// True for most templates that extend another, which spares them the [`Visitor`].
+fn are_inert<'a>(checker: &Checker<'a>, nodes: &[Node<'a>]) -> bool {
+    for node in nodes {
+        match &node.kind {
+            NodeKind::Comment(_) | NodeKind::JinjaComment(_) | NodeKind::JinjaTag(_) => {}
+            NodeKind::Text(text) if text.raw.trim_ascii().is_empty() => {}
+            NodeKind::JinjaBlock(block)
+                if dropped_children(checker, block)
+                    .all(|children| are_inert(checker, children)) => {}
+            _ => return false,
         }
-        .visit(nodes.as_slice());
+    }
+    true
+}
+
+/// The children of a block that outputs its body where it stands, none for any other.
+fn dropped_children<'n, 'a>(
+    checker: &Checker<'a>,
+    block: &'n JinjaBlock<'a, Node<'a>>,
+) -> impl Iterator<Item = &'n [Node<'a>]> {
+    let body: &[_] = match block.body.first() {
+        Some(JinjaTagOrChildren::Tag(opener))
+            if renders_in_place(checker, checker.tag_name(opener)) =>
+        {
+            &block.body
+        }
+        _ => &[],
+    };
+    body.iter().filter_map(|item| match item {
+        JinjaTagOrChildren::Children(children) => Some(children.as_slice()),
+        JinjaTagOrChildren::Tag(_) => None,
+    })
+}
+
+#[cold]
+fn report_dropped<'a>(checker: &Checker<'a>, nodes: &[Node<'a>]) {
+    let mut visitor = Visitor {
+        checker,
+        dropped: Vec::new(),
+        open: Vec::new(),
+    };
+    visitor.visit(nodes);
+    for run in visitor.dropped.split(Option::is_none) {
+        if let Some(&Some(content)) = run.first() {
+            checker.report_diagnostic(&ContentOutsideBlock, checker.source_span(content));
+        }
     }
 }
 
 struct Visitor<'c, 'a> {
     checker: &'c Checker<'a>,
-    /// Tags the parser left unpaired, whose end tag is only searched once content follows.
-    unpaired: SmallVec<[&'a str; 8]>,
-    /// Source offset of the last end tag found for an unpaired tag.
-    captured_until: usize,
-    /// Whether the content since the last `{% block %}` has its diagnostic.
-    reported: bool,
+    /// Content outside every block, with a `None` in place of each `{% block %}`.
+    dropped: Vec<Option<&'a str>>,
+    /// Names of the tags the parser left unpaired, with the length of `dropped` at each.
+    open: Vec<(&'a str, usize)>,
 }
 
 impl<'a> Visitor<'_, 'a> {
     fn visit(&mut self, nodes: &[Node<'a>]) {
         for node in nodes {
-            let content = match &node.kind {
-                NodeKind::Comment(_) | NodeKind::JinjaComment(_) => continue,
-                NodeKind::JinjaTag(tag) => {
-                    self.unpaired.push(tag.content);
-                    continue;
+            match &node.kind {
+                NodeKind::Comment(_) | NodeKind::JinjaComment(_) => {}
+                NodeKind::JinjaTag(tag) => self.visit_tag(tag),
+                NodeKind::JinjaBlock(block) => self.visit_block(block),
+                NodeKind::Element(element) => {
+                    self.dropped.push(Some(element.tag_name));
+                    self.visit(&element.children);
                 }
-                NodeKind::JinjaBlock(block) => {
-                    self.visit_block(&block.body);
-                    continue;
-                }
-                NodeKind::Element(element) => element.tag_name,
-                _ => node.raw.trim(),
-            };
-            if !content.is_empty() {
-                self.visit_content(node, content);
+                _ => self
+                    .dropped
+                    .extend(node.raw.trim().lines().next().map(Some)),
             }
         }
     }
 
-    /// Report `content`, which stands for `node`, unless a tag captures it.
-    #[cold]
-    fn visit_content(&mut self, node: &Node<'a>, content: &str) {
-        for opener in self.unpaired.drain(..) {
-            if self.checker.source_offset(opener) > self.captured_until
-                && let Some(end) = closing_tag_offset(self.checker, opener)
-            {
-                self.captured_until = end;
+    /// An end tag takes back the content since its opener, which captures it.
+    fn visit_tag(&mut self, tag: &JinjaTag<'a>) {
+        let name = self.checker.tag_name(tag);
+        let Some(opener) = name.strip_prefix("end") else {
+            if !tag.content.trim_ascii_end().ends_with('/') {
+                self.open.push((name, self.dropped.len()));
             }
-        }
-        if self.checker.source_offset(content) < self.captured_until {
-            return;
-        }
-        if !self.reported {
-            let first_line = content.lines().next().unwrap_or(content);
-            self.checker
-                .report_diagnostic(&ContentOutsideBlock, self.checker.source_span(first_line));
-        }
-        // A `{% block %}` in an element ends the run too.
-        self.reported = block_names_in_text(node.raw).next().is_none();
-    }
-
-    fn visit_block(&mut self, body: &[JinjaTagOrChildren<'a, Node<'a>>]) {
-        let Some(JinjaTagOrChildren::Tag(opener)) = body.first() else {
             return;
         };
-        let name = self.checker.tag_name(opener);
-        if name == "block" {
-            self.reported = false;
-        } else if renders_in_place(self.checker, name) {
-            for item in body {
-                if let JinjaTagOrChildren::Children(children) = item {
-                    self.visit(children);
-                }
-            }
+        let is_opener = |&(open, _): &(&str, usize)| open == opener;
+        // From the outermost: an inner one may have no body.
+        if let Some(outermost) = self.open.iter().position(is_opener) {
+            self.dropped.truncate(self.open[outermost].1);
+        }
+        if let Some(innermost) = self.open.iter().rposition(is_opener) {
+            self.open.truncate(innermost);
+        }
+    }
+
+    fn visit_block(&mut self, block: &JinjaBlock<'a, Node<'a>>) {
+        if let Some(JinjaTagOrChildren::Tag(opener)) = block.body.first()
+            && self.checker.tag_name(opener) == "block"
+        {
+            self.dropped.push(None);
+        }
+        for children in dropped_children(self.checker, block) {
+            self.visit(children);
         }
     }
 }
@@ -162,30 +193,4 @@ fn renders_in_place(checker: &Checker<'_>, name: &str) -> bool {
         "raw" | "trans" => !checker.is_django(),
         _ => false,
     }
-}
-
-/// The source offset of the `{% endx %}` closing the `{% x %}` tag of this content, if any.
-fn closing_tag_offset<'a>(checker: &Checker<'a>, opener: &'a str) -> Option<usize> {
-    let name_of = |content| checker.tag_name(&JinjaTag { content, start: 0 });
-    let name = name_of(opener);
-    let mut depth = 1u32;
-    let mut end = None;
-    for rest in tag_openings(&checker.context().source()[checker.source_end(opener)..]) {
-        let Some((content, _)) = rest.split_once("%}") else {
-            break;
-        };
-        let other = name_of(content);
-        if other == name {
-            depth += 1;
-        } else if other.strip_prefix("end") == Some(name) {
-            depth -= 1;
-            end = Some(checker.source_offset(content));
-            if depth == 0 {
-                return end;
-            }
-        }
-    }
-    // A tag usable with and without a body leaves the count unbalanced, so the last end tag stands.
-    // Not for Jinja's `{% set x = 1 %}`, which has no body.
-    end.filter(|_| name != "set")
 }

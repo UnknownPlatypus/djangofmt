@@ -1,0 +1,12 @@
+---
+source: crates/djangofmt_lint/tests/check/main.rs
+---
+
+  × Content outside `{% block %}` is never rendered
+   ╭─[tests/check/content_outside_block/content_outside_block_only_nested.invalid.html:4:14]
+ 3 │ <!-- Nothing but blocks at the root -->
+ 4 │ {% if user %}Lost{% endif %}
+   ·              ──┬─
+   ·                ╰── here
+   ╰────
+  help: Move it into a `{% block %}` or the parent template, or remove it

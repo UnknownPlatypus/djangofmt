@@ -35,6 +35,12 @@ before you start.
 {% capture subtitle %}Text{% endcapture %}
 {% block g %}{% endblock %}
 
+<!-- A self-closing tag captures nothing, up to the end tag of another -->
+{% component "icon" / %}
+<p>Lost</p>
+{% component "card" %}Text{% endcomponent %}
+{% block self-closing %}{% endblock %}
+
 <!-- Real-world: SamuelJennings/cotton-bs5 example/templates/utilities/hstack.html -->
 <c-page title="Horizontal Stack (hstack)">
     <c-page.section title="Basic Usage"></c-page.section>

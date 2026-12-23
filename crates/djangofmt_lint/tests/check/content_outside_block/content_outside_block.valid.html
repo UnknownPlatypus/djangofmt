@@ -1,8 +1,8 @@
-{# Header comment #}
+<!-- Django outputs what comes before the extends tag -->
+<p>Rendered</p>
 {% extends "base.html" %}
 {% load static %}
 
-<!-- <p>Markup in an HTML comment</p> -->
 {# Template comment #}
 {% comment %}<p>Comment block</p>{% endcomment %}
 
@@ -24,13 +24,13 @@
 {% stage "footer" %}<p>Captured</p>{% endstage %}
 
 <!-- A project's own block tag, which the parser leaves unpaired -->
-{% capture title %}Text <b>{{ value }}</b>{% endcapture %}
+{% capture title %}{# {% endcapture %} #}Text <b>{{ value }}</b>{% endcapture %}
 
 <!-- Nested in themselves -->
 {% panel "outer" %}a{% panel "inner" %}b{% endpanel %}c{% endpanel %}
 
 <!-- Around half an element -->
-{% capture head %}<section>{% endcapture %}{% capture foot %}</section>{% endcapture %}
+{% page_head %}<div><section>{% endpage_head %}{% page_foot %}</section></div>{% endpage_foot %}
 
 <!-- Used with and without a body -->
-{% component "card" %}{% component "icon" / %}<p>Text</p>{% endcomponent %}
+{% component "card" %}Text{% component "icon" %}<p>Text</p>{% endcomponent %}

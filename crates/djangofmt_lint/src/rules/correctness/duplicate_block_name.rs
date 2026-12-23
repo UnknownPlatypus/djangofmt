@@ -1,8 +1,10 @@
 use std::borrow::Cow;
+use std::sync::LazyLock;
+
+use memchr::memmem::Finder;
 
 use crate::Checker;
 use crate::registry::{Rule, RuleCategory};
-use crate::rules::helpers::tag_openings;
 use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 
 /// ## What it does
@@ -60,7 +62,11 @@ impl Violation for DuplicateBlockName<'_> {
 /// The names of `{% block %}` tags written in text the parser leaves unread, such as a `<script>`
 /// body or an HTML comment. Django still parses them.
 pub fn block_names_in_text(raw: &str) -> impl Iterator<Item = &str> {
-    tag_openings(raw).filter_map(|tag| {
+    /// Built once: these bodies are often short, and a per-call searcher costs more than the scan.
+    static OPENING: LazyLock<Finder<'static>> = LazyLock::new(|| Finder::new(b"{%"));
+
+    OPENING.find_iter(raw.as_bytes()).filter_map(|start| {
+        let tag = &raw[start + 2..];
         // Locating `%}` is the costly half, so drop the tags that cannot be a block first.
         if !tag
             .trim_start_matches(['+', '-'])

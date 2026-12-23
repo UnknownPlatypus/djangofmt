@@ -73,39 +73,49 @@ source: crates/djangofmt_lint/tests/check/main.rs
   help: Move it into a `{% block %}` or the parent template, or remove it
 
   × Content outside `{% block %}` is never rendered
-    ╭─[tests/check/content_outside_block/content_outside_block.invalid.html:39:2]
- 38 │ <!-- Real-world: SamuelJennings/cotton-bs5 example/templates/utilities/hstack.html -->
- 39 │ <c-page title="Horizontal Stack (hstack)">
+    ╭─[tests/check/content_outside_block/content_outside_block.invalid.html:40:2]
+ 39 │ {% component "icon" / %}
+ 40 │ <p>Lost</p>
+    ·  ┬
+    ·  ╰── here
+ 41 │ {% component "card" %}Text{% endcomponent %}
+    ╰────
+  help: Move it into a `{% block %}` or the parent template, or remove it
+
+  × Content outside `{% block %}` is never rendered
+    ╭─[tests/check/content_outside_block/content_outside_block.invalid.html:45:2]
+ 44 │ <!-- Real-world: SamuelJennings/cotton-bs5 example/templates/utilities/hstack.html -->
+ 45 │ <c-page title="Horizontal Stack (hstack)">
     ·  ───┬──
     ·     ╰── here
- 40 │     <c-page.section title="Basic Usage"></c-page.section>
+ 46 │     <c-page.section title="Basic Usage"></c-page.section>
     ╰────
   help: Move it into a `{% block %}` or the parent template, or remove it
 
   × Content outside `{% block %}` is never rendered
-    ╭─[tests/check/content_outside_block/content_outside_block.invalid.html:45:49]
- 44 │ <!-- Real-world: rafalp/Misago templates/misago/thread_list/mark_as_read_page.html -->
- 45 │ {% block page-class %}page-threads{% endblock %}">
+    ╭─[tests/check/content_outside_block/content_outside_block.invalid.html:51:49]
+ 50 │ <!-- Real-world: rafalp/Misago templates/misago/thread_list/mark_as_read_page.html -->
+ 51 │ {% block page-class %}page-threads{% endblock %}">
     ·                                                 ─┬
     ·                                                  ╰── here
- 46 │ {% block i %}{% endblock %}
+ 52 │ {% block i %}{% endblock %}
     ╰────
   help: Move it into a `{% block %}` or the parent template, or remove it
 
   × Content outside `{% block %}` is never rendered
-    ╭─[tests/check/content_outside_block/content_outside_block.invalid.html:49:2]
- 48 │ <!-- Real-world: getsentry/sentry templates/sentry/emails/slack-migration.html, the wrapper is dropped but not the block -->
- 49 │ <div class="container">
+    ╭─[tests/check/content_outside_block/content_outside_block.invalid.html:55:2]
+ 54 │ <!-- Real-world: getsentry/sentry templates/sentry/emails/slack-migration.html, the wrapper is dropped but not the block -->
+ 55 │ <div class="container">
     ·  ─┬─
     ·   ╰── here
- 50 │     <div class="footer">
+ 56 │     <div class="footer">
     ╰────
   help: Move it into a `{% block %}` or the parent template, or remove it
 
   × Content outside `{% block %}` is never rendered
-    ╭─[tests/check/content_outside_block/content_outside_block.invalid.html:58:2]
- 57 │ <!-- The block in the wrapper above ends the run -->
- 58 │ <p>Lost</p>
+    ╭─[tests/check/content_outside_block/content_outside_block.invalid.html:64:2]
+ 63 │ <!-- The block in the wrapper above ends the run -->
+ 64 │ <p>Lost</p>
     ·  ┬
     ·  ╰── here
     ╰────
