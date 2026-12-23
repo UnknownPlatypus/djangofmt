@@ -7,3 +7,6 @@ authors = [
   { name = "Thibaut Decombe", email = "thibaut.d@gmail.com" },
 ]
 dependencies = ["djade==1.10.0", "djhtml==3.0.11", "djlint==1.54.9"]
+
+[tool.uv]
+package = false

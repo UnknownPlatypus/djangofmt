@@ -50,6 +50,8 @@ on:
 # Release artifacts must not be built from caches that other workflows can write.
 env:
   ACTIONS_CACHE_MODE: none
+  # Fail instead of silently re-resolving when `uv.lock` is out of date.
+  UV_LOCKED: 1
 
 jobs:
   # Run 'dist plan' (or host) to determine what tasks we need to do
@@ -90,7 +92,7 @@ jobs:
           if [[ -n "$DIST_TAG_FLAG" ]]; then
             dist_args=(host --steps=create "$DIST_TAG_FLAG")
           fi
-          uv run --only-dev dist "${dist_args[@]}" --output-format=json > plan-dist-manifest.json
+          uv run --only-group dist dist "${dist_args[@]}" --output-format=json > plan-dist-manifest.json
           echo "dist ran successfully"
           cat plan-dist-manifest.json
           echo "manifest=$(jq -c "." plan-dist-manifest.json)" >> "$GITHUB_OUTPUT"
@@ -150,7 +152,7 @@ jobs:
           if [[ -n "$DIST_TAG_FLAG" ]]; then
             dist_args+=("$DIST_TAG_FLAG")
           fi
-          uv run --only-dev dist build "${dist_args[@]}" --output-format=json "--artifacts=global" > dist-manifest.json
+          uv run --only-group dist dist build "${dist_args[@]}" --output-format=json "--artifacts=global" > dist-manifest.json
           echo "dist ran successfully"
 
           # Parse out what we just built and upload it to scratch storage
@@ -212,7 +214,7 @@ jobs:
           if [[ -n "$DIST_TAG_FLAG" ]]; then
             dist_args+=("$DIST_TAG_FLAG")
           fi
-          uv run --only-dev dist host "${dist_args[@]}" --steps=upload --steps=release --output-format=json > dist-manifest.json
+          uv run --only-group dist dist host "${dist_args[@]}" --steps=upload --steps=release --output-format=json > dist-manifest.json
           echo "artifacts uploaded and released successfully"
           cat dist-manifest.json
           echo "manifest=$(jq -c "." dist-manifest.json)" >> "$GITHUB_OUTPUT"

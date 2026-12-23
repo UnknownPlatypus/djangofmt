@@ -20,5 +20,7 @@ djangofmt_syntax = { path = "../crates/djangofmt_syntax" }
 libfuzzer-sys = "0.4"
 similar-asserts = "2.0.0"
 
+[workspace]
+
 [profile.release]
 debug = 1

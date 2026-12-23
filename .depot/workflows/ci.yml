@@ -51,11 +51,14 @@ jobs:
           git diff --quiet HEAD^1 HEAD -- \
             'python/**' \
             'crates/**' \
+            'fuzz/**' \
             '.cargo/**' \
             .depot/workflows/ci.yml \
             .gitattributes \
             Cargo.toml \
             Cargo.lock \
+            pyproject.toml \
+            uv.lock \
             rust-toolchain.toml \
             rustfmt.toml \
             clippy.toml \
@@ -265,9 +268,41 @@ jobs:
           version: latest-known
           require-checksums: true
           enable-cache: false
-      - run: uv run --only-dev cargo shear --locked --deny-warnings
+      - run: uv run --only-group deps-check cargo shear --locked --deny-warnings
       - if: ${{ !cancelled() }}
-        run: uv run --only-dev cargo deny --locked check licenses sources bans
+        run: uv run --only-group deps-check cargo deny --locked check licenses sources bans
+
+  fuzz-build:
+    name: "cargo fuzz build"
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 15
+    needs: changed_files
+    if: ${{ needs.changed_files.outputs.code == 'true' || github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install nightly toolchain
+        run: rustup toolchain install nightly --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        env:
+          RUSTUP_TOOLCHAIN: nightly
+        with:
+          workspaces: fuzz
+          key: fuzz-dev
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          require-checksums: true
+          enable-cache: false
+      - name: Build fuzz targets
+        env:
+          CARGO_PROFILE_DEV_DEBUG: line-tables-only
+        run: uv run --only-group fuzz cargo +nightly fuzz build --dev -s none
 
   hawk:
     name: "cargo hawk"
@@ -324,10 +359,12 @@ jobs:
           require-checksums: true
           enable-cache: false
       - name: Run tests with coverage, rejecting orphaned snapshot files
+        # `cargo insta test` cannot forward `--locked` to Cargo, so check the lockfile first.
         run: |
-          eval "$(uv run --only-dev cargo llvm-cov show-env --sh)"
-          uv run --only-dev cargo insta test --unreferenced reject --workspace --lib --bins --tests --all-features
-          uv run --only-dev cargo llvm-cov report --fail-under-lines 85 --ignore-filename-regex 'djangofmt_(dev|benchmark|corpus)/'
+          cargo metadata --locked --format-version 1 > /dev/null
+          eval "$(uv run --only-group test cargo llvm-cov show-env --sh)"
+          uv run --only-group test cargo insta test --unreferenced reject --workspace --lib --bins --tests --all-features
+          uv run --only-group test cargo llvm-cov report --fail-under-lines 85 --ignore-filename-regex 'djangofmt_(dev|benchmark|corpus)/'
 
   mutants:
     name: "cargo mutants (PR diff)"

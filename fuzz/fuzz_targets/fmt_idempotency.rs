@@ -5,21 +5,11 @@
 
 use std::sync::LazyLock;
 
-use djangofmt_syntax::Profile;
 use djangofmt_formatter::{FormatterConfig, format_text};
-use djangofmt_syntax::ParseError;
-use djangofmt_formatter::line_width::{IndentWidth, LineLength, SelfClosing};
+use djangofmt_syntax::{ParseError, Profile};
 use libfuzzer_sys::{Corpus, fuzz_target};
 
-static CONFIG: LazyLock<FormatterConfig> = LazyLock::new(|| {
-    FormatterConfig::new(
-        LineLength::default(),
-        IndentWidth::default(),
-        None,
-        SelfClosing::default(),
-        false,
-    )
-});
+static CONFIG: LazyLock<FormatterConfig> = LazyLock::new(FormatterConfig::default);
 
 fn do_fuzz_profile(code: &str, profile: Profile) -> Corpus {
     let formatted = match format_text(code, &CONFIG, profile, None) {
