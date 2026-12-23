@@ -1,4 +1,6 @@
-use djangofmt_lint::{DjangoVersion, RuleSelector, endblock_label, unsorted_tailwind_classes};
+use djangofmt_lint::{
+    DjangoVersion, RuleSelector, endblock_label, unsafe_js_interpolation, unsorted_tailwind_classes,
+};
 use djangofmt_macros::OptionsMetadata;
 use djangofmt_syntax::Profile;
 use serde::Deserialize;
@@ -200,6 +202,9 @@ pub struct LintSettings {
     pub endblock_label: Option<EndblockLabelOptions>,
 
     #[option_group]
+    pub unsafe_js_interpolation: Option<UnsafeJsInterpolationOptions>,
+
+    #[option_group]
     pub unsorted_tailwind_classes: Option<UnsortedTailwindClassesOptions>,
 }
 
@@ -224,6 +229,29 @@ impl EndblockLabelOptions {
     pub fn into_settings(self) -> endblock_label::Settings {
         endblock_label::Settings {
             custom_blocks: self.custom_blocks.unwrap_or_default(),
+        }
+    }
+}
+
+/// Options for the [`unsafe-js-interpolation`](rules/unsafe-js-interpolation.md) rule.
+#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq, OptionsMetadata)]
+#[serde(deny_unknown_fields, rename_all = "kebab-case")]
+pub struct UnsafeJsInterpolationOptions {
+    /// Filters whose output is safe anywhere in JavaScript, in addition to the ones the rule
+    /// knows. Only list a filter that escapes its input for JavaScript or returns a fixed format.
+    #[option(
+        default = "[]",
+        value_type = "list[str]",
+        example = r#"safe-filters = ["escape_alpine"]"#
+    )]
+    pub safe_filters: Option<Vec<String>>,
+}
+
+impl UnsafeJsInterpolationOptions {
+    #[must_use]
+    pub fn into_settings(self) -> unsafe_js_interpolation::Settings {
+        unsafe_js_interpolation::Settings {
+            safe_filters: self.safe_filters.unwrap_or_default(),
         }
     }
 }

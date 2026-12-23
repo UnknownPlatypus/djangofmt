@@ -1,0 +1,36 @@
+<!-- Data read from the DOM -->
+<button data-name="{{ item.name }}" hx-on:click="remove(this.dataset.name)">Remove</button>
+
+<!-- `escapejs` inside a quoted string -->
+<button hx-on:click="remove('{{ item.name|escapejs }}')">Remove</button>
+<button hx-on:click="remove(&quot;{{ item.name|escapejs }}&quot;)">Remove</button>
+<button hx-on:click='remove("{{ item.name|escapejs|safe }}")'>Remove</button>
+<button hx-on:click="remove('{{ item.name|escapejs|default:'-' }}')">Remove</button>
+<button hx-on:click="remove({% if item.draft %}'draft-{% else %}'item-{% endif %}{{ item.name|escapejs }}')">Remove</button>
+
+<!-- Values a user does not pick -->
+<button hx-on:click="select({{ forloop.parentloop.revcounter0|add:1 }}, {{ items|length }}, {{ item.active|yesno:'true,false' }})">Select</button>
+<button hx-on:click="alert('{{ _("Saved") }}')">Select</button>
+
+<!-- A filter from the `safe-filters` option -->
+<button hx-on:click="select({{ item.name|escape_alpine }})">Select</button>
+
+<!-- A number in a trigger -->
+<div hx-get="/search" hx-trigger="load delay:{{ search_throttled|add:5 }}s"></div>
+
+<!-- JSON values -->
+<body hx-headers="js:{'X-CSRFToken': '{{ csrf_token }}'}"></body>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'></body>
+<div hx-get="/items" hx-vals='{% if item %}{"name": "{{ item.name }}"}{% endif %}'></div>
+
+<!-- Text -->
+<div hx-delete="/items" hx-confirm="Delete {{ item.name }}?"></div>
+<div hx-delete="/items" hx-confirm=" {{ _("Delete") }} {{ item.name }}?"></div>
+
+<!-- Attributes htmx does not evaluate, or only with a `js:` prefix that most URLs cannot get -->
+<div hx-get="{{ url }}" hx-target="#row-{{ item.slug }}"></div>
+<a href="{{ url }}" data-on="{{ item.name }}" data-vars="{{ item.name }}">Link</a>
+
+<!-- Not rendered, or rendered as is -->
+<button hx-on:click="{# {{ item.name }} #}remove()">Remove</button>
+{% verbatim %}<button hx-on:click="remove('{{ name }}')">Remove</button>{% endverbatim %}

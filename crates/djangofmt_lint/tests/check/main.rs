@@ -4,7 +4,7 @@ mod common;
 use common::build_settings;
 use djangofmt_lint::{
     Applicability, FileDiagnostics, LintDiagnostic, Rule, RuleSet, Settings, apply_fixes, check,
-    endblock_label, lint_source,
+    endblock_label, lint_source, unsafe_js_interpolation,
 };
 use djangofmt_syntax::{Profile, graphical_handler, parse};
 
@@ -151,6 +151,9 @@ fn settings_for(path: &Path) -> Settings {
         rules,
         endblock_label: endblock_label::Settings {
             custom_blocks: custom_blocks(),
+        },
+        unsafe_js_interpolation: unsafe_js_interpolation::Settings {
+            safe_filters: vec!["escape_alpine".to_owned()],
         },
         ..Settings::all()
     }

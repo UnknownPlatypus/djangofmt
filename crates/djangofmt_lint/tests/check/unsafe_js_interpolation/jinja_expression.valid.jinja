@@ -1,0 +1,12 @@
+<button hx-on:click='select({{ item.name|tojson }})'>Select</button>
+<button hx-on:click="select({{- loop.index -}})">Select</button>
+<div hx-get="/items" hx-vals='{{ {"page": page - 1, "id": item.id} | tojson }}'></div>
+{% raw %}<button hx-on:click="remove('{{ name }}')">Remove</button>{% endraw %}
+<button hx-on:click="select({{ item.name|tojson|forceescape }})">Select</button>
+<button hx-on:click="select({{ 'true' if item.active else 'false' }})">Select</button>
+<div hx-get="/items" hx-vals='{{ {"filter": {"name": item.name}}|tojson }}'></div>
+<button hx-on:click="select({{ -1|int(default=0) }})">Select</button>
+<button hx-on:click='select({{ item.name|replace("(", "")|tojson }})'>Select</button>
+<button hx-on:click="console.log(`{#
+{{ item.name }}
+#}`)">Log</button>

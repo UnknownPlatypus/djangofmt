@@ -1,0 +1,112 @@
+---
+source: crates/djangofmt_lint/tests/check/main.rs
+---
+
+  × Misplaced `tojson` leaves interpolated data unsafe in `hx-on:click`
+   ╭─[tests/check/unsafe_js_interpolation/jinja_expression.invalid.jinja:2:29]
+ 1 │ {# The quotes `tojson` writes end the attribute, or the string #}
+ 2 │ <button hx-on:click="select({{ item.name|tojson }})">Select</button>
+   ·                             ───────────┬──────────
+   ·                                        ╰── here
+ 3 │ <button hx-on:click='select("{{ item.name|tojson }}")'>Select</button>
+   ╰────
+  help: Use it without quotes, in a single-quoted attribute
+
+  × Misplaced `tojson` leaves interpolated data unsafe in `hx-on:click`
+   ╭─[tests/check/unsafe_js_interpolation/jinja_expression.invalid.jinja:3:30]
+ 2 │ <button hx-on:click="select({{ item.name|tojson }})">Select</button>
+ 3 │ <button hx-on:click='select("{{ item.name|tojson }}")'>Select</button>
+   ·                              ───────────┬──────────
+   ·                                         ╰── here
+ 4 │ <div hx-get="/items" hx-vals="{{ vals|tojson }}"></div>
+   ╰────
+  help: Use it without quotes, in a single-quoted attribute
+
+  × Misplaced `tojson` leaves interpolated data unsafe in `hx-vals`
+   ╭─[tests/check/unsafe_js_interpolation/jinja_expression.invalid.jinja:4:31]
+ 3 │ <button hx-on:click='select("{{ item.name|tojson }}")'>Select</button>
+ 4 │ <div hx-get="/items" hx-vals="{{ vals|tojson }}"></div>
+   ·                               ────────┬────────
+   ·                                       ╰── here
+ 5 │ <button hx-on:click=select({{item.name|tojson|forceescape}})>Select</button>
+   ╰────
+  help: Use it without quotes, in a single-quoted attribute
+
+  × Misplaced `tojson` leaves interpolated data unsafe in `hx-on:click`
+   ╭─[tests/check/unsafe_js_interpolation/jinja_expression.invalid.jinja:5:28]
+ 4 │ <div hx-get="/items" hx-vals="{{ vals|tojson }}"></div>
+ 5 │ <button hx-on:click=select({{item.name|tojson|forceescape}})>Select</button>
+   ·                            ────────────────┬───────────────
+   ·                                            ╰── here
+ 6 │ 
+   ╰────
+  help: Use it without quotes, in a single-quoted attribute
+
+  × Interpolated data runs as JavaScript in `hx-on:click`
+   ╭─[tests/check/unsafe_js_interpolation/jinja_expression.invalid.jinja:8:29]
+ 7 │ {# The filter applies to the last operand only #}
+ 8 │ <button hx-on:click='select({{ item.name|e ~ suffix|tojson }})'>Select</button>
+   ·                             ────────────────┬────────────────
+   ·                                             ╰── here
+ 9 │ <button hx-on:click='select({{ item.name if item else none|tojson }})'>Select</button>
+   ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-on:click`
+    ╭─[tests/check/unsafe_js_interpolation/jinja_expression.invalid.jinja:9:29]
+  8 │ <button hx-on:click='select({{ item.name|e ~ suffix|tojson }})'>Select</button>
+  9 │ <button hx-on:click='select({{ item.name if item else none|tojson }})'>Select</button>
+    ·                             ────────────────────┬───────────────────
+    ·                                                 ╰── here
+ 10 │ <button hx-on:click="select({{ item.name*2|int }})">Select</button>
+    ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-on:click`
+    ╭─[tests/check/unsafe_js_interpolation/jinja_expression.invalid.jinja:10:29]
+  9 │ <button hx-on:click='select({{ item.name if item else none|tojson }})'>Select</button>
+ 10 │ <button hx-on:click="select({{ item.name*2|int }})">Select</button>
+    ·                             ──────────┬──────────
+    ·                                       ╰── here
+ 11 │ 
+    ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-on:click`
+    ╭─[tests/check/unsafe_js_interpolation/jinja_expression.invalid.jinja:13:30]
+ 12 │ {# Only one side is a constant #}
+ 13 │ <button hx-on:click="select('{{ 'all' if everything else item.name if item else 'none' }}')">Select</button>
+    ·                              ──────────────────────────────┬─────────────────────────────
+    ·                                                            ╰── here
+ 14 │ <button hx-on:click="select({{ item.id|int(default='' ~ item.name) }})">Select</button>
+    ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-on:click`
+    ╭─[tests/check/unsafe_js_interpolation/jinja_expression.invalid.jinja:14:29]
+ 13 │ <button hx-on:click="select('{{ 'all' if everything else item.name if item else 'none' }}')">Select</button>
+ 14 │ <button hx-on:click="select({{ item.id|int(default='' ~ item.name) }})">Select</button>
+    ·                             ────────────────────┬────────────────────
+    ·                                                 ╰── here
+ 15 │ 
+    ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-on:click`
+    ╭─[tests/check/unsafe_js_interpolation/jinja_expression.invalid.jinja:17:30]
+ 16 │ {# HTML escaping alone #}
+ 17 │ <button hx-on:click="select('{{ item.name|forceescape }}')">Select</button>
+    ·                              ─────────────┬─────────────
+    ·                                           ╰── here
+ 18 │ 
+    ╰────
+  help: Read it from a `data-*` attribute instead
+
+  × Interpolated data runs as JavaScript in `hx-on:click`
+    ╭─[tests/check/unsafe_js_interpolation/jinja_expression.invalid.jinja:20:30]
+ 19 │ {# Not a counter #}
+ 20 │ <button hx-on:click="select('{{ loop.previtem.index }}')">Select</button>
+    ·                              ────────────┬────────────
+    ·                                          ╰── here
+    ╰────
+  help: Read it from a `data-*` attribute instead
