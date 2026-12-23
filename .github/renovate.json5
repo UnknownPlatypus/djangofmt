@@ -6,6 +6,8 @@
     "config:best-practices",
     "group:allNonMajor",
   ],
+  // Its 3-day npm cooldown would override the 5-day `minimumReleaseAge` below.
+  ignorePresets: ["security:minimumReleaseAgeNpm"],
   labels: ["dependencies"],
   schedule: ["before 4am on Monday"],
   separateMajorMinor: false,
@@ -20,6 +22,10 @@
   },
   cargo: {
     // See https://docs.renovatebot.com/configuration-options/#rangestrategy
+    rangeStrategy: "update-lockfile",
+  },
+  pep621: {
+    // Keep `uv.lock` moving for `>=` bounds in `pyproject.toml`.
     rangeStrategy: "update-lockfile",
   },
   npm: {
