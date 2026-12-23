@@ -15,19 +15,20 @@
 <!-- A filter from the `safe-filters` option -->
 <button hx-on:click="select({{ item.name|escape_alpine }})">Select</button>
 
-<!-- Outside the filter of a trigger -->
-<div hx-get="/search" hx-trigger="click[ctrlKey] from:[data-menus='all,{{ menu.name }}']"></div>
-<div hx-get="/search" hx-trigger="every 2s from:[data-menu='{{ menu.name }}']"></div>
-<div hx-get="/search" hx-trigger="click from:(.a, [data-menu='{{ menu.name }}'])"></div>
-<div hx-get="/search" hx-trigger="click] from:#{{ menu.name }}"></div>
+<!-- A number in a trigger -->
+<div hx-get="/search" hx-trigger="load delay:{{ search_throttled|add:5 }}s"></div>
 
 <!-- JSON values -->
 <body hx-headers="js:{'X-CSRFToken': '{{ csrf_token }}'}"></body>
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'></body>
 <div hx-get="/items" hx-vals='{% if item %}{"name": "{{ item.name }}"}{% endif %}'></div>
 
-<!-- Attributes htmx does not evaluate -->
-<div hx-get="{{ url }}" hx-target="#row-{{ item.slug }}" hx-confirm="{{ message }}"></div>
+<!-- Text -->
+<div hx-delete="/items" hx-confirm="Delete {{ item.name }}?"></div>
+<div hx-delete="/items" hx-confirm=" {{ _("Delete") }} {{ item.name }}?"></div>
+
+<!-- Attributes htmx does not evaluate, or only with a `js:` prefix that most URLs cannot get -->
+<div hx-get="{{ url }}" hx-target="#row-{{ item.slug }}"></div>
 <a href="{{ url }}" data-on="{{ item.name }}" data-vars="{{ item.name }}">Link</a>
 
 <!-- Not rendered, or rendered as is -->
