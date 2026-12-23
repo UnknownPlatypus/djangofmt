@@ -5,12 +5,14 @@
 //! lint, apply, re-parse) up to [`MAX_FIX_ITERATIONS`].
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use markup_fmt::SyntaxError;
 use rustc_hash::FxHashMap;
+use smallvec::SmallVec;
 
-use crate::fix::Applicability;
+use crate::fix::{Applicability, Edit};
 use crate::{LintDiagnostic, LintInput, Settings};
 
 /// Metadata about a single applied fix, captured for `--show-fixes`.
@@ -65,12 +67,18 @@ pub fn apply_fixes(
     let mut last_pos: usize = 0;
     let mut applied_count = 0usize;
     let mut applied_fixes: Vec<AppliedFix> = Vec::new();
+    let mut applied_edits: BTreeSet<&Edit> = BTreeSet::new();
 
     for diag in fixable {
         let Some(fix) = diag.fix.as_ref() else {
             continue;
         };
-        let edits = fix.edits();
+        // An edit several fixes share, such as a `{% load %}` they all need, applies once.
+        let edits: SmallVec<[&Edit; 2]> = fix
+            .edits()
+            .iter()
+            .filter(|edit| !applied_edits.contains(edit))
+            .collect();
         let Some(first) = edits.first() else {
             continue;
         };
@@ -80,13 +88,14 @@ pub fn apply_fixes(
             continue;
         }
 
-        for edit in edits {
+        for edit in &edits {
             output.push_str(&source[last_pos..edit.start()]);
             if let Some(content) = edit.content() {
                 output.push_str(content);
             }
             last_pos = edit.end();
         }
+        applied_edits.extend(edits);
 
         applied_count += 1;
         applied_fixes.push(AppliedFix {
@@ -247,7 +256,7 @@ fn fix_loop(
 mod tests {
 
     use super::*;
-    use crate::fix::{Edit, Fix};
+    use crate::fix::Fix;
 
     use djangofmt_syntax::span;
 

@@ -349,7 +349,10 @@ mod tests {
     }
 
     fn diagnostics(source: &str) -> Vec<LintDiagnostic> {
-        lint_source(source, Language::Django, &[], &Settings::all(), None).expect("parse")
+        let mut settings = Settings::all();
+        // The sources hold filler text, which these tests are not about.
+        settings.rules.remove(Rule::UntranslatedText);
+        lint_source(source, Language::Django, &[], &settings, None).expect("parse")
     }
 
     /// Suppression does not hinge on the rules about ignore comments being on.
