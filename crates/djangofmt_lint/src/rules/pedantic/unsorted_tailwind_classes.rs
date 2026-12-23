@@ -63,13 +63,7 @@ pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>) {
         return;
     };
 
-    // A single ASCII token cannot be reordered or deduplicated; any non-ASCII byte falls through
-    // to `rustywind_core`.
-    if value_str.trim_ascii().is_empty()
-        || !value_str
-            .bytes()
-            .any(|b| b.is_ascii_whitespace() || b >= 0x80)
-    {
+    if is_trivially_sorted(value_str) {
         return;
     }
 
@@ -94,15 +88,28 @@ pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>) {
     guard.set_fix(Fix::safe_edit(Edit::replacement(sorted.into_owned(), span)));
 }
 
+/// Returns `true` when `value` is empty/whitespace or a single ASCII token, which cannot be
+/// reordered or deduplicated. Any non-ASCII byte falls through to `rustywind_core`.
+fn is_trivially_sorted(value: &str) -> bool {
+    value.trim_ascii().is_empty()
+        || !value
+            .bytes()
+            .any(|b| b.is_ascii_whitespace() || !b.is_ascii())
+}
+
 #[cfg(test)]
 mod tests {
     use markup_fmt::Language;
     use rustywind_core::{RustyWind, SourceLanguage};
 
+    use super::is_trivially_sorted;
     use crate::{Rule, RuleSet, Settings, lint_source};
 
     #[test]
     fn single_ascii_token_is_unchanged_by_rustywind() {
+        assert!(is_trivially_sorted(""));
+        assert!(is_trivially_sorted("   "));
+
         let sorter = RustyWind {
             preserve_whitespace: true,
             ..RustyWind::default()
@@ -116,13 +123,20 @@ mod tests {
             "[mask-image:url(foo)]",
         ] {
             assert!(
-                !value.bytes().any(|b| b.is_ascii_whitespace() || b >= 0x80),
-                "{value:?} should hit the single-token fast path"
+                is_trivially_sorted(value),
+                "{value:?} should hit the fast path"
             );
             assert_eq!(
                 sorter.sort_class_value(value, SourceLanguage::Django),
                 value,
                 "{value:?}"
+            );
+        }
+
+        for value in ["p-4 flex", "  btn  ", "café", "é"] {
+            assert!(
+                !is_trivially_sorted(value),
+                "{value:?} should fall through to rustywind_core"
             );
         }
     }
