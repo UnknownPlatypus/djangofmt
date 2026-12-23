@@ -12,6 +12,7 @@ on:
       - Cargo.toml
       - Cargo.lock
       - rust-toolchain.toml
+      - pyproject.toml
       - uv.lock
       - .github/workflows/codspeed.yml
   # `workflow_dispatch` allows CodSpeed to trigger backtest
@@ -21,6 +22,10 @@ on:
 permissions: # optional for public repositories
   contents: read # required for actions/checkout
   id-token: write # required for OIDC authentication with CodSpeed
+
+env:
+  # Fail instead of silently re-resolving when `uv.lock` is out of date.
+  UV_LOCKED: 1
 
 concurrency:
   # A new push supersedes a PR's run, but every main commit keeps its baseline run.
@@ -52,10 +57,10 @@ jobs:
         # `cargo codspeed` resolves metadata before forwarding `--locked` to Cargo, so check the lockfile first.
         run: |
           cargo metadata --locked --format-version 1 > /dev/null
-          uv run --only-dev cargo codspeed build --locked -m simulation,memory -p djangofmt_benchmark --profile profiling
+          uv run --only-group codspeed cargo codspeed build --locked -m simulation,memory -p djangofmt_benchmark --profile profiling
       - name: Run the benchmarks
         uses: CodSpeedHQ/action@v5.8.1
         with:
           mode: simulation,memory
           cycle-estimation: false
-          run: uv run --only-dev cargo codspeed run -p djangofmt_benchmark
+          run: uv run --only-group codspeed cargo codspeed run -p djangofmt_benchmark
