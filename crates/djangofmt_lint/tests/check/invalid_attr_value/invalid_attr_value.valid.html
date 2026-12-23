@@ -34,3 +34,29 @@
 
 <!-- Extensible pragma directive is not checked -->
 <meta http-equiv="x-pjax-version" content="abc">
+
+<!-- Roles match regardless of case, from the DPUB and graphics modules too -->
+<div role="BUTTON">Save</div>
+<section role="doc-chapter"></section>
+<svg role="graphics-document"></svg>
+
+<!-- Fallback roles -->
+<table role="none presentation"></table>
+
+<!-- An empty ARIA value stands for the default -->
+<div role="" aria-hidden="" aria-live></div>
+
+<!-- Keyword only some roles take -->
+<div role="checkbox" aria-checked="mixed"></div>
+
+<!-- List of keywords -->
+<div aria-relevant="additions text"></div>
+
+<!-- Free-form ARIA value -->
+<button aria-label="Close"></button>
+
+<!-- Interpolated word of a list -->
+<div role="{{ role }} button"></div>
+
+<!-- Attributes of a component -->
+<User role="admin"></User>
