@@ -70,14 +70,7 @@ DEFAULT_TARGETS: Final[list[Project]] = [
     # Jinja templates full of htmx attributes
     Project(
         repo=Repository(owner="wizarrrr", name="wizarr", ref="main"),
-        cli_options=CliOptions(
-            profile=Profile.JINJA,
-            exclude={
-                ExcludeReason.INVALID_SOURCE_HTML: (
-                    "app/templates/admin/home.html",  # Missing closing div
-                ),
-            },
-        ),
+        cli_options=CliOptions(profile=Profile.JINJA),
     ),
     Project(
         repo=Repository(owner="taranis-ai", name="taranis-ai", ref="master"),
@@ -702,15 +695,7 @@ DEFAULT_TARGETS: Final[list[Project]] = [
     ),
     Project(
         repo=Repository(owner="Metron-Project", name="metron", ref="master"),
-        cli_options=CliOptions(
-            custom_blocks="addtoblock,thumbnail",
-            exclude={
-                ExcludeReason.TAG_SPANS_TEMPLATE_BLOCK: (
-                    # The `>` ending the <a> start tag sits in both {% if %} branches
-                    "wiki/plugins/globalhistory/templates/wiki/plugins/globalhistory/globalhistory.html",
-                ),
-            },
-        ),
+        cli_options=CliOptions(custom_blocks="addtoblock,thumbnail"),
     ),
     # Django Cotton templates
     Project(repo=Repository(owner="wrabit", name="django-cotton", ref="main")),
