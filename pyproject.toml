@@ -39,21 +39,36 @@ Repository = "https://github.com/UnknownPlatypus/djangofmt"
 [dependency-groups]
 dev = [
   "astral-dev-toolchain-cargo-bloat>=0.12.1",
-  "astral-dev-toolchain-cargo-codspeed>=5.0.2",
-  "astral-dev-toolchain-cargo-deny>=0.20.2",
-  "astral-dev-toolchain-cargo-dist==0.34.0",
-  "astral-dev-toolchain-cargo-fuzz>=0.13.2",
-  "astral-dev-toolchain-cargo-insta>=1.48.0",
-  "astral-dev-toolchain-cargo-llvm-cov>=0.9.0",
-  "astral-dev-toolchain-cargo-shear>=1.13.4",
   "djangofmt-benchmarks",
   "djangofmt-ecosystem-check",
   "git-cliff>=2.14.2",
   "maturin[patchelf]",
   "typos>=1.51.1",
+  { include-group = "codspeed" },
+  { include-group = "deps-check" },
+  { include-group = "dist" },
+  { include-group = "fuzz" },
+  { include-group = "test" },
+]
+codspeed = [
+  "astral-dev-toolchain-cargo-codspeed>=6.0.0",
+]
+deps-check = [
+  "astral-dev-toolchain-cargo-deny>=0.20.2",
+  "astral-dev-toolchain-cargo-shear>=1.13.4",
+]
+dist = [
+  "astral-dev-toolchain-cargo-dist==0.34.0",
 ]
 docs = [
   "zensical>=0.0.42",
+]
+fuzz = [
+  "astral-dev-toolchain-cargo-fuzz>=0.13.2",
+]
+test = [
+  "astral-dev-toolchain-cargo-insta>=1.48.0",
+  "astral-dev-toolchain-cargo-llvm-cov>=0.9.0",
 ]
 
 [build-system]

@@ -37,15 +37,15 @@ wheels = [
 
 [[package]]
 name = "astral-dev-toolchain-cargo-codspeed"
-version = "5.0.2"
+version = "6.1.0"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ce/33/aeaa8e19f768af44fdd792a0db0ada72dbe5a2db071764a642426ec0a436/astral_dev_toolchain_cargo_codspeed-5.0.2-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:40e9ee8f8bf9cbd10bb1069eb4bbaec76a8801fb9c18e40329f7a890114e5de2", size = 962429, upload-time = "2026-09-28T17:43:08.792Z" },
-    { url = "https://files.pythonhosted.org/packages/de/e2/d8274687743b38ddf2a5263fd45a79ff25da2e00e319a4c979c3df7559ac/astral_dev_toolchain_cargo_codspeed-5.0.2-py3-none-macosx_11_0_arm64.whl", hash = "sha256:21097490c74cfa164aadc687bb82e8c9a61950802164c8a57e3aeeb630eacafb", size = 940630, upload-time = "2026-09-28T17:43:10.55Z" },
-    { url = "https://files.pythonhosted.org/packages/78/2b/87061a38ad1cb935f249814bb09e7851d2f0a7a2bde24799ea259b32d5fe/astral_dev_toolchain_cargo_codspeed-5.0.2-py3-none-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:3fa52023a8a6b83de88aa73ff4b35438866055c83248a17b3c47be6333f1ce2c", size = 872142, upload-time = "2026-09-28T17:43:12.147Z" },
-    { url = "https://files.pythonhosted.org/packages/9e/04/034036ca9d30c0c31fb0f36dd140e86a9a396773f937a66d84badb73000f/astral_dev_toolchain_cargo_codspeed-5.0.2-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:a87e263f2d9a4d34d7447fd5abc986f9bd85c4fd805a2e3a510d0b521921f349", size = 922809, upload-time = "2026-09-28T17:43:13.842Z" },
-    { url = "https://files.pythonhosted.org/packages/41/57/ada3a8bd8839a892e00ba455fc4041c9fb120e982f1dbf7a785f4a4bb565/astral_dev_toolchain_cargo_codspeed-5.0.2-py3-none-win_amd64.whl", hash = "sha256:6bf5dad35370f6dd47c306f2cee1e84f683471c72a5ee334d142c19dae475ebb", size = 824537, upload-time = "2026-09-28T17:43:15.491Z" },
-    { url = "https://files.pythonhosted.org/packages/f6/b5/9745bc74d75f295036a9263336bb67288bc6ac17c10cd469e2bc53d9b36c/astral_dev_toolchain_cargo_codspeed-5.0.2-py3-none-win_arm64.whl", hash = "sha256:b47fcb79a653f0a63c0f340b67459014dbe8cb21de7ca11d27bff58232dbf8ce", size = 783234, upload-time = "2026-09-28T17:43:17.595Z" },
+    { url = "https://files.pythonhosted.org/packages/63/26/fd351256e9121e7d8260f276e9a90ffe3f97aa8e98e4303ddd1879363fb4/astral_dev_toolchain_cargo_codspeed-6.1.0-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:ef6a8b46059ecb324d2a7b41109531b0cd2a111d591eed61c16a23aaf586aabf", size = 966362, upload-time = "2026-12-03T17:12:42.319Z" },
+    { url = "https://files.pythonhosted.org/packages/7b/07/bf0c4ba916e79ffa180b7efcd919f0d037f80004d148b89278381ea8b357/astral_dev_toolchain_cargo_codspeed-6.1.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:50e5200a13727c80b1778917e3214af60734558a7f9a577c5a093f5c410c6190", size = 943692, upload-time = "2026-12-03T17:12:43.845Z" },
+    { url = "https://files.pythonhosted.org/packages/ff/73/fb1a2852009eceafaef0ba470a5ec7fc605c2ef3cb314fe16d7e63a3ac91/astral_dev_toolchain_cargo_codspeed-6.1.0-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:21c4dde0e3b62599ee343f0d04f2a691d0787a8ad07efc808a1651fa61e7fea3", size = 878780, upload-time = "2026-12-03T17:12:45.245Z" },
+    { url = "https://files.pythonhosted.org/packages/72/b5/fd94e1ecb48fdb4de185fd7b81c78238a9218bdae43fa69181bf70dcbee9/astral_dev_toolchain_cargo_codspeed-6.1.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:e7ce67fc27abb405d73d8b730c7bb277179742f6adfff4bb9ded0f0c709f04da", size = 923286, upload-time = "2026-12-03T17:12:46.654Z" },
+    { url = "https://files.pythonhosted.org/packages/bf/86/b277bea0cc13d94528c8b709ef02ed3790f5df8df4681bd92a1cc687e489/astral_dev_toolchain_cargo_codspeed-6.1.0-py3-none-win_amd64.whl", hash = "sha256:46073f0899a753fadcd9add2004a51394124d1c44a7974c318bd9bd533ed59fb", size = 820247, upload-time = "2026-12-03T17:12:47.937Z" },
+    { url = "https://files.pythonhosted.org/packages/45/52/592490d499070f13104342a2ad556e5d3f1601abf2c68b0019d65eafd1d9/astral_dev_toolchain_cargo_codspeed-6.1.0-py3-none-win_arm64.whl", hash = "sha256:1f6c54d8e7c35ba0b05029c5573b22ef87a0d25b7c92d4cc2c8c7462de725fde", size = 779928, upload-time = "2026-12-03T17:12:50.209Z" },
 ]
 
 [[package]]
@@ -207,6 +207,13 @@ version = "1.2.0"
 source = { editable = "." }
 
 [package.dev-dependencies]
+codspeed = [
+    { name = "astral-dev-toolchain-cargo-codspeed" },
+]
+deps-check = [
+    { name = "astral-dev-toolchain-cargo-deny" },
+    { name = "astral-dev-toolchain-cargo-shear" },
+]
 dev = [
     { name = "astral-dev-toolchain-cargo-bloat" },
     { name = "astral-dev-toolchain-cargo-codspeed" },
@@ -222,34 +229,55 @@ dev = [
     { name = "maturin", extra = ["patchelf"] },
     { name = "typos" },
 ]
+dist = [
+    { name = "astral-dev-toolchain-cargo-dist" },
+]
 docs = [
     { name = "zensical" },
+]
+fuzz = [
+    { name = "astral-dev-toolchain-cargo-fuzz" },
+]
+test = [
+    { name = "astral-dev-toolchain-cargo-insta" },
+    { name = "astral-dev-toolchain-cargo-llvm-cov" },
 ]
 
 [package.metadata]
 
 [package.metadata.requires-dev]
+codspeed = [{ name = "astral-dev-toolchain-cargo-codspeed", specifier = ">=6.0.0" }]
+deps-check = [
+    { name = "astral-dev-toolchain-cargo-deny", specifier = ">=0.20.2" },
+    { name = "astral-dev-toolchain-cargo-shear", specifier = ">=1.13.4" },
+]
 dev = [
     { name = "astral-dev-toolchain-cargo-bloat", specifier = ">=0.12.1" },
-    { name = "astral-dev-toolchain-cargo-codspeed", specifier = ">=5.0.2" },
+    { name = "astral-dev-toolchain-cargo-codspeed", specifier = ">=6.0.0" },
     { name = "astral-dev-toolchain-cargo-deny", specifier = ">=0.20.2" },
     { name = "astral-dev-toolchain-cargo-dist", specifier = "==0.34.0" },
     { name = "astral-dev-toolchain-cargo-fuzz", specifier = ">=0.13.2" },
     { name = "astral-dev-toolchain-cargo-insta", specifier = ">=1.48.0" },
     { name = "astral-dev-toolchain-cargo-llvm-cov", specifier = ">=0.9.0" },
     { name = "astral-dev-toolchain-cargo-shear", specifier = ">=1.13.4" },
-    { name = "djangofmt-benchmarks", editable = "python/benchmarks" },
+    { name = "djangofmt-benchmarks", virtual = "python/benchmarks" },
     { name = "djangofmt-ecosystem-check", editable = "python/ecosystem-check" },
     { name = "git-cliff", specifier = ">=2.14.2" },
     { name = "maturin", extras = ["patchelf"] },
     { name = "typos", specifier = ">=1.51.1" },
 ]
+dist = [{ name = "astral-dev-toolchain-cargo-dist", specifier = "==0.34.0" }]
 docs = [{ name = "zensical", specifier = ">=0.0.42" }]
+fuzz = [{ name = "astral-dev-toolchain-cargo-fuzz", specifier = ">=0.13.2" }]
+test = [
+    { name = "astral-dev-toolchain-cargo-insta", specifier = ">=1.48.0" },
+    { name = "astral-dev-toolchain-cargo-llvm-cov", specifier = ">=0.9.0" },
+]
 
 [[package]]
 name = "djangofmt-benchmarks"
 version = "0.0.1"
-source = { editable = "python/benchmarks" }
+source = { virtual = "python/benchmarks" }
 dependencies = [
     { name = "djade" },
     { name = "djhtml" },
