@@ -279,7 +279,7 @@ impl<'a> Checker<'a> {
         if self.context.settings().rules == RuleSet::empty() {
             return;
         }
-        if attr.value.is_none() {
+        if attr.value.is_none() && !html_spec::is_aria(attr.name) {
             return;
         }
         // `class` and `id` dominate real templates and overlap no other attribute rule.
@@ -340,10 +340,12 @@ impl<'a> Checker<'a> {
     /// Out of line so other attributes need no stack frame for it.
     #[inline(never)]
     fn visit_aria_attribute(&self, attr: &NativeAttribute<'a>, element: &Element<'a>) {
-        if self.is_rule_enabled(Rule::InvalidAttrValue)
-            && let Some(aria) = html_spec::aria_attr(attr.name)
-        {
-            rules::correctness::invalid_attr_value::check_aria(self, attr, element, aria);
+        if let Some(aria) = html_spec::aria_attr(attr.name) {
+            if self.is_rule_enabled(Rule::InvalidAttrValue) {
+                rules::correctness::invalid_attr_value::check_aria(self, attr, element, aria);
+            }
+        } else if self.is_rule_enabled(Rule::UnknownAttr) {
+            rules::correctness::unknown_attr::check(self, attr, element);
         }
     }
 

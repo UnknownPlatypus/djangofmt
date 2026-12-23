@@ -268,6 +268,7 @@ define_rules! {
     (EndblockLabel, rules::style::endblock_label::EndblockLabel),
     (DeprecatedStaticLibrary, rules::suspicious::deprecated_static_library::DeprecatedStaticLibrary<'static>),
     (RedundantJsonScriptId, rules::complexity::redundant_json_script_id::RedundantJsonScriptId),
+    (UnknownAttr, rules::correctness::unknown_attr::UnknownAttr),
 }
 
 /// The representation of a template a rule reads, which picks the pass that runs it.

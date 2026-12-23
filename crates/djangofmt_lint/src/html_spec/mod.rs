@@ -78,6 +78,9 @@ pub struct AriaAttr {
     list: bool,
 }
 
+/// The prefix of every ARIA state and property.
+pub const ARIA_PREFIX: &str = "aria-";
+
 /// Whether ARIA defines what `attr` means: it is `role` or takes the prefix reserved for ARIA.
 #[inline]
 #[must_use]
@@ -85,7 +88,9 @@ pub fn is_aria(attr: &str) -> bool {
     // Two bytes reject nearly every other attribute.
     match attr.as_bytes() {
         [_, b'o' | b'O', _, _] => attr.eq_ignore_ascii_case("role"),
-        [_, b'r' | b'R', _, _, b'-', ..] => attr.as_bytes()[..5].eq_ignore_ascii_case(b"aria-"),
+        [_, b'r' | b'R', _, _, b'-', ..] => {
+            attr[..ARIA_PREFIX.len()].eq_ignore_ascii_case(ARIA_PREFIX)
+        }
         _ => false,
     }
 }
@@ -108,6 +113,11 @@ pub fn aria_attr(attr: &str) -> Option<&'static AriaAttr> {
 #[must_use]
 pub fn takes_aria(tag: &str) -> bool {
     is_keyword(ARIA_TAGS, tag)
+}
+
+/// The name of every attribute ARIA defines.
+pub fn aria_names() -> impl Iterator<Item = &'static str> {
+    ARIA_ATTRS.iter().map(|aria| aria.name)
 }
 
 impl AriaAttr {

@@ -1,0 +1,20 @@
+<!-- Extra separator -->
+<input type="password" aria-described-by="password-help">
+
+<!-- Swapped letters, whatever the case -->
+<div role="dialog" ARIA-MODLA="true"></div>
+
+<!-- Longer than a known name, closer in meaning to another one -->
+<div aria-labelby="title"></div>
+
+<!-- Known name with one letter too many -->
+<div aria-hiddenn="true"></div>
+
+<!-- Real-world name, not close to a known one: only `aria-valuemin` exists -->
+<div role="progressbar" aria-min="0"></div>
+
+<!-- Without a value -->
+<span aria-invisible></span>
+
+<!-- Inside a template branch, on an SVG element -->
+<svg {% if icon_only %}aria-title="Search"{% endif %}></svg>

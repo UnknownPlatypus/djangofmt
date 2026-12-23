@@ -28,12 +28,12 @@ pub fn closest_match<'c>(
 ) -> Option<&'c str> {
     candidates
         .into_iter()
-        .map(|candidate| (strsim::levenshtein(input, candidate), candidate))
+        .map(|candidate| (strsim::osa_distance(input, candidate), candidate))
         // A third of the longer spelling,
         // so a suggestion stays a plausible misspelling rather than a rewrite of every character.
         .filter(|&(distance, candidate)| {
             let longest = input.chars().count().max(candidate.chars().count());
-            distance <= (longest / 3).max(1) && distance < longest
+            distance <= longest / 3
         })
         .min_by_key(|&(distance, _)| distance)
         .map(|(_, candidate)| candidate)
