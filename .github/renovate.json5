@@ -2,15 +2,24 @@
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   dependencyDashboard: { enabled: true },
   suppressNotifications: ["prEditedNotification"],
+  // Expanded from `config:best-practices` without `security:minimumReleaseAgeNpm`
+  // (which would shorten the npm cooldown to 3 days) or `:maintainLockFilesWeekly`.
   extends: [
-    "config:best-practices",
+    "config:recommended",
+    "docker:pinDigests",
+    "helpers:pinGitHubActionDigestsToSemver",
+    ":configMigration",
+    "abandonments:recommended",
+    ":pinDevDependencies",
     "group:allNonMajor",
   ],
   labels: ["dependencies"],
   schedule: ["before 4am on Monday"],
   separateMajorMinor: false,
   minimumReleaseAge: "5 days",
-  // Disable lock file maintenance (enabled by `config:best-practices`), it refreshes transitive deps to releases younger than `minimumReleaseAge`.
+  minimumReleaseAgeBehaviour: "timestamp-required",
+  internalChecksFilter: "strict",
+  // Keep lock file maintenance disabled; it refreshes transitive deps to releases younger than `minimumReleaseAge`.
   lockFileMaintenance: { enabled: false },
   prHourlyLimit: 10,
   enabledManagers: ["github-actions", "cargo", "pep621", "npm", "deno", "custom.regex"],
@@ -20,6 +29,10 @@
   },
   cargo: {
     // See https://docs.renovatebot.com/configuration-options/#rangestrategy
+    rangeStrategy: "update-lockfile",
+  },
+  pep621: {
+    // Keep `uv.lock` moving for `>=` bounds in `pyproject.toml`.
     rangeStrategy: "update-lockfile",
   },
   npm: {
@@ -203,6 +216,9 @@
   vulnerabilityAlerts: {
     commitMessageSuffix: "",
     labels: ["dependencies", "security"],
+    // Don't delay known security fixes behind the 5-day cooldown.
+    minimumReleaseAge: null,
+    vulnerabilityFixStrategy: "lowest",
   },
   // Also source vulnerability alerts from OSV (better crates.io coverage).
   osvVulnerabilityAlerts: true,
