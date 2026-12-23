@@ -52,7 +52,6 @@ pub struct MultilineComment {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Remedy {
     CommentTag,
-    /// A `{% comment %}` tag could break the template or the directive the comment holds.
     SingleLines,
     /// `{% blocktranslate %}` raises on a comment of either kind.
     MoveOut,
@@ -86,8 +85,9 @@ impl Violation for MultilineComment {
 
 /// The caller guarantees a Django template.
 pub fn check(checker: &Checker<'_>, root: &Root<'_>) {
-    // shortcut: comments in attribute values, HTML comments and raw text such as a `<script>` body
-    // are not indexed, report them once rules can read the tokens of Django's lexer.
+    // shortcut: the parser does not index the comments in attribute values, HTML comments,
+    // or the bodies of `<script>`, `<style>`, `<pre>` and `<textarea>`,
+    // report them once rules can read the tokens of Django's lexer.
     for body in &root.jinja_comments {
         if body.contains('\n') {
             report(checker, body);
@@ -108,7 +108,7 @@ fn report(checker: &Checker<'_>, body: &str) {
         Some("blocktranslate" | "blocktrans" | "plural")
     );
     // `{% extends %}` has to be the first tag of the template.
-    let precedes_extends = tag_names(after).any(|name| name == "extends");
+    let precedes_extends = tag_names(after).next() == Some("extends");
     let remedy = if in_blocktranslate {
         Remedy::MoveOut
     } else if precedes_extends

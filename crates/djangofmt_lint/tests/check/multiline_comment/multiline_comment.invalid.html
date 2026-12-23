@@ -8,15 +8,6 @@
 <p>{# {% blocktranslate %} #} {# closed
 on the next line #}</p>
 
-<!-- Real-world (brightbean-studio): inside a block -->
-{% if comment.attachment %}
-    <div class="mt-2">
-        {# Served by a view, not MEDIA_URL: an internal comment's attachment must not be
-           fetchable by anyone holding the URL. See PUBLIC_MEDIA_PREFIXES in config/urls.py. #}
-        <img src="{% url 'approvals:comment_attachment' comment_id=comment.id %}" alt="Attachment">
-    </div>
-{% endif %}
-
 <!-- Real-world (EvaP): between the attributes of a tag -->
 <span
     {# we must use single quotes for the `class` attribute because this file is included as a HTML

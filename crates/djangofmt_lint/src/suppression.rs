@@ -7,6 +7,7 @@
 use std::ops::Range;
 use std::str::FromStr;
 
+use djangofmt_syntax::dtl::tag_name;
 use djangofmt_syntax::{IgnoreDirective, TEMPLATE_COMMENT, strip_bom};
 use markup_fmt::ast::{JinjaTagOrChildren, Node, NodeKind, Root};
 use smallvec::{SmallVec, smallvec};
@@ -173,7 +174,7 @@ fn siblings_after<'n, 's>(
 }
 
 /// What the comment at `offset` guards: the first node after it and the comments in between,
-/// minus that node's children other than text and HTML comments, which can hold no ignore comment.
+/// minus that node's children other than text and comments, which can hold no ignore comment.
 fn guarded_ranges(
     root: &Root<'_>,
     offset: usize,
@@ -184,28 +185,16 @@ fn guarded_ranges(
     let Some(siblings) = siblings_after(&root.children, offset, context) else {
         return ranges;
     };
-    let mut target = None;
-    for node in siblings {
-        match &node.kind {
-            // Rules report on comments too, and no ignore comment can bind to one.
-            NodeKind::Comment(_) | NodeKind::JinjaComment(_) => {
-                ranges.push(context.source_offset(node.raw)..context.source_end(node.raw));
-            }
-            _ if is_whitespace_text(node) => {}
-            _ => {
-                target = Some(node);
-                break;
-            }
-        }
-    }
-    let Some(target) = target else {
+    let target = siblings
+        .iter()
+        .find(|node| !is_comment(node) && !is_whitespace_text(node));
+    let (Some(first), Some(last)) = (siblings.first(), target.or_else(|| siblings.last())) else {
         return ranges;
     };
-    let start = context.source_offset(target.raw);
-    let end = context.source_end(target.raw);
-    let mut cursor = start;
-    for child in child_slices(target).flatten() {
-        if matches!(child.kind, NodeKind::Text(_) | NodeKind::Comment(_)) {
+    let mut cursor = context.source_offset(first.raw);
+    let end = context.source_end(last.raw);
+    for child in child_slices(last).flatten() {
+        if matches!(child.kind, NodeKind::Text(_)) || is_comment(child) {
             continue;
         }
         let child_start = context.source_offset(child.raw);
@@ -233,6 +222,18 @@ fn child_slices<'n, 's>(node: &'n Node<'s>) -> impl Iterator<Item = &'n [Node<'s
             JinjaTagOrChildren::Children(children) => Some(children.as_slice()),
             JinjaTagOrChildren::Tag(_) => None,
         }))
+}
+
+/// Whether `node` is a comment of any kind, a `{% comment %}` block included.
+fn is_comment(node: &Node<'_>) -> bool {
+    match &node.kind {
+        NodeKind::Comment(_) | NodeKind::JinjaComment(_) => true,
+        NodeKind::JinjaBlock(block) => matches!(
+            block.body.first(),
+            Some(JinjaTagOrChildren::Tag(tag)) if tag_name(tag.content) == "comment"
+        ),
+        _ => false,
+    }
 }
 
 /// Whitespace between an ignore comment and its target does not displace the target.
@@ -279,6 +280,7 @@ mod tests {
 
     /// Django reads the tags inside a `<script>` body and an HTML comment,
     /// where no ignore comment can bind, so the enclosing node's ignore covers them.
+    /// It raises on an ignore comment inside `{% blocktranslate %}`.
     #[test]
     fn node_ignore_covers_the_text_and_comments_inside_it() {
         assert_eq!(
@@ -295,6 +297,13 @@ mod tests {
             ),
             Vec::<&str>::new()
         );
+        assert_eq!(
+            codes(
+                "{# djangofmt: ignore[multiline-comment] #}\n\
+                 {% blocktranslate trimmed %}{# a\n b #}{% endblocktranslate %}"
+            ),
+            Vec::<&str>::new()
+        );
     }
 
     /// An ignore comment reaches past the comments before its target, and covers them all.
@@ -302,15 +311,8 @@ mod tests {
     fn node_ignore_covers_the_comments_before_its_target() {
         assert_eq!(
             codes(
-                "{# djangofmt: ignore[duplicate-block-name, invalid-attr-value] #}\n\
-                 <!-- {% block a %}{% block a %} -->\n<form method=\"yes\"></form>"
-            ),
-            Vec::<&str>::new()
-        );
-        assert_eq!(
-            codes(
-                "{# djangofmt: ignore[multiline-comment, invalid-attr-value] #}\n\
-                 {# a\n b #}\n<form method=\"yes\"></form>"
+                "{# djangofmt: ignore[duplicate-block-name, multiline-comment, invalid-attr-value] #}\n\
+                 <!-- {% block a %}{% block a %} -->\n{# a\n b #}\n<form method=\"yes\"></form>"
             ),
             Vec::<&str>::new()
         );
@@ -400,7 +402,11 @@ mod tests {
 
     #[test]
     fn ignore_reaches_past_intervening_comments() {
-        for filler in ["{# TODO: fix this legacy form #}", "<!-- legacy form -->"] {
+        for filler in [
+            "{# TODO: fix this legacy form #}",
+            "<!-- legacy form -->",
+            "{% comment %} legacy form {% endcomment %}",
+        ] {
             let source = format!(
                 "{{# djangofmt: ignore[invalid-attr-value] #}}\n{filler}\n<form method=\"yes\"></form>"
             );

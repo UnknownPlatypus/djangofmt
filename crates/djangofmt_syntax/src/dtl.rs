@@ -1,6 +1,6 @@
 //! Django template language lexing, ported from Django's own regexes.
 //!
-//! Python's `\s` and `\w` differ from the `regex` crate's, so both patterns spell them out.
+//! Python's `\s` and `\w` differ from the `regex` crate's, so the patterns spell them out.
 //! `\s` is [`is_space`], and `\w` is `[\p{L}\p{N}_]`.
 
 use std::fmt;

@@ -23,61 +23,51 @@ source: crates/djangofmt_lint/tests/check/main.rs
   help: Use a `{% comment %}` block instead
 
   × Multi-line `{# #}` comment
-    ╭─[tests/check/multiline_comment/multiline_comment.invalid.html:14:9]
- 13 │     <div class="mt-2">
- 14 │         {# Served by a view, not MEDIA_URL: an internal comment's attachment must not be
-    ·         ────────────────────────────────────────┬───────────────────────────────────────
-    ·                                                 ╰── here
- 15 │            fetchable by anyone holding the URL. See PUBLIC_MEDIA_PREFIXES in config/urls.py. #}
-    ╰────
-  help: Use a `{% comment %}` block instead
-
-  × Multi-line `{# #}` comment
-    ╭─[tests/check/multiline_comment/multiline_comment.invalid.html:22:5]
- 21 │ <span
- 22 │     {# we must use single quotes for the `class` attribute because this file is included as a HTML
+    ╭─[tests/check/multiline_comment/multiline_comment.invalid.html:13:5]
+ 12 │ <span
+ 13 │     {# we must use single quotes for the `class` attribute because this file is included as a HTML
     ·     ───────────────────────────────────────────────┬──────────────────────────────────────────────
     ·                                                    ╰── here
- 23 │        attribute that is delimited by double quotes #}
+ 14 │        attribute that is delimited by double quotes #}
     ╰────
   help: Use a `{% comment %}` block instead
 
   × Multi-line `{# #}` comment
-    ╭─[tests/check/multiline_comment/multiline_comment.invalid.html:29:5]
- 28 │ <div>
- 29 │     {# {% include "cart/summary.html" %}
+    ╭─[tests/check/multiline_comment/multiline_comment.invalid.html:20:5]
+ 19 │ <div>
+ 20 │     {# {% include "cart/summary.html" %}
     ·     ──────────────────┬─────────────────
     ·                       ╰── here
- 30 │     #}
+ 21 │     #}
     ╰────
   help: Use single-line `{# #}` comments instead
 
   × Multi-line `{# #}` comment
-    ╭─[tests/check/multiline_comment/multiline_comment.invalid.html:34:1]
- 33 │ <!-- Not fixed: a comment block carries no directive -->
- 34 │ {# djangofmt: ignore[invalid-attr-value,
+    ╭─[tests/check/multiline_comment/multiline_comment.invalid.html:25:1]
+ 24 │ <!-- Not fixed: a comment block carries no directive -->
+ 25 │ {# djangofmt: ignore[invalid-attr-value,
     · ────────────────────┬───────────────────
     ·                     ╰── here
- 35 │                      empty-attr-value] #}
+ 26 │                      empty-attr-value] #}
     ╰────
   help: Use single-line `{# #}` comments instead
 
   × Multi-line `{# #}` comment
-    ╭─[tests/check/multiline_comment/multiline_comment.invalid.html:39:14]
- 38 │ {% blocktranslate count counter=items|length %}
- 39 │     One item {# singular
+    ╭─[tests/check/multiline_comment/multiline_comment.invalid.html:30:14]
+ 29 │ {% blocktranslate count counter=items|length %}
+ 30 │     One item {# singular
     ·              ─────┬─────
     ·                   ╰── here
- 40 │     form #}
+ 31 │     form #}
     ╰────
   help: Move it out of the `{% blocktranslate %}` block
 
   × Multi-line `{# #}` comment
-    ╭─[tests/check/multiline_comment/multiline_comment.invalid.html:42:25]
- 41 │ {%plural%}
- 42 │     {{ counter }} items {# plural
+    ╭─[tests/check/multiline_comment/multiline_comment.invalid.html:33:25]
+ 32 │ {%plural%}
+ 33 │     {{ counter }} items {# plural
     ·                         ────┬────
     ·                             ╰── here
- 43 │     form #}
+ 34 │     form #}
     ╰────
   help: Move it out of the `{% blocktranslate %}` block

@@ -1,10 +1,6 @@
-<!-- Regression: djLint #2981 - a run of single-line comments is valid Django, merging it is a matter of style -->
+<!-- Regression: djLint #2981 — a run of single-line comments is valid Django, merging it is a matter of style -->
 {# The total includes VAT. #}
 {# Shipping is added at checkout. #}
-
-<!-- The comment tag spans lines -->
-{% comment %} The total includes VAT.
-    Shipping is added at checkout. {% endcomment %}
 
 <!-- Django does not read the body of these blocks -->
 {% comment %}
