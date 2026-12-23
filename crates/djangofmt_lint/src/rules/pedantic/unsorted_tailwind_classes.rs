@@ -63,7 +63,13 @@ pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>) {
         return;
     };
 
-    if value_str.trim_ascii().is_empty() {
+    // A single ASCII token cannot be reordered or deduplicated; any non-ASCII byte falls through
+    // to `rustywind_core`.
+    if value_str.trim_ascii().is_empty()
+        || !value_str
+            .bytes()
+            .any(|b| b.is_ascii_whitespace() || b >= 0x80)
+    {
         return;
     }
 
@@ -86,4 +92,67 @@ pub fn check(checker: &Checker<'_>, attr: &NativeAttribute<'_>) {
     let span = checker.source_span(value_str);
     let mut guard = checker.report_diagnostic(&UnsortedTailwindClasses, span);
     guard.set_fix(Fix::safe_edit(Edit::replacement(sorted.into_owned(), span)));
+}
+
+#[cfg(test)]
+mod tests {
+    use markup_fmt::Language;
+    use rustywind_core::{RustyWind, SourceLanguage};
+
+    use crate::{Rule, RuleSet, Settings, lint_source};
+
+    #[test]
+    fn single_ascii_token_is_unchanged_by_rustywind() {
+        let sorter = RustyWind {
+            preserve_whitespace: true,
+            ..RustyWind::default()
+        };
+        for value in [
+            "btn",
+            "hover:bg-sky-800",
+            "{{cls}}",
+            "{%if%}a{%endif%}",
+            "a-b_c:1/2",
+            "[mask-image:url(foo)]",
+        ] {
+            assert!(
+                !value.bytes().any(|b| b.is_ascii_whitespace() || b >= 0x80),
+                "{value:?} should hit the single-token fast path"
+            );
+            assert_eq!(
+                sorter.sort_class_value(value, SourceLanguage::Django),
+                value,
+                "{value:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn multi_class_values_are_still_flagged() {
+        let settings = Settings {
+            rules: RuleSet::from_rule(Rule::UnsortedTailwindClasses),
+            ..Settings::default()
+        };
+        let lint = |source| lint_source(source, Language::Django, &[], &settings, None).unwrap();
+
+        for clean in [
+            r#"<div class="btn"></div>"#,
+            r#"<div class="  btn  "></div>"#,
+            r#"<div class="   "></div>"#,
+            r#"<div class="café"></div>"#,
+        ] {
+            assert!(lint(clean).is_empty(), "{clean:?}");
+        }
+
+        for unsorted in [
+            r#"<div class="p-4 flex"></div>"#,
+            r#"<div class="  p-4 flex  "></div>"#,
+            r#"<div class="p-4 p-4"></div>"#,
+            r#"<div class="p-4 flex café"></div>"#,
+        ] {
+            let diagnostics = lint(unsorted);
+            assert_eq!(diagnostics.len(), 1, "{unsorted:?}");
+            assert_eq!(diagnostics[0].code, "unsorted-tailwind-classes");
+        }
+    }
 }
