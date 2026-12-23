@@ -2,24 +2,17 @@
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   dependencyDashboard: { enabled: true },
   suppressNotifications: ["prEditedNotification"],
-  // Expanded from `config:best-practices` without `security:minimumReleaseAgeNpm`
-  // (which would shorten the npm cooldown to 3 days) or `:maintainLockFilesWeekly`.
   extends: [
-    "config:recommended",
-    "docker:pinDigests",
-    "helpers:pinGitHubActionDigestsToSemver",
-    ":configMigration",
-    "abandonments:recommended",
-    ":pinDevDependencies",
+    "config:best-practices",
     "group:allNonMajor",
   ],
+  // Its 3-day npm cooldown would override the 5-day `minimumReleaseAge` below.
+  ignorePresets: ["security:minimumReleaseAgeNpm"],
   labels: ["dependencies"],
   schedule: ["before 4am on Monday"],
   separateMajorMinor: false,
   minimumReleaseAge: "5 days",
-  minimumReleaseAgeBehaviour: "timestamp-required",
-  internalChecksFilter: "strict",
-  // Keep lock file maintenance disabled; it refreshes transitive deps to releases younger than `minimumReleaseAge`.
+  // Disable lock file maintenance (enabled by `config:best-practices`), it refreshes transitive deps to releases younger than `minimumReleaseAge`.
   lockFileMaintenance: { enabled: false },
   prHourlyLimit: 10,
   enabledManagers: ["github-actions", "cargo", "pep621", "npm", "deno", "custom.regex"],
@@ -216,9 +209,6 @@
   vulnerabilityAlerts: {
     commitMessageSuffix: "",
     labels: ["dependencies", "security"],
-    // Don't delay known security fixes behind the 5-day cooldown.
-    minimumReleaseAge: null,
-    vulnerabilityFixStrategy: "lowest",
   },
   // Also source vulnerability alerts from OSV (better crates.io coverage).
   osvVulnerabilityAlerts: true,
