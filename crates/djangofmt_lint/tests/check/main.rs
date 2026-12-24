@@ -3,10 +3,10 @@ mod common;
 
 use common::build_settings;
 use djangofmt_lint::{
-    Applicability, FileDiagnostics, LintDiagnostic, Rule, RuleSet, Settings, apply_fixes, check,
-    endblock_label, lint_source,
+    Applicability, FileDiagnostics, FixerResult, LintDiagnostic, Rule, RuleSet, Settings,
+    endblock_label, lint_fix, lint_source,
 };
-use djangofmt_syntax::{Profile, graphical_handler, parse};
+use djangofmt_syntax::{Profile, graphical_handler};
 
 use insta::{assert_snapshot, glob};
 use markup_fmt::Language;
@@ -57,7 +57,7 @@ fn check_invalid() {
     });
 }
 
-/// Snapshots the post-fix source for each `*.invalid.html` fixture that produces a fix.
+/// Snapshots the source after the fix loop for each `*.invalid.html` fixture that produces a fix.
 ///
 /// Safe fixes are snapshot as `{stem}.fixed`;
 /// Unsafe fixes are snapshot as `{stem}.unsafe-fixed`.
@@ -65,30 +65,46 @@ fn check_invalid() {
 fn fix_snapshot() {
     glob!("**/*.invalid.{html,jinja}", |path| {
         let input = fs::read_to_string(path).unwrap();
-        let custom_blocks = custom_blocks();
-        let parsed = parse(&input, language_for(path), &custom_blocks)
-            .unwrap_or_else(|err| panic!("Failed to parse {}: {err:?}", path.display()));
         let stem = path.file_stem().unwrap().to_str().unwrap();
-        let settings = settings_for(path);
 
-        let diagnostics = check(&parsed, &settings, Some(path));
-        let fix = |threshold| apply_fixes(&input, &diagnostics, threshold);
-
-        let safe = fix(Applicability::Safe);
-        let unsafe_fixed = fix(Applicability::Unsafe);
+        let safe = fix_loop(path, &input, Applicability::Safe);
+        let unsafe_fixed = fix_loop(path, &input, Applicability::Unsafe);
         assert_fix_snapshot(
             path,
             &format!("{stem}.fixed"),
             safe.applied_count > 0,
-            &safe.output,
+            &safe.source,
         );
         assert_fix_snapshot(
             path,
             &format!("{stem}.unsafe-fixed"),
             unsafe_fixed.applied_count > safe.applied_count,
-            &unsafe_fixed.output,
+            &unsafe_fixed.source,
         );
     });
+}
+
+/// Runs the fix loop the CLI runs: it fails on a fix that breaks the syntax,
+/// and a second run applying anything means the first one did not converge.
+fn fix_loop(path: &Path, input: &str, threshold: Applicability) -> FixerResult {
+    let run = |source: &str| {
+        lint_fix(
+            source,
+            &settings_for(path),
+            language_for(path),
+            &custom_blocks(),
+            threshold,
+            Some(path),
+        )
+        .expect("a fix broke the syntax")
+    };
+    let fixed = run(input);
+    assert_eq!(
+        run(&fixed.source).applied_count,
+        0,
+        "fixes did not converge"
+    );
+    fixed
 }
 
 /// A fix that stops applying leaves its snapshot unreferenced, which only
