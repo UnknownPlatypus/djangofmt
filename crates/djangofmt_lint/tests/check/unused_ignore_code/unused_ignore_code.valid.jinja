@@ -1,0 +1,5 @@
+{# Inside `{% raw %}` a comment is page text, not a directive; around it, directives apply #}
+{# djangofmt: ignore[empty-attr-value] #}
+<p class="">{% raw %}{# djangofmt: ignore[empty-attr-value] #}{% endraw %}</p>
+{# djangofmt: ignore[empty-attr-value] #}
+<p class=""></p>

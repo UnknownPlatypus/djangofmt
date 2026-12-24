@@ -23,7 +23,7 @@ pub struct Checker<'a> {
     /// Block names collected during the traversal.
     /// Inline-backed: templates rarely exceed a handful of blocks, so the common case never allocates.
     block_names: SmallVec<[&'a str; 8]>,
-    /// Inside a Jinja `{% raw %}` body, where template tags are literal text.
+    /// Inside a Jinja `{% raw %}` body, where template tags and comments are literal text.
     in_raw: bool,
 }
 
@@ -159,7 +159,7 @@ impl<'a> Checker<'a> {
     }
 
     fn visit_comment(&self, delimiters: CommentDelimiters, body: &str) {
-        if self.is_rule_enabled(Rule::DeprecatedIgnore) {
+        if !self.in_raw && self.is_rule_enabled(Rule::DeprecatedIgnore) {
             rules::suspicious::deprecated_ignore::check(self, delimiters, body);
         }
     }
@@ -365,6 +365,13 @@ impl<'a> Checker<'a> {
         }
         // Django has no `raw` tag; only Jinja parses one into a block.
         self.in_raw = !self.is_django() && name == "raw";
+        if self.in_raw
+            && let Some(JinjaTagOrChildren::Tag(closer)) = block.body.last()
+        {
+            self.context.record_raw_body(
+                self.source_end(opener.content)..self.source_offset(closer.content),
+            );
+        }
     }
 
     fn record_text_block_names(&mut self, raw: &'a str) {
