@@ -1011,6 +1011,23 @@ fn check_endblock_label_custom_block_must_be_parsed() {
 // ── Argument parsing ─────────────────────────────────────────────────
 
 #[test]
+fn format_args_before_a_subcommand_are_rejected() {
+    assert_cmd_snapshot!(cli().args(["--exclude", "vendor", "check", "."]), @"
+    success: false
+    exit_code: 2
+    ----- stdout -----
+
+    ----- stderr -----
+    error: format options and paths cannot precede a subcommand, pass them after it
+
+    Usage: djangofmt [OPTIONS] [FILES]...
+           djangofmt [OPTIONS] [FILES]... <COMMAND>
+
+    For more information, try '--help'.
+    ");
+}
+
+#[test]
 fn cli_help() {
     // clap takes the usage name from argv[0], `djangofmt.exe` on Windows.
     let mut settings = insta::Settings::clone_current();
