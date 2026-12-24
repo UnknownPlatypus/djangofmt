@@ -179,7 +179,7 @@ Rules that depend on it stay disabled until it is known.
 Every option is documented in the [settings reference](https://unknownplatypus.github.io/djangofmt/docs/settings/).
 
 Djangofmt looks for a `pyproject.toml` file by traversing directories upward from the current working directory.
-The first `pyproject.toml` found is used. If no file is found or the file doesn't contain a `[tool.djangofmt]` section, defaults are used.
+The first `pyproject.toml` with a `[tool.djangofmt]` section is used. If there is none, defaults are used.
 
 Djangofmt also reads [EditorConfig](https://editorconfig.org/) settings from the nearest `.editorconfig` file:
 
