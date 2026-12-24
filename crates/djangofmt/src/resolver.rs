@@ -48,7 +48,7 @@ pub struct ResolvedDiscoveryConfig {
     pub respect_gitignore: bool,
     /// Enforce exclusions, even for paths passed to djangofmt directly on the command-line.
     pub force_exclude: bool,
-    /// Anchor for path-relative `include`/`exclude` patterns (the `pyproject.toml` directory).
+    /// Anchor for the relative path patterns of `pyproject.toml` (its directory).
     pub project_root: PathBuf,
 }
 
@@ -62,19 +62,24 @@ impl ResolvedDiscoveryConfig {
         pyproject: &PyprojectSettings,
         project_root: &Path,
     ) -> Self {
+        // A CLI pattern is relative to the cwd, a pyproject one to the project root.
+        // A pattern without a separator matches any basename, so it stays bare.
+        let escaped_cwd = escape(&crate::fs::get_cwd().to_string_lossy());
+        let anchor_at_cwd = |pattern: &String| {
+            if pattern.contains(std::path::MAIN_SEPARATOR) {
+                crate::fs::normalize_glob(&escaped_cwd, pattern)
+            } else {
+                pattern.clone()
+            }
+        };
         let mut exclude = cli
             .exclude
-            .clone()
+            .as_ref()
+            .map(|patterns| patterns.iter().map(anchor_at_cwd).collect())
             .or_else(|| pyproject.exclude.clone())
             .unwrap_or_else(|| DEFAULT_EXCLUDE.iter().map(|s| (*s).to_string()).collect());
-        exclude.extend(
-            pyproject
-                .extend_exclude
-                .iter()
-                .chain(cli.extend_exclude.iter())
-                .flatten()
-                .cloned(),
-        );
+        exclude.extend(pyproject.extend_exclude.iter().flatten().cloned());
+        exclude.extend(cli.extend_exclude.iter().flatten().map(anchor_at_cwd));
 
         let mut include = pyproject
             .include
@@ -673,10 +678,13 @@ mod tests {
 
         let cli = FileSelectionArgs {
             force_exclude: true,
+            ..Default::default()
+        };
+        let pyproject = PyprojectSettings {
             exclude: Some(vec!["sub/*.html".to_string()]),
             ..Default::default()
         };
-        let config = ResolvedDiscoveryConfig::new(&cli, &default_pyproject(), dir.path());
+        let config = ResolvedDiscoveryConfig::new(&cli, &pyproject, dir.path());
 
         assert_eq!(
             resolve_files(&[dir.path().to_path_buf()], &config).unwrap(),
