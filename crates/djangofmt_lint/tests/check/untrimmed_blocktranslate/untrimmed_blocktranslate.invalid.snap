@@ -161,3 +161,51 @@ source: crates/djangofmt_lint/tests/check/main.rs
  73 │     Nested indentation problem.
     ╰────
   help: Add `trimmed` to the opening tag
+
+  × Missing `trimmed` on `{% blocktranslate %}`
+    ╭─[tests/check/untrimmed_blocktranslate/untrimmed_blocktranslate.invalid.html:78:3]
+ 77 │ <!-- One line, padded: `trimmed` strips the padding -->
+ 78 │ {% blocktranslate %} Padded {% endblocktranslate %}
+    ·   ────────┬───────
+    ·           ╰── here
+ 79 │ 
+    ╰────
+  help: Add `trimmed` to the opening tag
+
+  × Missing `trimmed` on `{% blocktranslate %}`
+    ╭─[tests/check/untrimmed_blocktranslate/untrimmed_blocktranslate.invalid.html:81:3]
+ 80 │ <!-- One line with a plural part: each part is stripped -->
+ 81 │ {% blocktranslate count n=items|length %}One item {% plural %} {{ n }} items{% endblocktranslate %}
+    ·   ──────────────────┬──────────────────
+    ·                     ╰── here
+ 82 │ 
+    ╰────
+  help: Add `trimmed` to the opening tag
+
+  × Missing `trimmed` on `{% blocktranslate %}`
+    ╭─[tests/check/untrimmed_blocktranslate/untrimmed_blocktranslate.invalid.html:84:3]
+ 83 │ <!-- Two lines, not padded: `trimmed` joins them -->
+ 84 │ {% blocktranslate %}Hello
+    ·   ────────┬───────
+    ·           ╰── here
+ 85 │   world{% endblocktranslate %}
+    ╰────
+  help: Add `trimmed` to the opening tag
+
+  × Missing `trimmed` on `{% blocktranslate %}`
+    ╭─[tests/check/untrimmed_blocktranslate/untrimmed_blocktranslate.invalid.html:88:3]
+ 87 │ <!-- Lone CR: Django reads it as a newline -->
+ 88 │ {% blocktranslate %}Helloworld{% endblocktranslate %}
+    ·   ────────┬───────
+    ·           ╰── here
+    ╰────
+  help: Add `trimmed` to the opening tag
+
+  × Missing `trimmed` on `{% blocktranslate %}`
+    ╭─[tests/check/untrimmed_blocktranslate/untrimmed_blocktranslate.invalid.html:92:3]
+ 91 │ <!-- U+001F at the edge: Python strips it as whitespace -->
+ 92 │ {% blocktranslate %}Hello{% endblocktranslate %}
+    ·   ────────┬───────
+    ·           ╰── here
+    ╰────
+  help: Add `trimmed` to the opening tag

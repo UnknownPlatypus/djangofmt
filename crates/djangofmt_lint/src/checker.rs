@@ -358,7 +358,7 @@ impl<'a> Checker<'a> {
         if matches!(name, "blocktranslate" | "blocktrans")
             && self.is_rule_enabled(Rule::UntrimmedBlocktranslate)
         {
-            rules::correctness::untrimmed_blocktranslate::check(self, opener, name);
+            rules::correctness::untrimmed_blocktranslate::check(self, block, name);
         }
         if self.is_rule_enabled(Rule::EndblockLabel) {
             rules::style::endblock_label::check(self, block, name);
