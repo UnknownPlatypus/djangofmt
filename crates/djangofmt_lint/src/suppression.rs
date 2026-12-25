@@ -398,6 +398,18 @@ mod tests {
         );
     }
 
+    /// A diagnostic right where the target starts is silenced, one right where it ends is not.
+    #[test]
+    fn node_ignore_stops_at_the_end_of_its_target() {
+        assert_eq!(
+            codes(
+                "{# djangofmt: ignore[deprecated-ignore] #}\n\
+                 <!-- djangofmt:ignore --><p>hi</p><!-- djangofmt:ignore -->"
+            ),
+            ["deprecated-ignore"]
+        );
+    }
+
     /// `<form method="yes">` trips `invalid-attr-value`, `id=""` trips `empty-attr-value`.
     fn codes(source: &str) -> Vec<&'static str> {
         diagnostics(source)
