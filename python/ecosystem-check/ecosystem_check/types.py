@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, override
 
 from unidiff import PatchSet
 
-from ecosystem_check.markdown import format_patchset
+from ecosystem_check.markdown import code_block, code_span, format_patchset
 
 if TYPE_CHECKING:
     from ecosystem_check.projects import ClonedRepository, Project
@@ -166,9 +166,8 @@ class CheckDiff(Serializable):
             lines.append(self.fix_diff.format_markdown(repo=repo))
         if self._diff_lines:
             lines.append("**Diagnostics:**")
-            lines.append("```diff")
-            lines.extend(line.rstrip("\n") for line in self._diff_lines)
-            lines.append("```")
+            diagnostics = "\n".join(line.rstrip("\n") for line in self._diff_lines)
+            lines.append(code_block(diagnostics, "diff"))
         return "\n".join(lines)
 
 
@@ -186,7 +185,7 @@ class ParseRegressions(dict[str, str]):
 
     def format_markdown(self, repo: ClonedRepository) -> str:
         return "\n".join(
-            f"- <a href='{repo.url_for(path)}'>{path}</a>: `{error}`"
+            f"- <a href='{repo.url_for(path)}'>{code_span(path)}</a>: {code_span(error)}"
             for path, error in self.items()
         )
 

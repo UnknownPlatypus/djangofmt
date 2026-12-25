@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 from ecosystem_check.format import add_s
 from ecosystem_check.log import logger
-from ecosystem_check.markdown import markdown_project_section
+from ecosystem_check.markdown import code_block, markdown_project_section
 from ecosystem_check.projects import Command
 from ecosystem_check.types import (
     CheckDiff,
@@ -92,7 +92,7 @@ def markdown_check_result(result: Result, title: str) -> str:
         lines.extend(
             markdown_project_section(
                 title="error",
-                content=f"```\n{str(error).strip()}\n```",
+                content=code_block(str(error).strip()),
                 options=project.cli_options,
                 project=project,
             )

@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from subprocess import DEVNULL, PIPE
 from typing import Final, Self
+from urllib.parse import quote
 
 from ecosystem_check.log import logger
 from ecosystem_check.types import HunkDetail, Serializable
@@ -331,7 +332,7 @@ class ClonedRepository(Repository, Serializable):
         """
         Return the remote GitHub URL for the given path in this repository.
         """
-        url = f"{self.url}/{self.domain.blob_path}/{self.commit_hash}/{path}"
+        url = f"{self.url}/{self.domain.blob_path}/{self.commit_hash}/{quote(path)}"
         if line_number:
             url += f"#L{line_number}"
         if end_line_number:
