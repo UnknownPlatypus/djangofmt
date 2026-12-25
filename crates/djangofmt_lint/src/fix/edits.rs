@@ -1,4 +1,4 @@
-use djangofmt_syntax::{span, strip_bom};
+use djangofmt_syntax::span;
 use miette::SourceSpan;
 
 use crate::fix::{Edit, Fix};
@@ -56,18 +56,19 @@ pub fn delete_comment(ctx: &LintContext<'_>, comment: &str) -> Edit {
     let start = ctx.source_offset(comment);
     let end = ctx.source_end(comment);
 
-    let line_start = source[..start].rfind('\n').map_or(0, |i| i + 1);
-    let line_end = source[end..]
-        .find('\n')
-        .map_or(source.len(), |i| end + i + 1);
+    // Only the blanks around the comment are read: its line can be the whole file.
+    let is_blank = |c: char| c.is_ascii_whitespace() && c != '\n';
+    let before = source[..start].trim_end_matches(is_blank);
+    let after = source[end..].trim_start_matches(is_blank);
 
     // A BOM belongs to the file rather than to the line.
     // It neither keeps the comment from being standalone, nor goes away with the line.
-    let before = strip_bom(&source[line_start..start]);
-    let standalone =
-        before.trim_ascii().is_empty() && source[end..line_end].trim_ascii().is_empty();
+    let line_before = before.strip_suffix('\u{feff}').unwrap_or(before);
+    let standalone = (line_before.is_empty() || line_before.ends_with('\n'))
+        && (after.is_empty() || after.starts_with('\n'));
     let (delete_start, delete_end) = if standalone {
-        (start - before.len(), line_end)
+        let rest = after.strip_prefix('\n').unwrap_or(after);
+        (before.len(), source.len() - rest.len())
     } else {
         (start, end)
     };

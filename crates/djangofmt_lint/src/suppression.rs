@@ -11,11 +11,11 @@ use djangofmt_syntax::{IgnoreDirective, TEMPLATE_COMMENT, strip_bom};
 use markup_fmt::ast::{JinjaTagOrChildren, Node, NodeKind, Root};
 use smallvec::{SmallVec, smallvec};
 
+use crate::LintContext;
 use crate::registry::Rule;
 use crate::rule_set::RuleSet;
 use crate::rules;
 use crate::rules::helpers::enclosing_comment;
-use crate::{LintContext, LintDiagnostic};
 
 /// How far a directive in force reaches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,10 +52,13 @@ pub struct IgnoreComment<'s> {
     pub directive: IgnoreDirective<'s>,
     /// How far the directive reaches, `None` when it silences nothing.
     pub scope: Option<IgnoreScope>,
+    /// The rules its codes name.
+    rules: RuleSet,
     /// The rules of the diagnostics this comment silences.
     pub matched: RuleSet,
     /// Byte ranges the directive guards: the whole file for a leading `file-ignore[...]`,
-    /// the next node for an `ignore[...]`, nothing when it has no target.
+    /// the next node for an `ignore[...]`, nothing when it has no target
+    /// or when the comments stacked above it already silence all its rules there.
     guarded_ranges: SmallVec<[Range<usize>; 2]>,
 }
 
@@ -65,20 +68,14 @@ impl IgnoreComment<'_> {
     pub fn has_reason(&self) -> bool {
         has_reason(self.body)
     }
-
-    /// Whether the comment silences `diagnostic`.
-    fn suppresses(&self, diagnostic: &LintDiagnostic) -> bool {
-        let offset = diagnostic.span.offset() as usize;
-        self.guarded_ranges
-            .iter()
-            .any(|range| range.contains(&offset))
-            && self.directive.codes().contains(&diagnostic.code)
-    }
 }
 
 /// Lint the ignore comments, then drop the diagnostics they silence.
 pub fn check_ignores(context: &LintContext<'_>, root: &Root<'_>) {
     let mut comments = collect_ignore_comments(root, context);
+    if comments.is_empty() {
+        return;
+    }
     if context.is_rule_enabled(Rule::InvalidIgnoreComment) {
         rules::suspicious::invalid_ignore_comment::check(context, &comments);
     }
@@ -98,6 +95,10 @@ fn collect_ignore_comments<'s>(
     context: &LintContext<'s>,
 ) -> Vec<IgnoreComment<'s>> {
     let source = context.source();
+    let leading_offset = source.len() - strip_bom(source).trim_start().len();
+    // From the last comment read to its target, and the rules silenced on that target so far.
+    let mut stack = 0..0;
+    let mut stack_rules = RuleSet::empty();
     root.jinja_comments
         .iter()
         .filter_map(|comment_body| {
@@ -105,12 +106,28 @@ fn collect_ignore_comments<'s>(
             let offset = context.source_offset(comment_body);
 
             let raw = enclosing_comment(context, TEMPLATE_COMMENT, comment_body);
-            let is_leading = strip_bom(&source[..context.source_offset(raw)])
-                .trim_start()
-                .is_empty();
+            let is_leading = context.source_offset(raw) == leading_offset;
             let scope = scope(&directive, is_leading);
+            let rules: RuleSet = directive
+                .codes()
+                .iter()
+                .filter_map(|code| Rule::from_str(code).ok())
+                .collect();
             let guarded_ranges = match scope {
-                Some(IgnoreScope::Node) => guarded_ranges(root, offset, context),
+                Some(IgnoreScope::Node) => {
+                    if !stack.contains(&offset) {
+                        stack_rules = RuleSet::empty();
+                    }
+                    // Copying the ranges here too would make memory grow with comments x children.
+                    if rules.iter().all(|rule| stack_rules.contains(rule)) {
+                        SmallVec::new()
+                    } else {
+                        let (ranges, target_start) = guarded_ranges(root, offset, context);
+                        stack = offset..target_start;
+                        stack_rules = stack_rules.iter().chain(rules).collect();
+                        ranges
+                    }
+                }
                 Some(IgnoreScope::File) => smallvec![0..source.len()],
                 None => SmallVec::new(),
             };
@@ -119,6 +136,7 @@ fn collect_ignore_comments<'s>(
                 body: comment_body,
                 directive,
                 scope,
+                rules,
                 matched: RuleSet::empty(),
                 guarded_ranges,
             })
@@ -130,11 +148,12 @@ fn collect_ignore_comments<'s>(
 /// [`drop_ignored_diagnostics`], once `unused-ignore-code` has reported from these records.
 /// A diagnostic counts for the first comment covering it, so a repeated code is unused.
 fn record_matches(context: &LintContext<'_>, comments: &mut [IgnoreComment<'_>]) {
-    for diagnostic in context.diagnostics().iter() {
+    let silenced_by = silenced_by(context, comments);
+    for (diagnostic, comment) in context.diagnostics().iter().zip(silenced_by) {
         if let Ok(rule) = Rule::from_str(diagnostic.code)
-            && let Some(comment) = comments.iter_mut().find(|c| c.suppresses(diagnostic))
+            && let Some(comment) = comment
         {
-            comment.matched.insert(rule);
+            comments[comment].matched.insert(rule);
         }
     }
 }
@@ -142,10 +161,38 @@ fn record_matches(context: &LintContext<'_>, comments: &mut [IgnoreComment<'_>])
 /// Drop from `context` the diagnostics the comments silence, those of the rules on the
 /// comments themselves included.
 fn drop_ignored_diagnostics(context: &LintContext<'_>, comments: &[IgnoreComment<'_>]) {
-    if comments.is_empty() {
-        return;
+    let mut silenced_by = silenced_by(context, comments).into_iter();
+    context.retain_diagnostics(|_| silenced_by.next().flatten().is_none());
+}
+
+/// For each diagnostic, the index of the first comment silencing it.
+fn silenced_by(
+    context: &LintContext<'_>,
+    comments: &[IgnoreComment<'_>],
+) -> SmallVec<[Option<usize>; 32]> {
+    let diagnostics = context.diagnostics();
+    let offset = |index: usize| diagnostics[index].span.offset() as usize;
+    let mut by_offset: SmallVec<[usize; 32]> = (0..diagnostics.len()).collect();
+    by_offset.sort_unstable_by_key(|&index| offset(index));
+
+    let mut silenced_by: SmallVec<[_; 32]> = smallvec![None; diagnostics.len()];
+    for (position, comment) in comments.iter().enumerate() {
+        for range in &comment.guarded_ranges {
+            let first = by_offset.partition_point(|&index| offset(index) < range.start);
+            for &index in by_offset[first..]
+                .iter()
+                .take_while(|&&index| offset(index) < range.end)
+            {
+                if silenced_by[index].is_none()
+                    && Rule::from_str(diagnostics[index].code)
+                        .is_ok_and(|rule| comment.rules.contains(rule))
+                {
+                    silenced_by[index] = Some(position);
+                }
+            }
+        }
     }
-    context.retain_diagnostics(|diagnostic| !comments.iter().any(|c| c.suppresses(diagnostic)));
+    silenced_by
 }
 
 /// The siblings following the `{# #}` comment node whose body sits at `offset`.
@@ -174,15 +221,16 @@ fn siblings_after<'n, 's>(
 
 /// What the comment at `offset` guards: the first node after it and the HTML comments in between,
 /// minus that node's children other than text and HTML comments, which can hold no ignore comment.
+/// Comes with the offset up to which a later comment has the same target.
 fn guarded_ranges(
     root: &Root<'_>,
     offset: usize,
     context: &LintContext<'_>,
-) -> SmallVec<[Range<usize>; 2]> {
+) -> (SmallVec<[Range<usize>; 2]>, usize) {
     let mut ranges = SmallVec::new();
     // At attribute position the comment is no node, so it has no siblings and guards nothing.
     let Some(siblings) = siblings_after(&root.children, offset, context) else {
-        return ranges;
+        return (ranges, offset);
     };
     let mut target = None;
     for node in siblings {
@@ -200,7 +248,10 @@ fn guarded_ranges(
         }
     }
     let Some(target) = target else {
-        return ranges;
+        let end = siblings
+            .last()
+            .map_or(offset, |node| context.source_end(node.raw));
+        return (ranges, end);
     };
     let start = context.source_offset(target.raw);
     let end = context.source_end(target.raw);
@@ -218,7 +269,7 @@ fn guarded_ranges(
     if cursor < end {
         ranges.push(cursor..end);
     }
-    ranges
+    (ranges, start)
 }
 
 /// The child slices of a node: an element's children, or each branch of a block.
@@ -244,7 +295,7 @@ fn is_whitespace_text(node: &Node<'_>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Settings, lint_source};
+    use crate::{LintDiagnostic, Settings, lint_source};
     use markup_fmt::Language;
     use rstest::rstest;
 
@@ -327,6 +378,21 @@ mod tests {
         assert_eq!(
             messages(
                 "{# djangofmt: file-ignore[invalid-attr-value] #}\n{# djangofmt: ignore[invalid-attr-value] #}\n<form method=\"yes\"></form>"
+            ),
+            ["Unused rule code in suppression: `invalid-attr-value`"]
+        );
+    }
+
+    /// Of the comments stacked on one target, only the first to list a rule silences it.
+    /// The next target starts afresh.
+    #[test]
+    fn stacked_comments_share_the_rules_of_their_target() {
+        assert_eq!(
+            messages(
+                "{# djangofmt: ignore[invalid-attr-value] #}\n\
+                 {# djangofmt: ignore[invalid-attr-value, empty-attr-value] #}\n\
+                 <form method=\"yes\" id=\"\"></form>\n\
+                 {# djangofmt: ignore[invalid-attr-value] #}\n<form method=\"put\"></form>"
             ),
             ["Unused rule code in suppression: `invalid-attr-value`"]
         );
