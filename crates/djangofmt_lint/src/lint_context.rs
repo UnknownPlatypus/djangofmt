@@ -5,6 +5,7 @@
 //! pushes it into the context's buffer.
 
 use std::cell::{Ref, RefCell};
+use std::ops::Range;
 use std::path::Path;
 
 use markup_fmt::Language;
@@ -29,6 +30,8 @@ pub struct LintContext<'a> {
     language: Language,
     path: Option<&'a Path>,
     quarantined: bool,
+    /// Byte ranges of the Jinja `{% raw %}` bodies the AST pass has walked.
+    raw_bodies: RefCell<Vec<Range<usize>>>,
 }
 
 impl<'a> LintContext<'a> {
@@ -47,6 +50,7 @@ impl<'a> LintContext<'a> {
             path,
             quarantined,
             diagnostics: RefCell::new(Vec::new()),
+            raw_bodies: RefCell::new(Vec::new()),
         }
     }
 
@@ -125,6 +129,20 @@ impl<'a> LintContext<'a> {
     #[must_use]
     pub fn source_span(&self, slice: &str) -> SourceSpan {
         span(self.source_offset(slice), slice.len())
+    }
+
+    /// Record the byte range of a Jinja `{% raw %}` body.
+    pub fn record_raw_body(&self, body: Range<usize>) {
+        self.raw_bodies.borrow_mut().push(body);
+    }
+
+    /// Whether `offset` lies in a Jinja `{% raw %}` body, where a comment is literal text.
+    #[must_use]
+    pub fn in_raw_body(&self, offset: usize) -> bool {
+        self.raw_bodies
+            .borrow()
+            .iter()
+            .any(|body| body.contains(&offset))
     }
 
     /// Build a guard for a rule the caller has already gated with

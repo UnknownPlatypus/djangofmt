@@ -92,7 +92,7 @@ pub fn check_ignores(context: &LintContext<'_>, root: &Root<'_>) {
     drop_ignored_diagnostics(context, &comments);
 }
 
-/// Every `{# djangofmt: ... #}` comment of the file, in source order.
+/// Every `{# djangofmt: ... #}` comment of the file outside `{% raw %}` bodies, in source order.
 fn collect_ignore_comments<'s>(
     root: &Root<'s>,
     context: &LintContext<'s>,
@@ -103,6 +103,9 @@ fn collect_ignore_comments<'s>(
         .filter_map(|comment_body| {
             let directive = IgnoreDirective::parse(comment_body)?;
             let offset = context.source_offset(comment_body);
+            if context.in_raw_body(offset) {
+                return None;
+            }
 
             let raw = enclosing_comment(context, TEMPLATE_COMMENT, comment_body);
             let is_leading = strip_bom(&source[..context.source_offset(raw)])
