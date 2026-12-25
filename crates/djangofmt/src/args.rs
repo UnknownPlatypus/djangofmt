@@ -50,8 +50,16 @@ pub struct Args {
     pub command: Option<Commands>,
 }
 
+impl Args {
+    /// Whether format options or paths precede a subcommand, which reads none of them.
+    #[must_use]
+    pub fn has_orphan_format_args(&self) -> bool {
+        self.command.is_some() && self.fmt != FormatCommand::default()
+    }
+}
+
 /// CLI arguments for File selection behavior.
-#[derive(Clone, Debug, Default, clap::Args)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, clap::Args)]
 #[command(next_help_heading = "File selection")]
 #[expect(
     clippy::struct_excessive_bools,
@@ -81,7 +89,7 @@ pub struct FileSelectionArgs {
 }
 
 /// CLI arguments describing the templates being processed, shared by `format` and `check`.
-#[derive(Clone, Debug, Default, clap::Args)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, clap::Args)]
 pub struct TemplateArgs {
     /// Template language profile to use [default: django].
     #[arg(long, value_enum)]
@@ -96,7 +104,7 @@ pub struct TemplateArgs {
     pub custom_blocks: Option<Vec<String>>,
 }
 
-#[derive(Clone, Debug, Default, clap::Parser)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, clap::Parser)]
 pub struct FormatCommand {
     /// List of files or directories to format.
     #[arg(required_unless_present = "stdin_filename")]
