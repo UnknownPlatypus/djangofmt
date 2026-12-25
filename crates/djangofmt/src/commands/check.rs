@@ -1,5 +1,5 @@
 use djangofmt_lint::{Applicability, FileDiagnostics, RuleFixSummary, Settings, lint_text};
-use djangofmt_syntax::{ParseError, Profile, line_column};
+use djangofmt_syntax::{ParseError, Profile};
 use rayon::iter::Either::{Left, Right};
 use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
 use rustc_hash::FxHashMap;
@@ -269,12 +269,20 @@ fn print_full(results: &[CheckResult]) {
 /// Render one `path:line:col: rule [*] message` line per diagnostic.
 fn print_concise(results: &[CheckResult], threshold: Applicability) {
     for result in results {
-        let source = &result.file_diagnostics.source_code;
+        let source = result.file_diagnostics.source_code.inner();
         let path = &result.display_path;
         // One record per file: stderr is unbuffered, so a record per diagnostic costs a syscall each.
         let mut rendered = String::new();
+        // The diagnostics are sorted by offset, so one pass over the source locates them all.
+        let (mut line, mut line_start, mut scanned) = (1usize, 0, 0);
         for diag in &result.file_diagnostics.diagnostics {
-            let (line, column) = line_column(source, diag.span);
+            let offset = diag.span.offset() as usize;
+            for (index, _) in source[scanned..offset].match_indices('\n') {
+                line += 1;
+                line_start = scanned + index + 1;
+            }
+            scanned = offset;
+            let column = offset - line_start + 1;
             let fixable = if diag.fix.as_ref().is_some_and(|fix| fix.applies(threshold)) {
                 " [*]"
             } else {

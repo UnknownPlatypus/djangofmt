@@ -6,7 +6,7 @@ use std::process::ExitCode;
 use std::sync::LazyLock;
 
 use clap::CommandFactory;
-use djangofmt_syntax::STDIN_SENTINEL;
+use djangofmt_syntax::{STDIN_SENTINEL, display_path};
 use miette::{Diagnostic, MietteHandler, ReportHandler};
 use tracing::warn;
 
@@ -123,7 +123,7 @@ fn is_stdin(files: &[PathBuf], stdin_filename: Option<&Path>) -> bool {
         if let Some(file) = files.iter().find(|file| file.as_path() != stdin_sentinel) {
             warn!(
                 "Ignoring file {} in favor of standard input.",
-                file.display()
+                display_path(file)
             );
         }
         return true;

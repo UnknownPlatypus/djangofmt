@@ -1008,6 +1008,71 @@ fn check_endblock_label_custom_block_must_be_parsed() {
     ");
 }
 
+// Windows rejects control characters in file names.
+#[cfg(unix)]
+#[test]
+fn check_replaces_control_characters_of_paths_and_templates() {
+    let project = Project::new().file(
+        "a\u{1b}[31m\nb.html",
+        "<p>\u{9b}</p><form method=\"\u{1b}[8mput\"></form><form method=\"a\nb\"></form>\n",
+    );
+    assert_cmd_snapshot!(cli().current_dir(project.path()).args(["check", "."]), @r#"
+    success: false
+    exit_code: 1
+    ----- stdout -----
+
+    ----- stderr -----
+      × Invalid value `?[8mput` for attribute `method`
+       ╭─[a?[31m?b.html:1:24]
+     1 │ <p>¿</p><form method="?[8mput"></form><form method="a
+       ·                       ───┬───
+       ·                          ╰── here
+     2 │ b"></form>
+       ╰────
+      help: Use one of: dialog, get, post
+
+      × Invalid value `a?b` for attribute `method`
+       ╭─[a?[31m?b.html:1:54]
+     1 │ ╭─▶ <p>¿</p><form method="?[8mput"></form><form method="a
+     2 │ ├─▶ b"></form>
+       · ╰──── here
+       ╰────
+      help: Use one of: dialog, get, post
+
+    Found 2 errors.
+    "#);
+    assert_cmd_snapshot!(
+        cli().current_dir(project.path()).args(["check", "--output-format", "concise", "."]),
+        @"
+    success: false
+    exit_code: 1
+    ----- stdout -----
+
+    ----- stderr -----
+    a?[31m?b.html:1:24: invalid-attr-value Invalid value `?[8mput` for attribute `method`
+    a?[31m?b.html:1:54: invalid-attr-value Invalid value `a?b` for attribute `method`
+    Found 2 errors.
+    "
+    );
+}
+
+#[test]
+fn config_error_replaces_control_characters() {
+    let project = Project::new().file(
+        "pyproject.toml",
+        "[tool.djangofmt.lint.endblock-label]\ncustom-blocks = [\"\\u001b[31mstage\"]\n",
+    );
+    assert_cmd_snapshot!(cli().current_dir(project.path()).args(["check", "."]), @"
+    success: false
+    exit_code: 2
+    ----- stdout -----
+
+    ----- stderr -----
+    djangofmt failed
+      Error: `lint.endblock-label.custom-blocks` lists `?[31mstage`, which is not in `custom-blocks`
+    ");
+}
+
 // ── Argument parsing ─────────────────────────────────────────────────
 
 #[test]

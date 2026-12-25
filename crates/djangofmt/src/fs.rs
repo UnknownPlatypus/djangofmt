@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use djangofmt_syntax::display_path;
+
 /// Return the current working directory, cached after the first call.
 ///
 /// On WASM (where `std::env::current_dir` is unsupported) and on the unlikely
@@ -11,14 +13,10 @@ pub fn get_cwd() -> &'static Path {
         .as_path()
 }
 
-/// Convert an absolute path to be relative to the current working directory.
+/// Display an absolute path relative to the current working directory.
 pub fn relativize_path<P: AsRef<Path>>(path: P) -> String {
     let path = path.as_ref();
-    let cwd = get_cwd();
-    if let Ok(stripped) = path.strip_prefix(cwd) {
-        return stripped.display().to_string();
-    }
-    path.display().to_string()
+    display_path(path.strip_prefix(get_cwd()).unwrap_or(path)).into_owned()
 }
 
 /// Convert a path to absolute against `root`, resolving `.` and `..` lexically without

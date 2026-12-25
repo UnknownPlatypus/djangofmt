@@ -10,6 +10,8 @@ use std::cell::Cell;
 use std::panic::Location;
 use std::sync::OnceLock;
 
+use djangofmt_syntax::sanitize_line;
+
 /// The cause of a panic caught by [`catch_unwind`], with the payload rendered to
 /// a string right away so the error stays `Send + Sync` for miette.
 #[derive(Debug)]
@@ -99,7 +101,8 @@ where
         } = LAST_PANIC_INFO.take();
         PanicError {
             location,
-            payload: payload_to_string(payload.as_ref()),
+            // A slicing panic quotes the source text raw.
+            payload: sanitize_line(payload_to_string(payload.as_ref())).into_owned(),
             backtrace,
         }
     });

@@ -1,5 +1,5 @@
 use djangofmt_formatter::{FormatterConfig, format_text};
-use djangofmt_syntax::{ParseError, Profile};
+use djangofmt_syntax::{ParseError, Profile, display_path};
 use rayon::iter::Either::{Left, Right};
 use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
 use std::borrow::Cow;
@@ -196,7 +196,7 @@ pub fn format(args: &FormatCommand) -> Result<ExitStatus> {
 }
 
 /// Format the file at the given [`Path`].
-#[tracing::instrument(level="debug", skip_all, fields(path = %path.display()))]
+#[tracing::instrument(level="debug", skip_all, fields(path = %display_path(path)))]
 fn format_path(
     path: &Path,
     context: &FormatContext,

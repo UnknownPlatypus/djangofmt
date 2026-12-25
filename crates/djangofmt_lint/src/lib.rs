@@ -44,7 +44,9 @@ pub use violation::{Violation, ViolationMetadata};
 use std::borrow::Cow;
 use std::path::Path;
 
-use djangofmt_syntax::{FileIgnores, Parsed, STDIN_SENTINEL, parse};
+use djangofmt_syntax::{
+    FileIgnores, Parsed, STDIN_SENTINEL, display_path, parse, sanitize_line, sanitize_multiline,
+};
 use markup_fmt::{Language, SyntaxError};
 use miette::{Diagnostic, GraphicalReportHandler, NamedSource, Report, SourceSpan};
 use registry::LintSource;
@@ -94,14 +96,20 @@ pub struct FileDiagnostics {
 
 impl FileDiagnostics {
     /// Create a new `FileDiagnostics` from source code and diagnostics.
+    ///
+    /// The template text they quote is sanitized here, once for every renderer.
     #[must_use]
-    pub fn new(
+    pub fn new<'a>(
         name: impl AsRef<str>,
-        source: impl Into<Arc<str>>,
-        diagnostics: Vec<LintDiagnostic>,
+        source: impl Into<Cow<'a, str>>,
+        mut diagnostics: Vec<LintDiagnostic>,
     ) -> Self {
+        for diagnostic in &mut diagnostics {
+            diagnostic.message = sanitize_line(std::mem::take(&mut diagnostic.message));
+            diagnostic.help = diagnostic.help.take().map(sanitize_line);
+        }
         Self {
-            source_code: NamedSource::new(name, source.into()),
+            source_code: NamedSource::new(name, sanitize_multiline(source).into()),
             diagnostics,
         }
     }
@@ -312,7 +320,7 @@ pub fn lint_text(
         Some(Err(FixerError::SyntaxRegression { iteration, .. })) => {
             tracing::error!(
                 "Fix introduced a syntax error in {} at iteration {iteration}, leaving file unchanged",
-                path.unwrap_or_else(|| Path::new(STDIN_SENTINEL)).display()
+                display_path(path.unwrap_or_else(|| Path::new(STDIN_SENTINEL)))
             );
             check_only()?
         }

@@ -1,6 +1,6 @@
 use djangofmt_lint::{DjangoVersion, RuleSelector, endblock_label, unsorted_tailwind_classes};
 use djangofmt_macros::OptionsMetadata;
-use djangofmt_syntax::Profile;
+use djangofmt_syntax::{Profile, display_path};
 use serde::Deserialize;
 use std::{
     collections::BTreeMap,
@@ -309,7 +309,7 @@ pub fn load_options<P: AsRef<Path>>(start_path: P) -> Result<(PyprojectSettings,
     else {
         debug!(
             "No pyproject.toml found starting search from: {}",
-            start_path.as_ref().display()
+            display_path(start_path.as_ref())
         );
         return Ok((
             PyprojectSettings::default(),
@@ -318,13 +318,13 @@ pub fn load_options<P: AsRef<Path>>(start_path: P) -> Result<(PyprojectSettings,
     };
     debug!(
         "Loading options from pyproject.toml at: {}",
-        pyproject_path.display()
+        display_path(&pyproject_path)
     );
 
     let content = fs::read_to_string(&pyproject_path).map_err(|err| {
         Error::Resolve(format!(
             "Failed to read {}: {err}",
-            pyproject_path.display()
+            display_path(&pyproject_path)
         ))
     })?;
     let root = pyproject_path

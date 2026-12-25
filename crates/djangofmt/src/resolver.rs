@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use djangofmt_syntax::{display_path, sanitize_line};
 use globset::{Glob, GlobSet, GlobSetBuilder, escape};
 use ignore::WalkBuilder;
 use tracing::{debug, warn};
@@ -178,7 +179,7 @@ pub fn resolve_files(
         if !path.exists() {
             return Err(Error::Resolve(format!(
                 "Path does not exist: {}",
-                path.display()
+                display_path(path)
             )));
         }
         let path = crate::fs::normalize_path(path);
@@ -197,7 +198,7 @@ pub fn resolve_files(
             paths.retain(|path| {
                 let excluded = exclude.matches_ancestor(path, &config.project_root);
                 if excluded {
-                    debug!("Force-excluded: {}", path.display());
+                    debug!("Force-excluded: {}", display_path(path));
                 }
                 !excluded
             });
@@ -220,7 +221,7 @@ pub fn resolve_files(
             .hidden(false)
             .filter_entry(move |entry| {
                 if exclude.is_match_or_basename(entry.path()) {
-                    debug!("Excluded: {}", entry.path().display());
+                    debug!("Excluded: {}", display_path(entry.path()));
                     return false;
                 }
                 // Directories descend; everything else (symlinks included) is a
@@ -289,12 +290,15 @@ impl ignore::ParallelVisitor for FileVisitor<'_> {
         match entry {
             // `filter_entry` already matched non-directories against the include set.
             Ok(entry) if entry.file_type().is_some_and(|ft| !ft.is_dir()) => {
-                debug!("Discovered: {}", entry.path().display());
+                debug!("Discovered: {}", display_path(entry.path()));
                 self.local_files.push(entry.into_path());
             }
             Ok(_) => {}
             Err(err) => {
-                warn!("Error walking directory: {err}");
+                warn!(
+                    "Error walking directory: {}",
+                    sanitize_line(err.to_string())
+                );
             }
         }
         ignore::WalkState::Continue

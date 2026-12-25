@@ -4,6 +4,7 @@ use clap::Parser;
 
 use djangofmt::args::Args;
 use djangofmt::{ExitStatus, install_report_hook, run};
+use djangofmt_syntax::sanitize_multiline;
 
 // We use jemalloc for performance reasons.
 // This has to be kept in sync with the Cargo.toml file section that declares a dependency on tikv-jemallocator.
@@ -35,7 +36,7 @@ fn main() -> ExitCode {
             {
                 // Unhandled error from djangofmt.
                 eprintln!("djangofmt failed");
-                eprintln!("  Error: {err}");
+                eprintln!("  Error: {}", sanitize_multiline(err.to_string()));
             }
             ExitStatus::Error.into()
         }

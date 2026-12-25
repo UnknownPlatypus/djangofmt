@@ -11,7 +11,8 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use djangofmt_syntax::{
-    FORMAT_IGNORE_DIRECTIVES, FileIgnores, LEGACY_IGNORE_DIRECTIVE, Profile, STDIN_SENTINEL, dtl,
+    FORMAT_IGNORE_DIRECTIVES, FileIgnores, LEGACY_IGNORE_DIRECTIVE, Profile, STDIN_SENTINEL,
+    display_path, dtl,
 };
 use tracing::{debug, warn};
 
@@ -352,7 +353,7 @@ fn format_or_fallback<T, E: Debug>(
                 .map_or_else(String::new, |location| format!(" at {location}"));
             warn!(
                 "{}: the embedded {language} formatter panicked{location} ({}), leaving that snippet unformatted. Please report it at {}/issues",
-                path.unwrap_or_else(|| Path::new(STDIN_SENTINEL)).display(),
+                display_path(path.unwrap_or_else(|| Path::new(STDIN_SENTINEL))),
                 err.payload,
                 env!("CARGO_PKG_REPOSITORY"),
             );

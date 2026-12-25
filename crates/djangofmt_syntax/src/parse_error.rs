@@ -2,6 +2,7 @@ use miette::{Diagnostic, NamedSource, SourceSpan};
 use thiserror::Error;
 
 use crate::diagnostic::{line_column, span};
+use crate::sanitize::{sanitize_line, sanitize_multiline};
 
 /// Build a span that miette can always draw a caret under.
 /// If the parse error is at EOF, place the caret just before.
@@ -96,11 +97,12 @@ impl ParseError {
             ),
         };
         Self {
-            message,
-            src: NamedSource::new(name, source),
+            message: sanitize_line(message).into_owned(),
+            src: NamedSource::new(name, sanitize_multiline(source).into_owned()),
             span,
             // Every parse error offers a way out, unless the kind had something better to say.
-            hint: hint.unwrap_or_else(|| SKIP_FILE_HINT.to_string()),
+            hint: sanitize_multiline(hint.unwrap_or_else(|| SKIP_FILE_HINT.to_string()))
+                .into_owned(),
         }
     }
 

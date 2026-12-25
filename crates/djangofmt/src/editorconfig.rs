@@ -3,6 +3,7 @@ use std::{fs, path::Path};
 use tracing::{debug, warn};
 
 use djangofmt_formatter::line_width::{IndentWidth, LineLength};
+use djangofmt_syntax::display_path;
 
 /// Indent/line settings resolved from an `.editorconfig` for a specific file.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -26,18 +27,21 @@ pub fn load_editorconfig<P: AsRef<Path>>(start_path: P) -> Option<EditorConfig> 
     else {
         debug!(
             "No .editorconfig found starting search from: {}",
-            start_path.as_ref().display()
+            display_path(start_path.as_ref())
         );
         return None;
     };
     let content = match fs::read_to_string(&path) {
         Ok(content) => content,
         Err(err) => {
-            warn!("Failed to read {}: {}", path.display(), err);
+            warn!("Failed to read {}: {}", display_path(&path), err);
             return None;
         }
     };
-    debug!("Loading options from .editorconfig at: {}", path.display());
+    debug!(
+        "Loading options from .editorconfig at: {}",
+        display_path(&path)
+    );
     let dir = path.parent().unwrap_or_else(|| Path::new("."));
     Some(EditorConfig::parse(&content).with_cwd(dir))
 }
