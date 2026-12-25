@@ -17,7 +17,7 @@ pub mod format_stdin;
 pub(crate) struct ResolvedCommand {
     pub pyproject: PyprojectSettings,
     pub files: Vec<PathBuf>,
-    /// Directory of the nearest `pyproject.toml` (or the cwd), anchoring path-relative config.
+    /// Directory of the `pyproject.toml` in use (or the cwd), anchoring path-relative config.
     pub project_root: PathBuf,
 }
 
