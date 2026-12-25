@@ -1,0 +1,22 @@
+---
+source: crates/djangofmt_lint/tests/check/main.rs
+---
+
+  × Multi-line `{# #}` comment
+   ╭─[tests/check/multiline_comment/extends.invalid.html:1:1]
+ 1 │ {# Not fixed: `extends` has to be
+   · ────────────────┬────────────────
+   ·                 ╰── here
+ 2 │    the first tag of the template #}
+   ╰────
+  help: Use single-line `{# #}` comments instead
+
+  × Multi-line `{# #}` comment
+   ╭─[tests/check/multiline_comment/extends.invalid.html:5:1]
+ 4 │ <!-- Real-world (bookwyrm) -->
+ 5 │ {# ----- Variables -----
+   · ────────────┬───────────
+   ·             ╰── here
+ 6 │ reply_parent: the parent status, if the status is a reply
+   ╰────
+  help: Use a `{% comment %}` block instead

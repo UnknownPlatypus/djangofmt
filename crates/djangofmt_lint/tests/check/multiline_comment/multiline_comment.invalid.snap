@@ -1,0 +1,83 @@
+---
+source: crates/djangofmt_lint/tests/check/main.rs
+---
+
+  × Multi-line `{# #}` comment
+   ╭─[tests/check/multiline_comment/multiline_comment.invalid.html:2:1]
+ 1 │ <!-- Delimiters on their own lines -->
+ 2 │ {#
+   · ─┬
+   ·  ╰── here
+ 3 │   The total includes VAT.
+   ╰────
+  help: Use a `{% comment %}` block instead
+
+  × Multi-line `{# #}` comment
+   ╭─[tests/check/multiline_comment/multiline_comment.invalid.html:8:31]
+ 7 │ <!-- The tag in the first comment opens no block -->
+ 8 │ <p>{# {% blocktranslate %} #} {# closed
+   ·                               ────┬────
+   ·                                   ╰── here
+ 9 │ on the next line #}</p>
+   ╰────
+  help: Use a `{% comment %}` block instead
+
+  × Multi-line `{# #}` comment
+    ╭─[tests/check/multiline_comment/multiline_comment.invalid.html:13:5]
+ 12 │ <span
+ 13 │     {# we must use single quotes for the `class` attribute because this file is included as a HTML
+    ·     ───────────────────────────────────────────────┬──────────────────────────────────────────────
+    ·                                                    ╰── here
+ 14 │        attribute that is delimited by double quotes #}
+    ╰────
+  help: Use a `{% comment %}` block instead
+
+  × Multi-line `{# #}` comment
+    ╭─[tests/check/multiline_comment/multiline_comment.invalid.html:20:5]
+ 19 │ <div>
+ 20 │     {# {% include "cart/summary.html" %}
+    ·     ──────────────────┬─────────────────
+    ·                       ╰── here
+ 21 │     #}
+    ╰────
+  help: Use single-line `{# #}` comments instead
+
+  × Multi-line `{# #}` comment
+    ╭─[tests/check/multiline_comment/multiline_comment.invalid.html:25:1]
+ 24 │ <!-- Not fixed: a comment block carries no directive -->
+ 25 │ {# djangofmt: ignore[invalid-attr-value,
+    · ────────────────────┬───────────────────
+    ·                     ╰── here
+ 26 │                      empty-attr-value] #}
+    ╰────
+  help: Use single-line `{# #}` comments instead
+
+  × Multi-line `{# #}` comment
+    ╭─[tests/check/multiline_comment/multiline_comment.invalid.html:30:14]
+ 29 │ {% blocktranslate count counter=items|length %}
+ 30 │     One item {# singular
+    ·              ─────┬─────
+    ·                   ╰── here
+ 31 │     form #}
+    ╰────
+  help: Move it out of the `{% blocktranslate %}` block
+
+  × Multi-line `{# #}` comment
+    ╭─[tests/check/multiline_comment/multiline_comment.invalid.html:33:25]
+ 32 │ {%plural%}
+ 33 │     {{ counter }} items {# plural
+    ·                         ────┬────
+    ·                             ╰── here
+ 34 │     form #}
+    ╰────
+  help: Move it out of the `{% blocktranslate %}` block
+
+  × Multi-line `{# #}` comment
+    ╭─[tests/check/multiline_comment/multiline_comment.invalid.html:38:1]
+ 37 │ <!-- Not fixed: the last brace would join the closing tag -->
+ 38 │ {# The total includes VAT {
+    · ─────────────┬─────────────
+    ·              ╰── here
+ 39 │ {#}
+    ╰────
+  help: Use single-line `{# #}` comments instead
