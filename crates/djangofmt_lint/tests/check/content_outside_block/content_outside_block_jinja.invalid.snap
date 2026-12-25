@@ -1,0 +1,33 @@
+---
+source: crates/djangofmt_lint/tests/check/main.rs
+---
+
+  × Content outside `{% block %}` is never rendered
+   ╭─[tests/check/content_outside_block/content_outside_block_jinja.invalid.jinja:4:1]
+ 3 │ <!-- Variable: Jinja does not even evaluate it -->
+ 4 │ {{ render_menu() }}
+   · ─────────┬─────────
+   ·          ╰── here
+ 5 │ {%- block a -%}{%- endblock -%}
+   ╰────
+  help: Move it into a `{% block %}` or the parent template, or remove it
+
+  × Content outside `{% block %}` is never rendered
+   ╭─[tests/check/content_outside_block/content_outside_block_jinja.invalid.jinja:8:10]
+ 7 │ <!-- A raw body is text -->
+ 8 │ {% raw %}{{ title }}{% endraw %}
+   ·          ─────┬─────
+   ·               ╰── here
+ 9 │ {% block b %}{% endblock %}
+   ╰────
+  help: Move it into a `{% block %}` or the parent template, or remove it
+
+  × Content outside `{% block %}` is never rendered
+    ╭─[tests/check/content_outside_block/content_outside_block_jinja.invalid.jinja:12:2]
+ 11 │ <!-- Real-world: edent/SuperTinyIcons src/sti/templates/index.html -->
+ 12 │ <style>
+    ·  ──┬──
+    ·    ╰── here
+ 13 │ {% block style %}{{ super() }}
+    ╰────
+  help: Move it into a `{% block %}` or the parent template, or remove it

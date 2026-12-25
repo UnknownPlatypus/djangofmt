@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+<!-- Everything up to the next block is one diagnostic, whatever sits in between -->
+<h1>Welcome back</h1>
+{% load i18n %}
+{# note #}
+<p>You have new messages.</p>
+{{ messages }}
+{% block a %}{% endblock %}
+
+<!-- Text is underlined up to the end of its first line -->
+Read the documentation
+before you start.
+{% block b %}{% endblock %}
+
+<!-- In a tag that is itself outside every block, before and after a nested block -->
+{% if user %}
+    <p>Hello</p>
+    {% block c %}{% endblock %}
+    {% for item in items %}{{ item }}{% endfor %}
+{% endif %}
+{% block d %}{% endblock %}
+
+<!-- A blocktranslate is not a block -->
+{% blocktranslate trimmed %}Hello{% endblocktranslate %}
+{% block e %}{% endblock %}
+
+<!-- A verbatim body is text -->
+{% verbatim %}{{ title }}{% endverbatim %}
+{% block f %}{% endblock %}
+
+<!-- Between and after a project's own block tags -->
+{% capture title %}Text{% endcapture %}
+<p>Lost</p>
+{% capture subtitle %}Text{% endcapture %}
+{% block g %}{% endblock %}
+
+<!-- A self-closing tag captures nothing, up to the end tag of another -->
+{% component "icon" / %}
+<p>Lost</p>
+{% component "card" %}Text{% endcomponent %}
+{% block self-closing %}{% endblock %}
+
+<!-- Real-world: SamuelJennings/cotton-bs5 example/templates/utilities/hstack.html -->
+<c-page title="Horizontal Stack (hstack)">
+    <c-page.section title="Basic Usage"></c-page.section>
+</c-page>
+{% block h %}{% endblock %}
+
+<!-- Real-world: rafalp/Misago templates/misago/thread_list/mark_as_read_page.html -->
+{% block page-class %}page-threads{% endblock %}">
+{% block i %}{% endblock %}
+
+<!-- Real-world: getsentry/sentry templates/sentry/emails/slack-migration.html, the wrapper is dropped but not the block -->
+<div class="container">
+    <div class="footer">
+        {% block footer %}
+            <a href="{% absolute_uri %}">Home</a>
+        {% endblock footer %}
+    </div>
+</div>
+
+<!-- The block in the wrapper above ends the run -->
+<p>Lost</p>

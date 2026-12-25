@@ -20,6 +20,8 @@ exclude_re = [
   "has_spaced_pipe -> bool with true",
   "replace match guard .* with true in jinja_tag_name",
   "replace match guard .* with false in tag_name",
+  "replace are_inert -> bool with false",
+  "(delete match arm .*|match guard .* with false) in are_inert",
   # Equivalent: the target search skips the comment itself, and an empty range guards nothing.
   "replace \\+ with \\* in siblings_after",
   "replace < with <= in (siblings_after|guarded_ranges)",
