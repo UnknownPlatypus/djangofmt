@@ -36,7 +36,9 @@ fn main() -> ExitCode {
             {
                 // Unhandled error from djangofmt.
                 eprintln!("djangofmt failed");
-                eprintln!("  Error: {}", sanitize_multiline(err.to_string()));
+                // Indented, so that a line break in a config value cannot pass for a report line.
+                let message = sanitize_multiline(err.to_string()).replace('\n', "\n  ");
+                eprintln!("  Error: {message}");
             }
             ExitStatus::Error.into()
         }

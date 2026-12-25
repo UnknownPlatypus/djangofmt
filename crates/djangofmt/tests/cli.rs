@@ -1060,7 +1060,7 @@ fn check_replaces_control_characters_of_paths_and_templates() {
 fn config_error_replaces_control_characters() {
     let project = Project::new().file(
         "pyproject.toml",
-        "[tool.djangofmt.lint.endblock-label]\ncustom-blocks = [\"\\u001b[31mstage\"]\n",
+        "[tool.djangofmt.lint.endblock-label]\ncustom-blocks = [\"\\u001b[31mstage\\nAll checks passed!\"]\n",
     );
     assert_cmd_snapshot!(cli().current_dir(project.path()).args(["check", "."]), @"
     success: false
@@ -1069,7 +1069,8 @@ fn config_error_replaces_control_characters() {
 
     ----- stderr -----
     djangofmt failed
-      Error: `lint.endblock-label.custom-blocks` lists `?[31mstage`, which is not in `custom-blocks`
+      Error: `lint.endblock-label.custom-blocks` lists `?[31mstage
+      All checks passed!`, which is not in `custom-blocks`
     ");
 }
 
