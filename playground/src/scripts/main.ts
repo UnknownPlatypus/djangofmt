@@ -32,7 +32,8 @@ const ansiConverter = new AnsiToHtml({ escapeXML: true });
 
 function lintCode(source: string, mode: string): { text: string; errorCount: number } {
   try {
-    const result = lint(source, mode);
+    // `ansiConverter` hangs on a malformed escape sequence, so it must only see the renderer's own.
+    const result = lint(source.replaceAll("\x1b", ""), mode);
     const text = result.output ? ansiConverter.toHtml(result.output) : "✓ No lint issues found.";
     return { text, errorCount: result.error_count };
   } catch (e) {
