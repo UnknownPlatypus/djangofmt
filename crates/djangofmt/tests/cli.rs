@@ -371,6 +371,36 @@ fn format_stdin_force_exclude_parrots_input() {
 }
 
 #[test]
+fn format_cli_exclude_is_relative_to_the_cwd() {
+    let unformatted = "<div   class=\"a\"></div>\n";
+    // The brackets check that the cwd is matched literally, not as a glob.
+    let project = Project::new()
+        .file(
+            "pyproject.toml",
+            "[tool.djangofmt]\nextend-exclude = [\"*/templates/generated\"]\n",
+        )
+        .file("app[1]/templates/a.html", unformatted)
+        .file("app[1]/templates/generated/g.html", unformatted)
+        .file("app[1]/templates/legacy/l.html", unformatted)
+        .file("app[1]/templates/vendor/v.html", unformatted);
+    let vendor = ["templates", "vendor"].join(std::path::MAIN_SEPARATOR_STR);
+    let legacy = ["templates", "legacy"].join(std::path::MAIN_SEPARATOR_STR);
+    assert_cmd_snapshot_tmpdir!(
+        cli()
+            .current_dir(project.join("app[1]"))
+            .args(["--check", "--exclude", &vendor, "--extend-exclude", &legacy, "."]),
+        @"
+    success: false
+    exit_code: 1
+    ----- stdout -----
+
+    ----- stderr -----
+    Would reformat: [TMP]/a.html
+    1 file would be reformatted !
+    ");
+}
+
+#[test]
 fn format_stdin_extra_file_warns_but_uses_stdin() {
     // When --stdin-filename is set, any other file path is ignored with a warning.
     assert_cmd_snapshot!(
