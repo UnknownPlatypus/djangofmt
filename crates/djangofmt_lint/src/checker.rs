@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use markup_fmt::Language;
 use markup_fmt::ast::{
     Attribute, Element, JinjaBlock, JinjaInterpolation, JinjaTag, JinjaTagOrChildren,
@@ -25,6 +27,8 @@ pub struct Checker<'a> {
     block_names: SmallVec<[&'a str; 8]>,
     /// Inside a Jinja `{% raw %}` body, where template tags are literal text.
     in_raw: bool,
+    /// See [`Self::partial_names`].
+    partial_names: Option<BTreeSet<&'a str>>,
 }
 
 impl<'a> Checker<'a> {
@@ -34,6 +38,7 @@ impl<'a> Checker<'a> {
             context,
             block_names: SmallVec::new_const(),
             in_raw: false,
+            partial_names: None,
         }
     }
 
@@ -60,6 +65,13 @@ impl<'a> Checker<'a> {
     #[must_use]
     pub fn block_names(&self) -> &[&'a str] {
         &self.block_names
+    }
+
+    /// Names of the partials the source defines, collected on the first call.
+    pub fn partial_names(&mut self) -> &BTreeSet<&'a str> {
+        self.partial_names.get_or_insert_with(|| {
+            rules::style::same_file_partial_include::partial_names(self.context.source())
+        })
     }
 
     /// Compute the byte offset of a string slice within the source.
