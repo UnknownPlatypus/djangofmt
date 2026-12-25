@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
-use djangofmt_syntax::dtl::bits;
-use markup_fmt::ast::JinjaTag;
+use djangofmt_syntax::dtl::{bits, is_space};
+use markup_fmt::ast::{JinjaBlock, JinjaTagOrChildren};
 
 use crate::Checker;
 use crate::fix::{Edit, Fix, FixAvailability};
@@ -28,6 +28,14 @@ use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 /// {% blocktranslate trimmed %}This string will have {{ value }} inside.{% endblocktranslate %}
 /// ```
 ///
+/// ## Fix safety
+/// The fix is safe when the block is a single line with no leading or trailing whitespace and no
+/// `{% plural %}` part, as `trimmed` then changes nothing.
+///
+/// Otherwise it is unsafe: `trimmed` strips the text and joins its lines, which changes the
+/// rendered whitespace and the translation string (`msgid`). Existing translations stop matching
+/// until the message catalogs are regenerated and updated.
+///
 /// ## References
 /// - [Django documentation: `blocktranslate`](https://docs.djangoproject.com/en/stable/topics/i18n/translation/#std-templatetag-blocktranslate)
 #[derive(Debug, PartialEq, Eq, ViolationMetadata)]
@@ -53,19 +61,37 @@ impl Violation for UntrimmedBlocktranslate {
     }
 }
 
-/// The caller guarantees a `{% blocktranslate %}` or `{% blocktrans %}` opener and passes its
-/// `name`, a slice of the opener.
-pub fn check(checker: &Checker<'_>, open_tag: &JinjaTag<'_>, name: &str) {
-    if bits(open_tag.content).contains(&"trimmed") {
+/// The caller guarantees a `{% blocktranslate %}` or `{% blocktrans %}` block,
+/// and passes its opener's `name`, a slice of the opener.
+pub fn check<T>(checker: &Checker<'_>, block: &JinjaBlock<'_, T>, name: &str) {
+    let (Some(JinjaTagOrChildren::Tag(opener)), Some(JinjaTagOrChildren::Tag(closer))) =
+        (block.body.first(), block.body.last())
+    else {
+        return;
+    };
+    if bits(opener.content).contains(&"trimmed") {
         return;
     }
+    let body = checker
+        .context()
+        .source()
+        .get(checker.source_end(opener.content)..checker.source_offset(closer.content))
+        .and_then(|between| between.strip_prefix("%}")?.strip_suffix("{%"));
+    // `trimmed` strips each part and joins its lines,
+    // so any other body gets a new msgid and loses its translations.
+    // Django loads templates with universal newlines, which turns a lone `\r` into `\n`.
+    let unchanged = body.is_some_and(|body| {
+        body == body.trim_matches(is_space) && !body.contains(['\n', '\r']) && !body.contains("{%")
+    });
+    let edit = Edit::insertion(" trimmed", checker.source_end(name));
     checker
         .report_diagnostic(
             &UntrimmedBlocktranslate,
-            checker.source_span(open_tag.content),
+            checker.source_span(opener.content),
         )
-        .set_fix(Fix::safe_edit(Edit::insertion(
-            " trimmed",
-            checker.source_end(name),
-        )));
+        .set_fix(if unchanged {
+            Fix::safe_edit(edit)
+        } else {
+            Fix::unsafe_edit(edit)
+        });
 }

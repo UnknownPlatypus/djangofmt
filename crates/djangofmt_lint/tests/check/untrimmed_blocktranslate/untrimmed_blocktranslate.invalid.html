@@ -73,3 +73,19 @@ That will cost $ {{ amount }} per {{ years }} years.
     Nested indentation problem.
   {% endblocktranslate %}</p>
 </div>
+
+<!-- One line, padded: `trimmed` strips the padding -->
+{% blocktranslate %} Padded {% endblocktranslate %}
+
+<!-- One line with a plural part: each part is stripped -->
+{% blocktranslate count n=items|length %}One item {% plural %} {{ n }} items{% endblocktranslate %}
+
+<!-- Two lines, not padded: `trimmed` joins them -->
+{% blocktranslate %}Hello
+  world{% endblocktranslate %}
+
+<!-- Lone CR: Django reads it as a newline -->
+{% blocktranslate %}Helloworld{% endblocktranslate %}
+
+<!-- U+001F at the edge: Python strips it as whitespace -->
+{% blocktranslate %}Hello{% endblocktranslate %}
