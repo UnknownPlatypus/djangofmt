@@ -59,18 +59,19 @@ jobs:
           maturin-version: v1.16.0
           command: sdist
           args: --out dist
+      - name: "Upload sdist"
+        # Before the test, which runs an unpinned maturin from PyPI that could alter `dist`.
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: wheels-sdist
+          compression-level: 0
+          path: dist
       - name: "Test sdist"
         run: |
           # We can't use `--find-links` here, since we need maturin, which means no `--no-index`, and without that option
           # we run the risk that pip pull djangofmt from PyPI instead.
           pip install dist/${{ env.PACKAGE_NAME }}-*.tar.gz --force-reinstall
           ${{ env.PACKAGE_NAME }} --help
-      - name: "Upload sdist"
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: wheels-sdist
-          compression-level: 0
-          path: dist
 
   linux:
     runs-on: ubuntu-24.04
