@@ -1,8 +1,12 @@
+use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use globset::{Glob, GlobSet, GlobSetBuilder, escape};
 use ignore::WalkBuilder;
+use rustc_hash::{FxHashMap, FxHashSet};
 use tracing::{debug, warn};
 
 use crate::args::FileSelectionArgs;
@@ -163,28 +167,40 @@ pub fn is_force_excluded(filename: &Path, config: &ResolvedDiscoveryConfig) -> R
     Ok(exclude.matches_ancestor(&path, &config.project_root))
 }
 
-/// Resolve a list of CLI paths (files and/or directories) into a flat,
-/// deduplicated, sorted list of files to process.
+/// Resolve a list of CLI paths (files and/or directories) into a flat, sorted list of files
+/// to process, with a single path per real file.
 pub fn resolve_files(
     paths: &[PathBuf],
     config: &ResolvedDiscoveryConfig,
 ) -> Result<Vec<PathBuf>, Error> {
     let mut files: Vec<PathBuf> = Vec::with_capacity(paths.len());
     let mut dirs: Vec<PathBuf> = vec![];
+    let mut walked: Vec<PathBuf> = vec![];
+    let mut links: Vec<PathBuf> = vec![];
+    // Whether several paths may lead to one file.
+    let mut may_alias = false;
+    #[cfg(unix)]
+    let mut inodes = FxHashSet::default();
 
     // Paths are normalized lexically (absolute, `.`/`..` resolved, symlinks untouched)
     // so they line up with the patterns anchored at the project root.
     for path in paths {
-        if !path.exists() {
+        let Ok(metadata) = fs::metadata(path) else {
             return Err(Error::Resolve(format!(
                 "Path does not exist: {}",
                 path.display()
             )));
-        }
+        };
         let path = crate::fs::normalize_path(path);
-        if path.is_file() {
+        if metadata.is_file() {
+            #[cfg(unix)]
+            let aliased = !inodes.insert((metadata.dev(), metadata.ino()));
+            // Stable std has no file id here, so a symlinked parent directory goes unnoticed.
+            #[cfg(not(unix))]
+            let aliased = path.is_symlink();
+            may_alias |= aliased;
             files.push(path);
-        } else if path.is_dir() {
+        } else if metadata.is_dir() {
             dirs.push(path);
         }
     }
@@ -231,7 +247,15 @@ pub fn resolve_files(
         let state = WalkFilesState::new();
         let mut visitor_builder = FileVisitorBuilder::new(&state);
         builder.build_parallel().visit(&mut visitor_builder);
-        files.extend(state.finish());
+        (walked, links) = state.finish();
+        may_alias |= !links.is_empty() || paths.len() > 1;
+    }
+
+    if may_alias {
+        links.append(&mut files);
+        files = drop_aliases(walked, links, &dirs);
+    } else {
+        files.append(&mut walked);
     }
 
     // Byte order: `PathBuf::cmp` compares component-wise, a measurable cost before rayon starts.
@@ -243,20 +267,77 @@ pub fn resolve_files(
     Ok(files)
 }
 
+/// Keep one path per real file, as two workers rewriting the same file can lose its content.
+///
+/// `links` are the paths to resolve one by one: the walked symlinks and the explicit files.
+fn drop_aliases(walked: Vec<PathBuf>, links: Vec<PathBuf>, dirs: &[PathBuf]) -> Vec<PathBuf> {
+    // The walk follows no directory symlink, so only its roots can hide one.
+    let symlinked_roots: FxHashMap<&Path, PathBuf> = dirs
+        .iter()
+        .filter_map(|dir| Some((dir.as_path(), fs::canonicalize(dir).ok()?)))
+        .filter(|(dir, real)| dir != real)
+        .collect();
+    let walked_real_path = |file: &Path| {
+        file.ancestors().find_map(|dir| {
+            let real = symlinked_roots.get(dir)?;
+            Some(real.join(file.strip_prefix(dir).ok()?))
+        })
+    };
+
+    let mut files: Vec<PathBuf> = vec![];
+    // `(real path, is a link, path)`, to sort the file's own name before the links to it.
+    let mut aliases: Vec<(PathBuf, bool, PathBuf)> = vec![];
+    for file in walked {
+        match walked_real_path(&file) {
+            Some(real) => aliases.push((real, false, file)),
+            None => files.push(file),
+        }
+    }
+    for link in links {
+        match link_target(&link) {
+            Some(real) if real == link => files.push(link),
+            Some(real) => aliases.push((real, link.is_symlink(), link)),
+            None => debug!("Not a link to a regular file: {}", link.display()),
+        }
+    }
+
+    aliases.sort_unstable();
+    aliases.dedup_by(|(a, ..), (b, ..)| a == b);
+    let real_files: FxHashSet<&Path> = files.iter().map(PathBuf::as_path).collect();
+    aliases.retain(|(real, ..)| !real_files.contains(real.as_path()));
+    files.extend(aliases.into_iter().map(|(.., path)| path));
+    files
+}
+
+/// The real path of `link`, or `None` when it leads to anything but a regular file.
+fn link_target(link: &Path) -> Option<PathBuf> {
+    if fs::metadata(link).is_ok_and(|metadata| !metadata.is_file()) {
+        return None;
+    }
+    // A broken link stands for itself, so that reading it reports the error.
+    Some(fs::canonicalize(link).unwrap_or_else(|_| link.to_path_buf()))
+}
+
 /// Shared state across all parallel walk visitors.
 struct WalkFilesState {
     files: Mutex<Vec<PathBuf>>,
+    links: Mutex<Vec<PathBuf>>,
 }
 
 impl WalkFilesState {
     const fn new() -> Self {
         Self {
             files: Mutex::new(vec![]),
+            links: Mutex::new(vec![]),
         }
     }
 
-    fn finish(self) -> Vec<PathBuf> {
-        self.files.into_inner().expect("walk visitor panicked")
+    /// The walked files, and the walked symlinks.
+    fn finish(self) -> (Vec<PathBuf>, Vec<PathBuf>) {
+        (
+            self.files.into_inner().expect("walk visitor panicked"),
+            self.links.into_inner().expect("walk visitor panicked"),
+        )
     }
 }
 
@@ -287,6 +368,11 @@ struct FileVisitor<'s> {
 impl ignore::ParallelVisitor for FileVisitor<'_> {
     fn visit(&mut self, entry: Result<ignore::DirEntry, ignore::Error>) -> ignore::WalkState {
         match entry {
+            Ok(entry) if entry.file_type().is_some_and(|ft| ft.is_symlink()) => {
+                debug!("Discovered link: {}", entry.path().display());
+                let mut links = self.global.links.lock().expect("walk visitor panicked");
+                links.push(entry.into_path());
+            }
             // `filter_entry` already matched non-directories against the include set.
             Ok(entry) if entry.file_type().is_some_and(|ft| !ft.is_dir()) => {
                 debug!("Discovered: {}", entry.path().display());
@@ -315,11 +401,11 @@ impl Drop for FileVisitor<'_> {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-
+    use rstest::rstest;
     use tempfile::tempdir;
 
     use super::*;
+    use crate::test_support::Project;
 
     fn default_cli() -> FileSelectionArgs {
         FileSelectionArgs::default()
@@ -853,23 +939,62 @@ mod tests {
     }
 
     /// Symlinked directories are not followed, while symlinked files are
-    /// discovered under their own (lexical) path.
+    /// discovered under their own (lexical) path, once per real file.
     #[cfg(unix)]
-    #[test]
-    fn resolve_files_symlinks() {
-        let dir = tempdir().unwrap();
-        create_file(dir.path(), "real_dir/template.html");
-        std::os::unix::fs::symlink(dir.path().join("real_dir"), dir.path().join("link_dir"))
-            .unwrap();
-        std::os::unix::fs::symlink(
-            dir.path().join("real_dir/template.html"),
-            dir.path().join("link.html"),
-        )
-        .unwrap();
+    #[rstest]
+    #[case::link_out_of_the_walk(
+        &[("z.html", "outside/a.html")],
+        &["tree"],
+        &["tree/b.html", "tree/z.html"],
+    )]
+    #[case::several_links_to_one_file(
+        &[("y.html", "outside/a.html"), ("z.html", "outside/a.html")],
+        &["tree"],
+        &["tree/b.html", "tree/y.html"],
+    )]
+    #[case::link_to_a_walked_file(&[("a.html", "tree/b.html")], &["tree"], &["tree/b.html"])]
+    #[case::links_to_a_directory_and_a_device(
+        &[("dir", "outside"), ("dir.html", "outside"), ("zero.html", "/dev/zero")],
+        &["tree"],
+        &["tree/b.html"],
+    )]
+    #[case::broken_link(&[("a.html", "missing")], &["tree"], &["tree/a.html", "tree/b.html"])]
+    #[case::root_behind_a_link(&[("a.html", "tree/b.html")], &["tree_link"], &["tree_link/b.html"])]
+    #[case::one_root_by_two_paths(&[], &["tree", "tree_link"], &["tree/b.html"])]
+    #[case::explicit_link_and_its_target(
+        &[("a.html", "tree/b.html")],
+        &["tree_link/a.html", "tree_link/b.html"],
+        &["tree_link/b.html"],
+    )]
+    #[case::explicit_file_behind_a_linked_directory(
+        &[],
+        &["tree_link/b.html", "tree/b.html"],
+        &["tree/b.html"],
+    )]
+    #[case::explicit_file_behind_a_linked_directory_and_a_walk(
+        &[],
+        &["tree", "tree_link/b.html"],
+        &["tree/b.html"],
+    )]
+    fn resolve_files_symlinks(
+        #[case] links: &[(&str, &str)],
+        #[case] args: &[&str],
+        #[case] expected: &[&str],
+    ) {
+        use std::os::unix::fs::symlink;
 
-        let config = ResolvedDiscoveryConfig::new(&default_cli(), &default_pyproject(), dir.path());
-        let files = resolve_files(&[dir.path().to_path_buf()], &config).unwrap();
+        let project = Project::new()
+            .file("outside/a.html", "")
+            .file("tree/b.html", "");
+        symlink("tree", project.join("tree_link")).unwrap();
+        for (link, target) in links {
+            symlink(project.join(target), project.join("tree").join(link)).unwrap();
+        }
 
-        assert_eq!(file_names(&files), ["link.html", "template.html"]);
+        let config =
+            ResolvedDiscoveryConfig::new(&default_cli(), &default_pyproject(), project.path());
+        let args: Vec<PathBuf> = args.iter().map(|arg| project.join(arg)).collect();
+        let expected: Vec<PathBuf> = expected.iter().map(|path| project.join(path)).collect();
+        assert_eq!(resolve_files(&args, &config).unwrap(), expected);
     }
 }

@@ -191,6 +191,8 @@ indent_size = 4
 max_line_length = 120
 ```
 
+On Unix, either file is skipped with a warning when it is above the current working directory and belongs to neither root nor the owner of that directory.
+
 Command-line arguments always take precedence over `pyproject.toml` settings, which take precedence over `.editorconfig` settings.
 
 See [Controlling the formatting](https://unknownplatypus.github.io/djangofmt/docs/formatting/) for the behaviour of each option and how to opt into per-node overrides.

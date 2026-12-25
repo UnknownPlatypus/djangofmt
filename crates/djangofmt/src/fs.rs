@@ -59,15 +59,46 @@ pub fn normalize_glob(escaped_root: &str, pattern: &str) -> String {
 }
 
 /// Finds the nearest `file_name` by traversing directories upward from `start_path`.
+///
+/// On Unix, a file above `start_path` that belongs to another user is skipped with a warning.
 pub fn find_nearest_ancestor_file<P: AsRef<Path>>(
     start_path: P,
     file_name: &str,
 ) -> Option<PathBuf> {
-    start_path
-        .as_ref()
-        .ancestors()
-        .map(|directory| directory.join(file_name))
-        .find(|candidate| candidate.is_file())
+    let start_path = start_path.as_ref();
+    start_path.ancestors().find_map(|directory| {
+        let candidate = directory.join(file_name);
+        if !candidate.is_file() {
+            return None;
+        }
+        #[cfg(unix)]
+        if directory != start_path && !has_trusted_owner(&candidate, start_path) {
+            tracing::warn!(
+                "Ignoring {}: its owner is neither root nor the owner of {}",
+                candidate.display(),
+                start_path.display()
+            );
+            return None;
+        }
+        Some(candidate)
+    })
+}
+
+/// Whether `file` belongs to root or to the owner of `start_path`.
+///
+/// Not to the user running the process: in a container that is often root, on a mounted checkout.
+#[cfg(unix)]
+fn has_trusted_owner(file: &Path, start_path: &Path) -> bool {
+    use std::fs::{Metadata, metadata, symlink_metadata};
+    use std::os::unix::fs::MetadataExt;
+
+    let owner = |metadata: std::io::Result<Metadata>| metadata.ok().map(|metadata| metadata.uid());
+    let start_owner = owner(metadata(start_path));
+    // The owner of a symlink chooses the file it leads to, so check both.
+    [symlink_metadata(file), metadata(file)]
+        .map(owner)
+        .iter()
+        .all(|file_owner| *file_owner == Some(0) || *file_owner == start_owner)
 }
 
 #[cfg(test)]
@@ -86,16 +117,29 @@ mod tests {
 
     #[test]
     fn finds_file_in_start_dir() {
-        let project = Project::new().file("marker.toml", "");
+        // Directly in the temp dir, which often belongs to root and not to the owner of the file.
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let file_name = file.path().file_name().unwrap().to_str().unwrap();
         assert_eq!(
-            find_nearest_ancestor_file(project.path(), "marker.toml"),
-            Some(project.join("marker.toml"))
+            find_nearest_ancestor_file(file.path().parent().unwrap(), file_name),
+            Some(file.path().to_path_buf())
         );
     }
 
     #[test]
     fn finds_file_in_ancestor_dir() {
         let project = Project::new().file("marker.toml", "").dir("child");
+        assert_eq!(
+            find_nearest_ancestor_file(project.join("child"), "marker.toml"),
+            Some(project.join("marker.toml"))
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn finds_file_of_root_in_ancestor_dir() {
+        let project = Project::new().dir("child");
+        std::os::unix::fs::symlink("/etc/passwd", project.join("marker.toml")).unwrap();
         assert_eq!(
             find_nearest_ancestor_file(project.join("child"), "marker.toml"),
             Some(project.join("marker.toml"))

@@ -421,6 +421,18 @@ mod tests {
         assert_eq!(result, PyprojectSettings::default());
     }
 
+    /// The start directory is a link to `/`, so root owns it and not the owner of the file.
+    #[cfg(unix)]
+    #[test]
+    fn load_options_skips_a_pyproject_toml_of_another_user() {
+        let project = Project::new().file("pyproject.toml", "[tool.djangofmt]\nindent-width = 2\n");
+        std::os::unix::fs::symlink("/", project.join("child")).unwrap();
+        // Only allowed, and only needed, when the tests run as root.
+        let _ = std::os::unix::fs::chown(project.join("pyproject.toml"), Some(1), None);
+        let (result, _) = load_options(project.join("child")).unwrap();
+        assert_eq!(result, PyprojectSettings::default());
+    }
+
     #[test]
     fn load_options_errors_on_unreadable_pyproject_toml() {
         let project = Project::new();
