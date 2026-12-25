@@ -155,9 +155,6 @@ postprocessors = [
   { pattern = "<REPO>", replace = "https://github.com/UnknownPlatypus/djangofmt" },  # replace repository URL
   # Escape `[bot]` suffixes in bot mentions so mkdocs --strict doesn't parse them as broken reference-style links.
   { pattern = '(renovate|pre-commit-ci)\[bot\]', replace = '$1\[bot\]' },
-  # The docs site renders raw HTML and `attr_list` braces, so a commit title could run a script there.
-  # Code spans stay as is, unless doubled or escaped backticks make them ambiguous.
-  { pattern = "[<{]", replace_command = '''perl -pe 'next unless /^- /; $code = /``|\\`/ ? "(?!)" : "`[^`]*`"; s/($code)|</$1 || "&lt;"/ge; s/($code)|\{/$1 || "&#123;"/ge' ''' },
 ]
 
 [tool.git-cliff.git]

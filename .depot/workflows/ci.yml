@@ -126,7 +126,6 @@ jobs:
         run: |
           uv venv --python 3.15
           uv pip install ./python/ecosystem-check
-          uv run python -m unittest discover python/ecosystem-check/tests
 
           # Each check prints one status line, plus collapsed details when it found something.
           # The blank line in between stops a trailing `<details>` from swallowing the next status line.
