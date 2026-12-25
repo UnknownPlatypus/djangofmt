@@ -8,6 +8,27 @@ if TYPE_CHECKING:
     from ecosystem_check.projects import CliOptions, ClonedRepository, Project
 
 
+def _fence_for(text: str) -> str:
+    fence = "```"
+    while fence in text:
+        fence += "`"
+    return fence
+
+
+def code_block(text: str, info: str = "") -> str:
+    """Fence third-party text so that it cannot close the block."""
+    fence = _fence_for(text)
+    return f"{fence}{info}\n{text}\n{fence}"
+
+
+def code_span(text: str) -> str:
+    """Inline third-party text so that it cannot close the span."""
+    # A blank line would end the paragraph, and the span with it.
+    text = " ".join(text.split())
+    fence = _fence_for(text)
+    return f"{fence} {text} {fence}"
+
+
 def format_patchset(
     patch_set: PatchSet, repo: ClonedRepository, commit_msgs: list[str] | None = None
 ) -> str:
@@ -31,20 +52,20 @@ def format_patchset(
             hunk_lines = str(hunk).splitlines()
 
             # Add a link before the hunk
-            title = f"<a href='{hunk_link}'>{file_patch.path}~L{hunk.source_start}</a>"
+            path = code_span(f"{file_patch.path}~L{hunk.source_start}")
+            title = f"<a href='{hunk_link}'>{path}</a>"
             if commit_msg:
-                title += f" <span style='white-space: nowrap;'>(`{commit_msg}`)</span>"
+                title += f" <span style='white-space: nowrap;'>({code_span(commit_msg)})</span>"
             lines.append(title)
 
             # Wrap the contents of the hunk in a diff code block
-            lines.append("```diff")
             min_offset = min(
                 len(line[1:]) - len(line[1:].lstrip(" "))
                 for line in hunk_lines[1:]
                 if line.strip()
             )
-            lines.extend(line[:1] + line[min_offset + 1 :] for line in hunk_lines[1:])
-            lines.append("```")
+            dedented = [line[:1] + line[min_offset + 1 :] for line in hunk_lines[1:]]
+            lines.append(code_block("\n".join(dedented), "diff"))
 
     return "\n".join(lines)
 

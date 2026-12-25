@@ -15,7 +15,7 @@ from subprocess import DEVNULL, PIPE, run
 from typing import TYPE_CHECKING
 
 from ecosystem_check.log import logger
-from ecosystem_check.markdown import markdown_project_section
+from ecosystem_check.markdown import code_block, markdown_project_section
 from ecosystem_check.projects import Command, Formatter, Profile
 from ecosystem_check.types import (
     Comparison,
@@ -105,7 +105,7 @@ def markdown_format_result(result: Result, title: str) -> str:
         lines.extend(
             markdown_project_section(
                 title="error",
-                content=f"```\n{str(error).strip()}\n```",
+                content=code_block(str(error).strip()),
                 options=project.cli_options,
                 project=project,
             )
