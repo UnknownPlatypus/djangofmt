@@ -1,8 +1,8 @@
-//! Attribute value constraints from the HTML specification.
+//! Attribute constraints from the HTML and ARIA specifications.
 
 mod generated;
 
-use generated::{ATTRS, HTML_GLOBAL_ATTR_TAGS};
+use generated::{ARIA_ATTRS, ARIA_TAGS, ATTRS, HTML_GLOBAL_ATTR_TAGS};
 pub use generated::{FORM_METHOD, TH_SCOPE};
 
 /// One attribute's keywords, per element and on every element taking the HTML global attributes.
@@ -67,6 +67,67 @@ const EMPTY: u8 = u8::MAX;
 /// ASCII case only changes bit 5 of a letter, which the mask drops.
 const fn slot(name: &[u8]) -> usize {
     ((name[0] ^ name[2]) as usize) & (SLOTS - 1)
+}
+
+/// `role` or one `aria-*` attribute, which every element in `ARIA_TAGS` takes.
+pub struct AriaAttr {
+    name: &'static str,
+    /// Empty when the value is free-form.
+    pub keywords: &'static [&'static str],
+    /// Whether the value is a space-separated list of keywords.
+    list: bool,
+}
+
+/// Whether ARIA defines what `attr` means: it is `role` or takes the prefix reserved for ARIA.
+#[inline]
+#[must_use]
+pub fn is_aria(attr: &str) -> bool {
+    // Two bytes reject nearly every other attribute.
+    match attr.as_bytes() {
+        [_, b'o' | b'O', _, _] => attr.eq_ignore_ascii_case("role"),
+        [_, b'r' | b'R', _, _, b'-', ..] => attr.as_bytes()[..5].eq_ignore_ascii_case(b"aria-"),
+        _ => false,
+    }
+}
+
+/// The ARIA definition of `attr`, matched ASCII case-insensitively.
+#[must_use]
+pub fn aria_attr(attr: &str) -> Option<&'static AriaAttr> {
+    // The table is sorted and lowercase, like nearly every attribute in a template.
+    let any_case = |_| {
+        ARIA_ATTRS
+            .iter()
+            .find(|aria| aria.name.eq_ignore_ascii_case(attr))
+    };
+    ARIA_ATTRS
+        .binary_search_by_key(&attr, |aria| aria.name)
+        .map_or_else(any_case, |index| ARIA_ATTRS.get(index))
+}
+
+/// Whether ARIA applies to `tag`: a custom element or component gives its attributes their meaning.
+#[must_use]
+pub fn takes_aria(tag: &str) -> bool {
+    is_keyword(ARIA_TAGS, tag)
+}
+
+impl AriaAttr {
+    /// The words of `value` which are not keywords.
+    /// A free-form attribute and an empty value, which stands for the default, have none.
+    pub fn invalid_keywords<'v>(&self, value: &'v str) -> impl Iterator<Item = &'v str> {
+        // Most values are a single keyword, which needs no splitting.
+        let words = if self.keywords.is_empty() || self.is_keyword(value) {
+            ""
+        } else {
+            value
+        };
+        words
+            .split(|c: char| self.list && c.is_ascii_whitespace())
+            .filter(|word| !word.is_empty() && !self.is_keyword(word))
+    }
+
+    fn is_keyword(&self, word: &str) -> bool {
+        self.keywords.binary_search(&word).is_ok() || is_keyword(self.keywords, word)
+    }
 }
 
 /// Whether `value` is one of `keywords`, which HTML matches ASCII case-insensitively.
