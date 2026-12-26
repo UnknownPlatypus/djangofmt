@@ -150,7 +150,7 @@ pub enum FixerError {
 /// 3. Bail with [`FixerError::InitialParse`] if `source` never parsed,
 ///    or [`FixerError::SyntaxRegression`] if a fix broke source that previously parsed.
 /// 4. On convergence-failure (iteration limit reached with more fixes pending),
-///    log a warning and return the work done so far.
+///    log a warning and return the work done so far, with the diagnostics still standing.
 ///
 /// `path` is forwarded to path-aware rules; pass [`None`] when there is no backing file.
 pub fn lint_fix(
@@ -181,22 +181,6 @@ fn fix_loop(
     let mut applied_by_rule: FxHashMap<&'static str, RuleFixSummary> = FxHashMap::default();
 
     loop {
-        if iterations >= MAX_FIX_ITERATIONS {
-            tracing::warn!(
-                "Fix iteration limit reached; remaining diagnostics may be fixable on a second run."
-            );
-            return Ok(FixerResult {
-                source: current.into_owned(),
-                // Diagnostics from the previous iteration are span-aligned to
-                // the pre-apply source, not to `current`; rather than return
-                // mismatched spans, drop them. A re-run will re-derive them.
-                remaining_diagnostics: Vec::new(),
-                applied_count: total_applied,
-                applied_by_rule,
-                quarantined,
-            });
-        }
-
         let input = match crate::parse_or_quarantine(&current, profile, custom_blocks) {
             Ok(input) => input,
             Err(err) if iterations > 0 => {
@@ -218,6 +202,18 @@ fn fix_loop(
         }
 
         let diagnostics = check(&input);
+        if iterations >= MAX_FIX_ITERATIONS {
+            tracing::warn!(
+                "Fix iteration limit reached; remaining diagnostics may be fixable on a second run."
+            );
+            return Ok(FixerResult {
+                source: current.into_owned(),
+                remaining_diagnostics: diagnostics,
+                applied_count: total_applied,
+                applied_by_rule,
+                quarantined,
+            });
+        }
         let result = apply_fixes(&current, &diagnostics, threshold);
         for applied in &result.applied_fixes {
             let entry = applied_by_rule.entry(applied.code).or_default();
@@ -389,16 +385,18 @@ mod tests {
         .expect("fix_loop");
         assert_eq!(result.applied_count, MAX_FIX_ITERATIONS);
         assert_eq!(result.source.len(), "<p></p>".len() + MAX_FIX_ITERATIONS);
-        assert!(result.remaining_diagnostics.is_empty());
+        assert_eq!(result.remaining_diagnostics.len(), 1);
     }
+
+    /// The second source leads with a comment that would quarantine the broken output.
+    const SOURCES_TO_BREAK: [&str; 2] = [
+        "<p></p>",
+        "{# djangofmt: file-ignore[invalid-syntax] #}\n<p></p>",
+    ];
 
     #[test]
     fn lint_fix_reports_a_fix_that_breaks_the_syntax() {
-        // The second source leads with a comment that would quarantine the broken output.
-        for source in [
-            "<p></p>",
-            "{# djangofmt: file-ignore[invalid-syntax] #}\n<p></p>",
-        ] {
+        for source in SOURCES_TO_BREAK {
             // `<p id=></p>` does not parse.
             let fix = Fix::safe_edit(Edit::insertion(" id=", source.len() - "></p>".len()));
             let result = fix_loop(
@@ -412,6 +410,39 @@ mod tests {
                 matches!(
                     result,
                     Err(FixerError::SyntaxRegression { iteration: 1, .. })
+                ),
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn lint_fix_checks_the_syntax_of_the_last_pass() {
+        for source in SOURCES_TO_BREAK {
+            let passes = std::cell::Cell::new(0usize);
+            let result = fix_loop(
+                source,
+                markup_fmt::Language::Django,
+                &[],
+                Applicability::Safe,
+                |_| {
+                    passes.set(passes.get() + 1);
+                    let edit = if passes.get() < MAX_FIX_ITERATIONS {
+                        Edit::insertion(" ", source.len())
+                    } else {
+                        // `<p id=></p>` does not parse.
+                        Edit::insertion(" id=", source.len() - "></p>".len())
+                    };
+                    vec![diag_with_fix(Fix::safe_edit(edit))]
+                },
+            );
+            assert!(
+                matches!(
+                    result,
+                    Err(FixerError::SyntaxRegression {
+                        iteration: MAX_FIX_ITERATIONS,
+                        ..
+                    })
                 ),
                 "{source}"
             );
