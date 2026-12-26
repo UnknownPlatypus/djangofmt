@@ -422,11 +422,12 @@ impl<'a> Checker<'a> {
         if self.is_rule_enabled(Rule::EndblockLabel) {
             rules::style::endblock_label::check(self, block, name);
         }
-        // The parser keeps the last three as text, and Django reads no tag in them.
-        self.scope.untranslatable = self.scope.untranslatable
-            || is_blocktranslate
-            || matches!(name, "comment" | "verbatim" | "cotton:verbatim");
-        self.scope.filter |= name == "filter";
+        if !self.scope.untranslatable {
+            // The parser keeps the last three as text, and Django reads no tag in them.
+            self.scope.untranslatable =
+                is_blocktranslate || matches!(name, "comment" | "verbatim" | "cotton:verbatim");
+            self.scope.filter |= name == "filter";
+        }
         // Django has no `raw` tag; only Jinja parses one into a block.
         self.scope.raw = !self.is_django() && name == "raw";
     }

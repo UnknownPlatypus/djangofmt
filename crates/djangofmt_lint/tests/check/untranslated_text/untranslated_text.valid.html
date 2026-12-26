@@ -47,4 +47,5 @@ There are {{ counter }} objects.
 <div data-id="card">{{ body }}</div>
 <input type="text" value="John">
 <input type="{{ input_type }}" value="Go">
+<input {% if ok %}type="submit" value="Save"{% else %}type="hidden" value="internal"{% endif %}>
 <button type="submit" value="save">{{ label }}</button>

@@ -29,6 +29,9 @@
 <form>{% csrf_token %}Submit now</form>
 Foo<script>alert('Foo');</script>Bar
 
+<!-- No fix: a tag cannot hold the string of the filter -->
+<p>Hello {{ name|default:"100%}" }}</p>
+
 <!-- No fix: the expression has no name to bind -->
 <p>Version {{ "1.0"|upper }}</p>
 <p>First: {{ items.0 }}</p>
@@ -50,6 +53,7 @@ Line two{% endfilter %}
 <img src="pals.jpg" alt="John's 'best' friend">
 <!-- Case-insensitive names -->
 <INPUT TYPE="Reset" VALUE="Clear">
+<input {% if draft %}type="submit"{% else %}type="button"{% endif %} value="Save">
 <a TITLE="Home page">{{ x }}</a>
 
 <!-- No fix: an unquoted value, and strings the translate tag cannot hold -->

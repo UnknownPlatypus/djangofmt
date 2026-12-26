@@ -205,6 +205,7 @@ fn translate_name(checker: &Checker<'_>) -> &'static str {
 }
 
 /// Whether a `load` tag loads every tag of `i18n`, which `{% load translate from i18n %}` does not.
+#[cold]
 pub fn loads_i18n(tag: &JinjaTag<'_>) -> bool {
     tag.content.contains("i18n")
         && match bits(tag.content)[..] {
@@ -215,6 +216,7 @@ pub fn loads_i18n(tag: &JinjaTag<'_>) -> bool {
 }
 
 /// The edit loading `i18n` below the tags that open the file, ahead of any text a fix can wrap.
+#[cold]
 pub fn load_i18n_edit<'a>(checker: &Checker<'a>, root: &Root<'a>) -> Edit {
     // Django wants `extends` ahead of any other tag, but lets text come before it.
     let head = root
@@ -317,6 +319,8 @@ fn bind(expr: String, bindings: &mut Vec<(String, String)>) -> Option<String> {
     let base = expr.split('|').next()?.rsplit('.').next()?;
     if !base.starts_with(|c: char| c.is_ascii_alphabetic())
         || !base.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        // A tag ends at the first `%}`, even in a string.
+        || expr.contains("%}")
     {
         return None;
     }
@@ -344,12 +348,19 @@ fn is_translatable_attr(name: &str, element: &Element<'_>) -> bool {
     is_keyword(TRANSLATABLE_ATTRS, name)
         || (name.eq_ignore_ascii_case("value")
             && element.tag_name.eq_ignore_ascii_case("input")
-            && native_attrs(&element.attrs).any(|attr| {
-                attr.name.eq_ignore_ascii_case("type")
-                    && attr
-                        .value
-                        .is_some_and(|(value, _)| is_keyword(BUTTON_INPUT_TYPES, value))
-            }))
+            && is_button_input(element))
+}
+
+/// Whether every branch of a conditional `type` makes the `<input>` a button.
+fn is_button_input(element: &Element<'_>) -> bool {
+    native_attrs(&element.attrs)
+        .filter(|attr| attr.name.eq_ignore_ascii_case("type"))
+        .map(|attr| {
+            attr.value
+                .is_some_and(|(value, _)| is_keyword(BUTTON_INPUT_TYPES, value))
+        })
+        .reduce(|all, button| all && button)
+        .unwrap_or_default()
 }
 
 /// Whether `text` has a letter outside its character references (`&nbsp;`, `&#xAB;`).
