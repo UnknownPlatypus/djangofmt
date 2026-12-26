@@ -1,3 +1,4 @@
+{% load i18n %}
 <!-- Text -->
 <h1>Welcome</h1>
 <title>My site</title>
@@ -19,7 +20,7 @@
 <p>Path is C:\temp</p>
 
 <!-- Text next to a variable is one sentence -->
-<p>Hello {{ name }}, you have {{ count }} messages</p>
+<p>Hello {{ name }}, you have {{ message_count }} messages</p>
 <p>From {{ user.name }} to {{ other.name }}, signed {{ user.name }}</p>
 <p>Total: {{ total | floatformat:2 }} per month</p>
 

@@ -22,7 +22,7 @@ use djangofmt_syntax::{CommentDelimiters, HTML_COMMENT, TEMPLATE_COMMENT};
 struct Scope {
     /// Inside a Jinja `{% raw %}` body, where template tags are literal text.
     raw: bool,
-    /// Inside a body that `untranslated-text` leaves alone.
+    /// Inside a body that `untranslated-text` leaves alone, or the rule is off.
     untranslatable: bool,
     /// Inside a `{% filter %}` body.
     filter: bool,
@@ -48,7 +48,8 @@ impl<'a> Checker<'a> {
             block_names: SmallVec::new_const(),
             scope: Scope {
                 raw: false,
-                untranslatable: false,
+                untranslatable: !(context.is_rule_enabled(Rule::UntranslatedText)
+                    && matches!(context.language(), Language::Django)),
                 filter: false,
             },
             i18n_load: None,
@@ -70,7 +71,7 @@ impl<'a> Checker<'a> {
     /// The Django version the templates target, [`None`] when it is neither set nor inferred;
     /// no version-gated rule can fire without one.
     #[must_use]
-    const fn target_version(&self) -> Option<DjangoVersion> {
+    pub const fn target_version(&self) -> Option<DjangoVersion> {
         self.context.settings().target_version
     }
 
@@ -82,21 +83,14 @@ impl<'a> Checker<'a> {
 
     /// The edit loading `i18n`, for a fix that adds a translation tag where it is not loaded yet.
     #[must_use]
-    pub fn i18n_load(&self) -> Option<Edit> {
-        self.i18n_load.clone()
+    pub const fn i18n_load(&self) -> Option<&Edit> {
+        self.i18n_load.as_ref()
     }
 
     /// Whether the node sits in a `{% filter %}` body, which reaches a filter before the browser.
     #[must_use]
     pub const fn in_filter(&self) -> bool {
         self.scope.filter
-    }
-
-    /// Whether `untranslated-text` applies to the node.
-    const fn checks_translation(&self) -> bool {
-        self.is_rule_enabled(Rule::UntranslatedText)
-            && self.is_django()
-            && !self.scope.untranslatable
     }
 
     /// Compute the byte offset of a string slice within the source.
@@ -155,7 +149,7 @@ impl<'a> Checker<'a> {
             rules::style::missing_doctype::check(self, root);
         }
 
-        if self.checks_translation() {
+        if !self.scope.untranslatable {
             self.i18n_load = Some(rules::pedantic::untranslated_text::load_i18n_edit(
                 self, root,
             ));
@@ -170,11 +164,15 @@ impl<'a> Checker<'a> {
     }
 
     fn visit_children(&mut self, children: &[Node<'a>]) {
-        for run in children.chunk_by(rules::pedantic::untranslated_text::is_same_sentence) {
-            if self.checks_translation() {
-                rules::pedantic::untranslated_text::check_text(self, run);
+        if self.scope.untranslatable {
+            for child in children {
+                self.visit_node(child);
             }
-            for child in run {
+            return;
+        }
+        for sentence in children.chunk_by(rules::pedantic::untranslated_text::is_same_sentence) {
+            rules::pedantic::untranslated_text::check_text(self, sentence);
+            for child in sentence {
                 self.visit_node(child);
             }
         }
@@ -310,9 +308,9 @@ impl<'a> Checker<'a> {
             .any(|tag| element.tag_name.eq_ignore_ascii_case(tag));
 
         let outer = self.scope;
-        self.scope.untranslatable |= is_raw_text
-            || (self.checks_translation()
-                && rules::pedantic::untranslated_text::is_code_element(element.tag_name));
+        self.scope.untranslatable = outer.untranslatable
+            || is_raw_text
+            || rules::pedantic::untranslated_text::is_code_element(element.tag_name);
         self.visit_children(&element.children);
         self.scope = outer;
 
@@ -382,7 +380,7 @@ impl<'a> Checker<'a> {
             rules::suspicious::use_https::check(self, attr);
         }
 
-        if self.checks_translation() {
+        if !self.scope.untranslatable {
             rules::pedantic::untranslated_text::check_attr(self, attr, element);
         }
 
@@ -425,8 +423,9 @@ impl<'a> Checker<'a> {
             rules::style::endblock_label::check(self, block, name);
         }
         // The parser keeps the last three as text, and Django reads no tag in them.
-        self.scope.untranslatable |=
-            is_blocktranslate || matches!(name, "comment" | "verbatim" | "cotton:verbatim");
+        self.scope.untranslatable = self.scope.untranslatable
+            || is_blocktranslate
+            || matches!(name, "comment" | "verbatim" | "cotton:verbatim");
         self.scope.filter |= name == "filter";
         // Django has no `raw` tag; only Jinja parses one into a block.
         self.scope.raw = !self.is_django() && name == "raw";

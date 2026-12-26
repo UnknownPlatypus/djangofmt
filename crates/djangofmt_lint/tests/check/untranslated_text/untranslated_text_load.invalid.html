@@ -1,7 +1,9 @@
-{% extends "base.html" %}
-
+---
+layout: base
+---
 {% load static %}
 {# This form loads one tag of the library #}
 {% load get_current_language from i18n %}
 
-{% block content %}<h1>Welcome</h1>{% endblock content %}
+{% include "header.html" %}
+<h1>Welcome</h1>

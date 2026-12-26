@@ -1,8 +1,8 @@
 ---
 source: crates/djangofmt_lint/tests/check/main.rs
 ---
-<!-- Text -->
 {% load i18n %}
+<!-- Text -->
 <h1>{% translate "Welcome" %}</h1>
 <title>{% translate "My site" %}</title>
 <p>{% translate "Tom &amp; Jerry" %}</p>
@@ -22,7 +22,7 @@ source: crates/djangofmt_lint/tests/check/main.rs
 <p>{% blocktranslate trimmed %}Path is C:\temp{% endblocktranslate %}</p>
 
 <!-- Text next to a variable is one sentence -->
-<p>{% blocktranslate trimmed with name=name count=count %}Hello {{ name }}, you have {{ count }} messages{% endblocktranslate %}</p>
+<p>{% blocktranslate trimmed with name=name message_count=message_count %}Hello {{ name }}, you have {{ message_count }} messages{% endblocktranslate %}</p>
 <p>{% blocktranslate trimmed with name=user.name name_2=other.name %}From {{ name }} to {{ name_2 }}, signed {{ name }}{% endblocktranslate %}</p>
 <p>{% blocktranslate trimmed with total=total|floatformat:2 %}Total: {{ total }} per month{% endblocktranslate %}</p>
 

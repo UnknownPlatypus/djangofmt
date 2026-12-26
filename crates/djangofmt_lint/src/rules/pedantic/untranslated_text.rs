@@ -7,6 +7,7 @@ use markup_fmt::ast::{
 };
 
 use crate::Checker;
+use crate::django_version::DjangoVersion;
 use crate::fix::{Edit, Fix, FixAvailability};
 use crate::html_spec::is_keyword;
 use crate::registry::{Rule, RuleCategory};
@@ -40,6 +41,11 @@ use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 /// ## Fix safety
 /// This rule's fix is marked as unsafe: it changes the strings `makemessages` extracts, joins the
 /// lines of a text, and wraps a sentence that markup splits piece by piece, which translates poorly.
+///
+/// Below Django 3.1, the fix writes `{% trans %}` and `{% blocktrans %}`, the only names it knows.
+///
+/// ## Options
+/// - `lint.target-version`
 ///
 /// ## References
 /// - [Django documentation: Translation in templates](https://docs.djangoproject.com/en/stable/topics/i18n/translation/#internationalization-in-template-code)
@@ -134,7 +140,7 @@ fn report_text(checker: &Checker<'_>, sentence: &[Node<'_>]) {
     let (tag, content) = if checker.in_filter() && text.contains('\n') {
         (TranslationTag::Blocktranslate, None)
     } else {
-        wrap_sentence(sentence)
+        wrap_sentence(sentence, translate_name(checker))
     };
     report(checker, text, tag, content);
 }
@@ -156,8 +162,13 @@ fn report_attr(checker: &Checker<'_>, value: &str, quote: Option<char>) {
         return report(checker, value, TranslationTag::Translate, None);
     };
     // The quote of the attribute never occurs in its value, so it is the fallback.
-    let other = if quote == '"' { '\'' } else { '"' };
-    let content = translate_tag(value, other).or_else(|| translate_tag(value, quote));
+    let (quote, other) = if quote == '"' {
+        ("\"", "'")
+    } else {
+        ("'", "\"")
+    };
+    let name = translate_name(checker);
+    let content = translate_tag(name, value, other).or_else(|| translate_tag(name, value, quote));
     let tag = if content.is_some() {
         TranslationTag::Translate
     } else {
@@ -169,11 +180,27 @@ fn report_attr(checker: &Checker<'_>, value: &str, quote: Option<char>) {
 fn report(checker: &Checker<'_>, text: &str, tag: TranslationTag, content: Option<String>) {
     let span = checker.source_span(text);
     let mut guard = checker.report_diagnostic(&UntranslatedText { tag }, span);
-    if let Some(content) = content {
+    let load = checker.i18n_load();
+    if let Some(content) = content
+        // Text ahead of `extends` cannot hold a tag, which Django would reject there.
+        && load.is_none_or(|load| load.start() <= checker.source_offset(text))
+    {
         guard.set_fix(Fix::unsafe_edits(
             Edit::replacement(content, span),
-            checker.i18n_load(),
+            load.cloned(),
         ));
+    }
+}
+
+/// Django only knows `translate` and `blocktranslate` since 3.1.
+fn translate_name(checker: &Checker<'_>) -> &'static str {
+    if checker
+        .target_version()
+        .is_some_and(|version| version < DjangoVersion::new(3, 1))
+    {
+        "trans"
+    } else {
+        "translate"
     }
 }
 
@@ -187,11 +214,19 @@ pub fn loads_i18n(tag: &JinjaTag<'_>) -> bool {
         }
 }
 
-/// The edit loading `i18n` below the tags that open the file, ahead of any text.
+/// The edit loading `i18n` below the tags that open the file, ahead of any text a fix can wrap.
 pub fn load_i18n_edit<'a>(checker: &Checker<'a>, root: &Root<'a>) -> Edit {
-    let mut anchor = None;
-    let nodes = root
+    // Django wants `extends` ahead of any other tag, but lets text come before it.
+    let head = root
         .children
+        .iter()
+        .position(|node| match &node.kind {
+            NodeKind::JinjaTag(tag) => checker.tag_name(tag) == "extends",
+            _ => false,
+        })
+        .unwrap_or_default();
+    let mut anchor = None;
+    let nodes = root.children[head..]
         .iter()
         .filter(|node| !strip_bom(node.raw).trim().is_empty());
     for (index, node) in nodes.enumerate() {
@@ -225,12 +260,12 @@ pub fn load_i18n_edit<'a>(checker: &Checker<'a>, root: &Root<'a>) -> Edit {
 }
 
 /// The tag for a sentence, along with the wrapped sentence when the fix can write it.
-fn wrap_sentence(sentence: &[Node<'_>]) -> (TranslationTag, Option<String>) {
-    let mut body = String::new();
+fn wrap_sentence(sentence: &[Node<'_>], name: &str) -> (TranslationTag, Option<String>) {
+    let mut raw = String::new();
     let mut bindings = Vec::new();
     for node in sentence {
         let NodeKind::JinjaInterpolation(interpolation) = &node.kind else {
-            body.push_str(node.raw);
+            raw.push_str(node.raw);
             continue;
         };
         let Some(expression) = filter_expression(interpolation.expr.trim_matches(is_space)) else {
@@ -243,30 +278,33 @@ fn wrap_sentence(sentence: &[Node<'_>]) -> (TranslationTag, Option<String>) {
         {
             return (TranslationTag::BlocktranslateCount, None);
         }
-        let Some(name) = bind(expression.to_string(), &mut bindings) else {
+        let Some(variable) = bind(expression.to_string(), &mut bindings) else {
             return (TranslationTag::Blocktranslate, None);
         };
-        body.extend(["{{ ", &name, " }}"]);
+        raw.extend(["{{ ", &variable, " }}"]);
     }
     // HTML collapses ASCII whitespace only: a no-break space is part of the text.
-    let body = body
-        .trim()
-        .split_ascii_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
+    let mut body = String::with_capacity(raw.len());
+    for word in raw.trim().split_ascii_whitespace() {
+        if !body.is_empty() {
+            body.push(' ');
+        }
+        body.push_str(word);
+    }
     if bindings.is_empty()
-        && let Some(tag) = translate_tag(&body, '"').or_else(|| translate_tag(&body, '\''))
+        && let Some(tag) =
+            translate_tag(name, &body, "\"").or_else(|| translate_tag(name, &body, "'"))
     {
         return (TranslationTag::Translate, Some(tag));
     }
-    let mut block = String::from("{% blocktranslate trimmed");
+    let mut block = format!("{{% block{name} trimmed");
     if !bindings.is_empty() {
         block.push_str(" with");
     }
-    for (name, expr) in &bindings {
-        block.extend([" ", name, "=", expr]);
+    for (variable, expr) in &bindings {
+        block.extend([" ", variable, "=", expr]);
     }
-    block.extend([" %}", &body, "{% endblocktranslate %}"]);
+    block.extend([" %}", &body, "{% endblock", name, " %}"]);
     (TranslationTag::Blocktranslate, Some(block))
 }
 
@@ -297,9 +335,9 @@ fn bind(expr: String, bindings: &mut Vec<(String, String)>) -> Option<String> {
 
 /// `{% translate %}` around `text`, unless its string cannot hold it.
 /// A tag ends at the first newline or `%}`, and a backslash starts an escape.
-fn translate_tag(text: &str, quote: char) -> Option<String> {
-    (!text.contains(['\n', '\\', quote]) && !text.contains("%}"))
-        .then(|| format!("{{% translate {quote}{text}{quote} %}}"))
+fn translate_tag(name: &str, text: &str, quote: &str) -> Option<String> {
+    (!text.contains(['\n', '\\']) && !text.contains(quote) && !text.contains("%}"))
+        .then(|| ["{% ", name, " ", quote, text, quote, " %}"].concat())
 }
 
 fn is_translatable_attr(name: &str, element: &Element<'_>) -> bool {
@@ -316,15 +354,16 @@ fn is_translatable_attr(name: &str, element: &Element<'_>) -> bool {
 
 /// Whether `text` has a letter outside its character references (`&nbsp;`, `&#xAB;`).
 fn has_letter(text: &str) -> bool {
-    let mut rest = text;
+    // Most texts are only indentation.
+    let mut rest = text.trim_ascii_start();
     while let Some(pos) = rest.find(|c: char| c.is_alphabetic() || c == '&') {
         let Some(after_amp) = rest[pos..].strip_prefix('&') else {
             return true;
         };
         let reference = after_amp
             .find(|c: char| !(c.is_ascii_alphanumeric() || c == '#'))
-            .filter(|&end| end > 0 && after_amp[end..].starts_with(';'));
-        rest = reference.map_or(after_amp, |end| &after_amp[end + 1..]);
+            .filter(|&end| after_amp[end..].starts_with(';'));
+        rest = &after_amp[reference.unwrap_or_default()..];
     }
     false
 }

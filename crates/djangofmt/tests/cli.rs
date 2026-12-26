@@ -1,4 +1,5 @@
 use insta_cmd::{assert_cmd_snapshot, get_cargo_bin};
+use rstest::rstest;
 use std::process::Command;
 
 #[path = "../src/test_support.rs"]
@@ -584,6 +585,30 @@ fn check_unsafe_fixes_are_opt_in() {
         project.read("test.html"),
         "<a href=\"https://example.com\">x</a>\n"
     );
+}
+
+#[rstest]
+#[case(
+    "3.0",
+    "{% load i18n %}\n{% trans \"Hi\" %}{# #}{% blocktrans trimmed with name=user.name %}Hi {{ name }}{% endblocktrans %}\n"
+)]
+#[case(
+    "3.1",
+    "{% load i18n %}\n{% translate \"Hi\" %}{# #}{% blocktranslate trimmed with name=user.name %}Hi {{ name }}{% endblocktranslate %}\n"
+)]
+fn check_fix_names_translation_tags_for_the_target_version(
+    #[case] version: &str,
+    #[case] expected: &str,
+) {
+    let project = Project::new().file("test.html", "Hi{# #}Hi {{ user.name }}\n");
+    let output = cli()
+        .args(["check", "--fix", "--unsafe-fixes", "--preview"])
+        .args(["--select", "untranslated-text", "--target-version", version])
+        .arg(project.join("test.html"))
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert_eq!(project.read("test.html"), expected);
 }
 
 // ── Check from stdin ─────────────────────────────────────────────────

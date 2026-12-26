@@ -1,8 +1,9 @@
 ---
 source: crates/djangofmt_lint/tests/check/main.rs
 ---
-{# The load goes after `extends`, which Django wants first #}
+<!DOCTYPE html>
+<p>No fix: Django rejects a tag ahead of `extends`, but not text</p>
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n %}{% translate "The load goes right after `extends`" %}
 
 {% block content %}<h1>{% translate "Welcome" %}</h1>{% endblock content %}
