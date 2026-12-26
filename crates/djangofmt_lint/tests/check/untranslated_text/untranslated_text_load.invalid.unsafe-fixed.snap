@@ -1,0 +1,13 @@
+---
+source: crates/djangofmt_lint/tests/check/main.rs
+---
+---
+layout: base
+---
+{% load static %}
+{# This form loads one tag of the library #}
+{% load get_current_language from i18n %}
+{% load i18n %}
+
+{% include "header.html" %}
+<h1>{% translate "Welcome" %}</h1>

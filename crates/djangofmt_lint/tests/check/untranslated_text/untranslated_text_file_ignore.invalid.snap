@@ -1,0 +1,12 @@
+---
+source: crates/djangofmt_lint/tests/check/main.rs
+---
+
+  × Text is not marked for translation
+   ╭─[tests/check/untranslated_text/untranslated_text_file_ignore.invalid.html:2:5]
+ 1 │ {# djangofmt: file-ignore[use-https] #}
+ 2 │ <h1>The comment above stays the first of the file</h1>
+   ·     ──────────────────────┬──────────────────────
+   ·                           ╰── here
+   ╰────
+  help: Wrap it in `{% translate %}`
