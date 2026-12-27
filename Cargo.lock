@@ -1060,7 +1060,7 @@ dependencies = [
 [[package]]
 name = "markup_fmt"
 version = "0.28.0"
-source = "git+https://github.com/UnknownPlatypus/markup_fmt?rev=e57b9a17d1c1927a48c3082d6c2c025a10d8b4cf#e57b9a17d1c1927a48c3082d6c2c025a10d8b4cf"
+source = "git+https://github.com/UnknownPlatypus/markup_fmt?rev=4702af49767c1ded06334d3788bce636a3a73ca8#4702af49767c1ded06334d3788bce636a3a73ca8"
 dependencies = [
  "aho-corasick",
  "anyhow",
