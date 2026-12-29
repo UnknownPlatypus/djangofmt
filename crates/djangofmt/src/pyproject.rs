@@ -152,7 +152,8 @@ pub struct LintSettings {
 
     /// The Django version the templates target, as a `major.minor` string.
     ///
-    /// When unset, it comes from the minimum supported Django version in `[project] dependencies`.
+    /// When unset, it comes from the minimum supported Django version in the `[project] dependencies`
+    /// of the `pyproject.toml` in use.
     /// Rules that depend on it stay disabled until it is known.
     #[option(
         default = "null",
@@ -274,23 +275,38 @@ struct Tool {
     djangofmt: Option<PyprojectSettings>,
 }
 
-fn load_options_from_pyproject_toml(content: &str) -> Result<PyprojectSettings> {
-    let pyproject = toml::from_str::<PyProject>(content)
-        .map_err(|err| Error::Resolve(format!("Failed to parse pyproject.toml: {err}")))?;
-    let mut settings = pyproject.tool.and_then(|t| t.djangofmt).unwrap_or_default();
-
-    // Guarded so a miss never runs `get_or_insert_default` and invents an empty lint table.
-    if settings
-        .lint
-        .as_ref()
-        .is_none_or(|lint| lint.target_version.is_none())
-        && let Some(version) =
-            infer_target_version(project_dependencies(pyproject.project.as_ref()))
-    {
-        debug!("Inferred target-version {version} from the `django` requirement in pyproject.toml");
-        settings.lint.get_or_insert_default().target_version = Some(version);
+impl PyProject {
+    fn read(path: &Path) -> Result<Self> {
+        let content = fs::read_to_string(path)
+            .map_err(|err| Error::Resolve(format!("Failed to read {}: {err}", path.display())))?;
+        toml::from_str(&content)
+            .map_err(|err| Error::Resolve(format!("Failed to parse {}: {err}", path.display())))
     }
-    Ok(settings)
+
+    fn has_djangofmt_table(&self) -> bool {
+        self.tool
+            .as_ref()
+            .is_some_and(|tool| tool.djangofmt.is_some())
+    }
+
+    /// The `[tool.djangofmt]` settings, with `target-version` inferred when unset.
+    fn into_settings(self) -> PyprojectSettings {
+        let mut settings = self.tool.and_then(|t| t.djangofmt).unwrap_or_default();
+
+        // Guarded so a miss never runs `get_or_insert_default` and invents an empty lint table.
+        if settings
+            .lint
+            .as_ref()
+            .is_none_or(|lint| lint.target_version.is_none())
+            && let Some(version) = infer_target_version(project_dependencies(self.project.as_ref()))
+        {
+            debug!(
+                "Inferred target-version {version} from the `django` requirement in pyproject.toml"
+            );
+            settings.lint.get_or_insert_default().target_version = Some(version);
+        }
+        settings
+    }
 }
 
 /// Load `pyproject.toml` settings rooted at the current working directory,
@@ -299,58 +315,39 @@ pub fn load_pyproject_from_cwd() -> Result<(PyprojectSettings, PathBuf)> {
     load_options(crate::fs::get_cwd())
 }
 
-/// Whether the `pyproject.toml` at `path` has a `[tool.djangofmt]` table.
-/// An unreadable or invalid file counts as having one, so that loading it reports the error.
-fn has_djangofmt_table(path: &Path) -> bool {
-    fs::read_to_string(path)
-        .ok()
-        .and_then(|content| toml::from_str::<PyProject>(&content).ok())
-        .is_none_or(|pyproject| pyproject.tool.is_some_and(|tool| tool.djangofmt.is_some()))
-}
-
 /// Loads user configured options from the nearest `pyproject.toml` with a `[tool.djangofmt]` table,
 /// falling back to the nearest `pyproject.toml` when none has one.
 ///
 /// Also returns the directory that file was found in (the search start when there is none),
 /// which anchors path-relative config such as `per-file-ignores`.
 pub fn load_options<P: AsRef<Path>>(start_path: P) -> Result<(PyprojectSettings, PathBuf)> {
-    let candidates = || {
-        start_path
-            .as_ref()
-            .ancestors()
-            .map(|directory| directory.join("pyproject.toml"))
-            .filter(|candidate| candidate.is_file())
-    };
-    // Without a table anywhere, the nearest file still anchors the root,
-    // and its `[project] dependencies` still feed the `target-version` inference.
-    let Some(pyproject_path) = candidates()
-        .find(|candidate| has_djangofmt_table(candidate))
-        .or_else(|| candidates().next())
-    else {
+    let start_path = start_path.as_ref();
+    let mut chosen = None;
+    for directory in start_path.ancestors() {
+        let path = directory.join("pyproject.toml");
+        if !path.is_file() {
+            continue;
+        }
+        let pyproject = PyProject::read(&path)?;
+        let has_table = pyproject.has_djangofmt_table();
+        // Without a table anywhere, the nearest file still anchors the root,
+        // and its `[project] dependencies` still feed the `target-version` inference.
+        if has_table || chosen.is_none() {
+            chosen = Some((pyproject, directory));
+        }
+        if has_table {
+            break;
+        }
+    }
+    let Some((pyproject, root)) = chosen else {
         debug!(
             "No pyproject.toml found starting search from: {}",
-            start_path.as_ref().display()
+            start_path.display()
         );
-        return Ok((
-            PyprojectSettings::default(),
-            start_path.as_ref().to_path_buf(),
-        ));
+        return Ok((PyprojectSettings::default(), start_path.to_path_buf()));
     };
-    debug!(
-        "Loading options from pyproject.toml at: {}",
-        pyproject_path.display()
-    );
-
-    let content = fs::read_to_string(&pyproject_path).map_err(|err| {
-        Error::Resolve(format!(
-            "Failed to read {}: {err}",
-            pyproject_path.display()
-        ))
-    })?;
-    let root = pyproject_path
-        .parent()
-        .map_or_else(|| start_path.as_ref().to_path_buf(), Path::to_path_buf);
-    Ok((load_options_from_pyproject_toml(&content)?, root))
+    debug!("Loading options from pyproject.toml in: {}", root.display());
+    Ok((pyproject.into_settings(), root.to_path_buf()))
 }
 
 #[cfg(test)]
@@ -358,6 +355,12 @@ mod tests {
     use super::*;
     use crate::test_support::Project;
     use rstest::rstest;
+
+    fn load_options_from_pyproject_toml(
+        content: &str,
+    ) -> std::result::Result<PyprojectSettings, toml::de::Error> {
+        toml::from_str(content).map(PyProject::into_settings)
+    }
 
     #[test]
     fn load_options_from_complete_pyproject_toml() {
@@ -445,16 +448,22 @@ mod tests {
     fn load_options_skips_a_pyproject_toml_without_a_djangofmt_table() {
         let project = Project::new()
             .file("pyproject.toml", "[tool.djangofmt]\nindent-width = 2\n")
-            .file("app/pyproject.toml", "[project]\nname = \"app\"\n");
+            .file(
+                "app/pyproject.toml",
+                "[project]\ndependencies = [\"django>=4.2\"]\n",
+            );
         let (settings, root) = load_options(project.join("app")).unwrap();
+        // The skipped file does not feed the `target-version` inference either.
         assert_eq!(
-            settings.indent_width,
-            Some(IndentWidth::try_from(2u8).unwrap())
+            settings,
+            PyprojectSettings {
+                indent_width: Some(IndentWidth::try_from(2u8).unwrap()),
+                ..Default::default()
+            }
         );
         assert_eq!(root, project.path());
     }
 
-    /// With no table anywhere, the nearest file still anchors the root and feeds the inference.
     #[test]
     fn load_options_falls_back_to_the_nearest_pyproject_toml() {
         let project = Project::new()
@@ -475,16 +484,17 @@ mod tests {
     #[rstest]
     #[case(b"\xff", "Failed to read")]
     #[case(b"[project", "Failed to parse")]
-    fn load_options_errors_on_unreadable_pyproject_toml(
-        #[case] content: &[u8],
-        #[case] message: &str,
-    ) {
+    fn load_options_reports_a_broken_pyproject_toml(#[case] content: &[u8], #[case] message: &str) {
         let project = Project::new()
             .file("pyproject.toml", "[tool.djangofmt]\n")
             .dir("app");
-        fs::write(project.join("app/pyproject.toml"), content).unwrap();
+        let path = project.join("app/pyproject.toml");
+        fs::write(&path, content).unwrap();
         let err = load_options(project.join("app")).unwrap_err();
-        assert!(err.to_string().starts_with(message));
+        assert!(
+            err.to_string()
+                .starts_with(&format!("{message} {}", path.display()))
+        );
     }
 
     #[rstest]
