@@ -2,16 +2,33 @@
 
 set -e
 
+if [[ ! "$1" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+	echo "Please provide a tag."
+	echo "Usage: ./release.sh v[X.Y.Z]"
+	exit 1
+fi
+
 branch=$(git rev-parse --abbrev-ref HEAD)
 if [ "$branch" != "main" ]; then
 	echo "Releases must be cut from the 'main' branch (currently on '$branch')."
 	exit 1
 fi
 
-if [ -z "$1" ]; then
-	echo "Please provide a tag."
-	echo "Usage: ./release.sh v[X.Y.Z]"
-	exit
+# The release commit takes every change to a tracked file, so none may predate the script.
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+	echo "Tracked files have uncommitted changes, commit or stash them first."
+	exit 1
+fi
+
+if git rev-parse -q --verify "refs/tags/$1" >/dev/null; then
+	echo "Tag $1 already exists."
+	exit 1
+fi
+
+git fetch -q origin main
+if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+	echo "Local 'main' is not at 'origin/main', pull or push first."
+	exit 1
 fi
 
 echo "Preparing $1..."
@@ -25,8 +42,8 @@ cargo build
 # update the changelog
 # `uv run` puts the dev group's typos on PATH for the changelog's commit preprocessor.
 uv run --only-dev git-cliff --tag "$1" -o
-git add -A && pre-commit run || true
-git add -A && pre-commit run
+git add -u && pre-commit run || true
+git add -u && pre-commit run
 
 # generate a changelog for the tag message
 export GIT_CLIFF_TEMPLATE="\
@@ -48,6 +65,6 @@ fi
 
 git commit -m "chore(release): prepare for $1"
 git tag -a "$1" -m "Release $1" -m "$changelog"
-git tag -v "$1"
 echo "Done!"
-echo "Now push the commit (git push) and the tag (git push --tags)."
+echo "Now push the commit (git push) and the tag (git push --tags),"
+echo "then start the release: gh workflow run release.yml -f tag=$1"
