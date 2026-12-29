@@ -52,6 +52,9 @@ pub struct Args {
 
 impl Args {
     /// Whether format options or paths precede a subcommand, which reads none of them.
+    // Not `args_conflicts_with_subcommands`: after any argument, even a global `-v`,
+    // it parses `check` as a file to format.
+    // See https://github.com/clap-rs/clap/discussions/6182
     #[must_use]
     pub fn has_orphan_format_args(&self) -> bool {
         self.command.is_some() && self.fmt != FormatCommand::default()
