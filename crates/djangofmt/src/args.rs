@@ -68,10 +68,11 @@ impl Args {
     reason = "each bool is a distinct user-facing CLI flag"
 )]
 pub struct FileSelectionArgs {
-    /// List of file path patterns to exclude. If provided, replaces the default excludes.
+    /// List of file path patterns to exclude, relative to the working directory.
+    /// If provided, replaces the default excludes.
     #[arg(long, value_delimiter = ',', value_name = "FILE_PATTERN")]
     pub exclude: Option<Vec<String>>,
-    /// List of file path patterns to add to the excluded paths.
+    /// List of file path patterns to add to the excluded paths, relative to the working directory.
     #[arg(long, value_delimiter = ',', value_name = "FILE_PATTERN")]
     pub extend_exclude: Option<Vec<String>>,
 

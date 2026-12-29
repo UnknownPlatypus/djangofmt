@@ -371,6 +371,36 @@ fn format_stdin_force_exclude_parrots_input() {
 }
 
 #[test]
+fn format_cli_exclude_is_relative_to_the_cwd() {
+    let unformatted = "<div   class=\"a\"></div>\n";
+    // The brackets check that the cwd is matched literally, not as a glob.
+    let project = Project::new()
+        .file(
+            "pyproject.toml",
+            "[tool.djangofmt]\nextend-exclude = [\"*/templates/generated\"]\n",
+        )
+        .file("app[1]/templates/a.html", unformatted)
+        .file("app[1]/templates/generated/g.html", unformatted)
+        .file("app[1]/templates/legacy/l.html", unformatted)
+        .file("app[1]/templates/vendor/v.html", unformatted);
+    // `--exclude` covers `/`, this one the native separator.
+    let legacy = ["templates", "legacy"].join(std::path::MAIN_SEPARATOR_STR);
+    assert_cmd_snapshot_tmpdir!(
+        cli()
+            .current_dir(project.join("app[1]"))
+            .args(["--check", "--exclude", "templates/vendor", "--extend-exclude", &legacy, "."]),
+        @"
+    success: false
+    exit_code: 1
+    ----- stdout -----
+
+    ----- stderr -----
+    Would reformat: [TMP]/a.html
+    1 file would be reformatted !
+    ");
+}
+
+#[test]
 fn format_stdin_extra_file_warns_but_uses_stdin() {
     // When --stdin-filename is set, any other file path is ignored with a warning.
     assert_cmd_snapshot!(
@@ -1090,10 +1120,11 @@ fn cli_help() {
 
     File selection:
           --exclude <FILE_PATTERN>
-              List of file path patterns to exclude. If provided, replaces the default excludes
+              List of file path patterns to exclude, relative to the working directory. If provided,
+              replaces the default excludes
 
           --extend-exclude <FILE_PATTERN>
-              List of file path patterns to add to the excluded paths
+              List of file path patterns to add to the excluded paths, relative to the working directory
 
           --respect-gitignore
               Respect `.gitignore` files when discovering files. Use `--no-respect-gitignore` to disable

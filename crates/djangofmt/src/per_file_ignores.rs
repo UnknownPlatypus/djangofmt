@@ -11,7 +11,7 @@
 
 use std::path::Path;
 
-use globset::{Candidate, Glob, GlobSet, GlobSetBuilder, escape};
+use globset::{Candidate, Glob, GlobSet, GlobSetBuilder};
 use std::collections::BTreeMap;
 
 use djangofmt_lint::{RuleSelector, RuleSet};
@@ -36,7 +36,6 @@ impl PerFileIgnores {
         // Files are discovered as lexically-normalized absolute paths, so anchor the
         // globs at the root normalized the same way.
         let root = crate::fs::normalize_path(root);
-        let escaped_root = escape(&root.to_string_lossy());
 
         let mut basenames = GlobSetBuilder::new();
         let mut absolutes = GlobSetBuilder::new();
@@ -44,7 +43,7 @@ impl PerFileIgnores {
         for (pattern, selectors) in patterns {
             basenames.add(compile(pattern, pattern)?);
             absolutes.add(compile(
-                &crate::fs::normalize_glob(&escaped_root, pattern),
+                &crate::fs::normalize_glob(&root, pattern),
                 pattern,
             )?);
             ignored.push(selectors.iter().flat_map(|s| s.all_rules()).collect());
