@@ -1,6 +1,7 @@
 use std::process::ExitCode;
 
-use clap::Parser;
+use clap::error::ErrorKind;
+use clap::{CommandFactory, Parser};
 
 use djangofmt::args::Args;
 use djangofmt::{ExitStatus, install_report_hook, run};
@@ -27,6 +28,14 @@ fn main() -> ExitCode {
     install_report_hook();
 
     let args = Args::parse();
+    if args.has_orphan_format_args() {
+        Args::command()
+            .error(
+                ErrorKind::ArgumentConflict,
+                "format options and paths cannot precede a subcommand, pass them after it",
+            )
+            .exit();
+    }
 
     match run(args) {
         Ok(exit_status) => exit_status.into(),

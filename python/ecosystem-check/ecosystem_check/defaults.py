@@ -234,7 +234,15 @@ DEFAULT_TARGETS: Final[list[Project]] = [
     Project(
         repo=Repository(
             owner="django-import-export", name="django-import-export", ref="main"
-        )
+        ),
+        cli_options=CliOptions(
+            exclude={
+                ExcludeReason.TAG_SPANS_TEMPLATE_BLOCK: (
+                    # <ol>/<div> opened and closed in separate {% if %} blocks
+                    "import_export/templates/admin/import_export/base.html",
+                ),
+            },
+        ),
     ),
     Project(
         repo=Repository(owner="unfoldadmin", name="django-unfold", ref="main"),
@@ -257,6 +265,7 @@ DEFAULT_TARGETS: Final[list[Project]] = [
                     "src/unfold/templates/unfold_crispy/whole_uni_formset.html",
                 ),
                 ExcludeReason.DYNAMIC_TAG_NAME: (
+                    "src/unfold/contrib/formtools/templates/formtools/wizard/wizard_stepper.html",
                     "src/unfold/templates/unfold/components/button.html",
                     "src/unfold/templates/unfold/components/card.html",
                     "src/unfold/templates/unfold/helpers/change_list_filter_vertical.html",
@@ -731,8 +740,8 @@ DEFAULT_TARGETS: Final[list[Project]] = [
             exclude={
                 ExcludeReason.TAG_SPANS_TEMPLATE_BLOCK: (
                     # <a> opened and closed in separate {% if %} blocks
-                    "fairdm/contrib/contributors/templates/cotton/contributor/avatar.html",
-                    "fairdm/contrib/contributors/templates/cotton/contributor/stack.html",
+                    "fairdm/contributors/templates/cotton/contributor/avatar.html",
+                    "fairdm/contributors/templates/cotton/contributor/stack.html",
                     "fairdm/contrib/onboarding/templates/cotton/onboarding/organization_results.html",
                     "fairdm/templates/cotton/overview/figure.html",
                     # <optgroup> opened and closed in separate {% if %} blocks
