@@ -37,18 +37,40 @@ pub const DEFAULT_EXCLUDE: &[&str] = &[
     "venv",
 ];
 
+/// A file pattern, kept as written along with its glob anchored at the directory it is relative to.
+#[derive(Clone, Debug)]
+pub struct FilePattern {
+    pattern: String,
+    absolute: String,
+}
+
+impl FilePattern {
+    /// Anchor every pattern at `root`.
+    fn anchor_all<S: AsRef<str>>(patterns: &[S], root: &Path) -> Vec<Self> {
+        let escaped_root = escape(&root.to_string_lossy());
+        patterns
+            .iter()
+            .map(AsRef::as_ref)
+            .map(|pattern| Self {
+                pattern: pattern.to_string(),
+                absolute: crate::fs::normalize_glob(&escaped_root, pattern),
+            })
+            .collect()
+    }
+}
+
 /// Resolved File selection configuration after merging CLI, pyproject, and defaults.
 #[derive(Debug)]
 pub struct ResolvedDiscoveryConfig {
     /// List of file path patterns to exclude.
-    pub exclude: Vec<String>,
+    pub exclude: Vec<FilePattern>,
     /// List of file path patterns to include.
-    pub include: Vec<String>,
+    pub include: Vec<FilePattern>,
     /// Respect `.gitignore` files when discovering files.
     pub respect_gitignore: bool,
     /// Enforce exclusions, even for paths passed to djangofmt directly on the command-line.
     pub force_exclude: bool,
-    /// Anchor for the relative path patterns of `pyproject.toml` (its directory).
+    /// Directory of the `pyproject.toml`, which its patterns are relative to.
     pub project_root: PathBuf,
 }
 
@@ -62,30 +84,27 @@ impl ResolvedDiscoveryConfig {
         pyproject: &PyprojectSettings,
         project_root: &Path,
     ) -> Self {
-        // A CLI pattern is relative to the cwd, a pyproject one to the project root.
-        // A pattern without a separator matches any basename, so it stays bare.
-        let escaped_cwd = escape(&crate::fs::get_cwd().to_string_lossy());
-        let anchor_at_cwd = |pattern: &String| {
-            if pattern.contains(std::path::MAIN_SEPARATOR) {
-                crate::fs::normalize_glob(&escaped_cwd, pattern)
-            } else {
-                pattern.clone()
-            }
-        };
+        let project_root = crate::fs::normalize_path(project_root);
+        // CLI patterns are relative to the cwd, pyproject ones to the project root.
+        let from_cli =
+            |patterns: &Vec<String>| FilePattern::anchor_all(patterns, crate::fs::get_cwd());
+        let from_pyproject =
+            |patterns: &Vec<String>| FilePattern::anchor_all(patterns, &project_root);
+
         let mut exclude = cli
             .exclude
             .as_ref()
-            .map(|patterns| patterns.iter().map(anchor_at_cwd).collect())
-            .or_else(|| pyproject.exclude.clone())
-            .unwrap_or_else(|| DEFAULT_EXCLUDE.iter().map(|s| (*s).to_string()).collect());
-        exclude.extend(pyproject.extend_exclude.iter().flatten().cloned());
-        exclude.extend(cli.extend_exclude.iter().flatten().map(anchor_at_cwd));
+            .map(from_cli)
+            .or_else(|| pyproject.exclude.as_ref().map(from_pyproject))
+            .unwrap_or_else(|| FilePattern::anchor_all(DEFAULT_EXCLUDE, &project_root));
+        exclude.extend(pyproject.extend_exclude.iter().flat_map(from_pyproject));
+        exclude.extend(cli.extend_exclude.iter().flat_map(from_cli));
 
-        let mut include = pyproject
-            .include
-            .clone()
-            .unwrap_or_else(|| DEFAULT_INCLUDE.iter().map(|s| (*s).to_string()).collect());
-        include.extend(pyproject.extend_include.iter().flatten().cloned());
+        let mut include = pyproject.include.as_ref().map_or_else(
+            || FilePattern::anchor_all(DEFAULT_INCLUDE, &project_root),
+            from_pyproject,
+        );
+        include.extend(pyproject.extend_include.iter().flat_map(from_pyproject));
 
         Self {
             exclude,
@@ -96,30 +115,26 @@ impl ResolvedDiscoveryConfig {
             force_exclude: resolve_bool_arg(cli.force_exclude, cli.no_force_exclude)
                 .or(pyproject.force_exclude)
                 .unwrap_or(false),
-            project_root: crate::fs::normalize_path(project_root),
+            project_root,
         }
     }
 }
 
-/// Include or exclude patterns: every pattern anchored at the project root, and
+/// Include or exclude patterns: every pattern anchored at its root, and
 /// separator-free patterns also added bare so they match any basename (or, since `*` crosses `/`, any path for globs like `*.html`).
 struct PathMatcher {
     set: GlobSet,
 }
 
 impl PathMatcher {
-    fn new(patterns: &[String], project_root: &Path, kind: &str) -> Result<Self, Error> {
-        let escaped_root = escape(&project_root.to_string_lossy());
+    fn new(patterns: &[FilePattern], kind: &str) -> Result<Self, Error> {
         let compile = |glob: &str, pattern: &str| {
             Glob::new(glob)
                 .map_err(|e| Error::Resolve(format!("Invalid {kind} pattern '{pattern}': {e}")))
         };
         let mut builder = GlobSetBuilder::new();
-        for pattern in patterns {
-            builder.add(compile(
-                &crate::fs::normalize_glob(&escaped_root, pattern),
-                pattern,
-            )?);
+        for FilePattern { pattern, absolute } in patterns {
+            builder.add(compile(absolute, pattern)?);
             if !pattern.contains(std::path::MAIN_SEPARATOR) {
                 builder.add(compile(pattern, pattern)?);
             }
@@ -162,7 +177,7 @@ pub fn is_force_excluded(filename: &Path, config: &ResolvedDiscoveryConfig) -> R
     if !config.force_exclude {
         return Ok(false);
     }
-    let exclude = PathMatcher::new(&config.exclude, &config.project_root, "exclude")?;
+    let exclude = PathMatcher::new(&config.exclude, "exclude")?;
     // Stdin filenames may be relative to the cwd and may not exist on disk.
     let path = crate::fs::normalize_path(filename);
     Ok(exclude.matches_ancestor(&path, &config.project_root))
@@ -194,7 +209,7 @@ pub fn resolve_files(
         }
     }
 
-    let exclude = PathMatcher::new(&config.exclude, &config.project_root, "exclude")?;
+    let exclude = PathMatcher::new(&config.exclude, "exclude")?;
 
     // When force_exclude is enabled, apply exclude patterns to explicitly-passed paths too.
     if config.force_exclude {
@@ -213,7 +228,7 @@ pub fn resolve_files(
 
     // Walk all directories with a single parallel WalkBuilder.
     if let Some((first, rest)) = dirs.split_first() {
-        let include = PathMatcher::new(&config.include, &config.project_root, "include")?;
+        let include = PathMatcher::new(&config.include, "include")?;
 
         let mut builder = WalkBuilder::new(first);
         for dir in rest {
@@ -339,6 +354,10 @@ mod tests {
         ResolvedDiscoveryConfig::new(cli, pyproject, Path::new("."))
     }
 
+    fn raw(patterns: &[FilePattern]) -> Vec<&str> {
+        patterns.iter().map(|p| p.pattern.as_str()).collect()
+    }
+
     /// Helper to create a file in a temp dir.
     fn create_file(base: &Path, relative: &str) {
         let path = base.join(relative);
@@ -359,12 +378,12 @@ mod tests {
     fn defaults() {
         let config = resolved(&default_cli(), &default_pyproject());
         assert_eq!(
-            config.include,
+            raw(&config.include),
             vec!["*.html", "*.jinja", "*.jinja2", "*.j2"]
         );
-        assert!(config.exclude.contains(&".git".to_string()));
-        assert!(config.exclude.contains(&".venv".to_string()));
-        assert!(config.exclude.contains(&"node_modules".to_string()));
+        assert!(raw(&config.exclude).contains(&".git"));
+        assert!(raw(&config.exclude).contains(&".venv"));
+        assert!(raw(&config.exclude).contains(&"node_modules"));
         assert!(config.respect_gitignore);
     }
 
@@ -375,7 +394,7 @@ mod tests {
             ..Default::default()
         };
         let config = resolved(&default_cli(), &pyproject);
-        assert_eq!(config.exclude, vec!["custom_dir"]);
+        assert_eq!(raw(&config.exclude), vec!["custom_dir"]);
     }
 
     #[test]
@@ -385,8 +404,8 @@ mod tests {
             ..Default::default()
         };
         let config = resolved(&default_cli(), &pyproject);
-        assert!(config.exclude.contains(&".git".to_string()));
-        assert!(config.exclude.contains(&"vendor".to_string()));
+        assert!(raw(&config.exclude).contains(&".git"));
+        assert!(raw(&config.exclude).contains(&"vendor"));
     }
 
     #[test]
@@ -400,7 +419,7 @@ mod tests {
             ..Default::default()
         };
         let config = resolved(&cli, &pyproject);
-        assert_eq!(config.exclude, vec!["migrations"]);
+        assert_eq!(raw(&config.exclude), vec!["migrations"]);
     }
 
     #[test]
@@ -414,8 +433,8 @@ mod tests {
             ..Default::default()
         };
         let config = resolved(&cli, &pyproject);
-        assert!(config.exclude.contains(&"pyproject_extra".to_string()));
-        assert!(config.exclude.contains(&"cli_extra".to_string()));
+        assert!(raw(&config.exclude).contains(&"pyproject_extra"));
+        assert!(raw(&config.exclude).contains(&"cli_extra"));
     }
 
     #[test]
@@ -430,10 +449,10 @@ mod tests {
             ..Default::default()
         };
         let config = resolved(&cli, &pyproject);
-        assert!(config.exclude.contains(&"migrations".to_string()));
-        assert!(config.exclude.contains(&"build".to_string()));
-        assert!(config.exclude.contains(&"vendor".to_string()));
-        assert!(!config.exclude.contains(&".git".to_string()));
+        assert!(raw(&config.exclude).contains(&"migrations"));
+        assert!(raw(&config.exclude).contains(&"build"));
+        assert!(raw(&config.exclude).contains(&"vendor"));
+        assert!(!raw(&config.exclude).contains(&".git"));
     }
 
     #[test]
@@ -443,7 +462,7 @@ mod tests {
             ..Default::default()
         };
         let config = resolved(&default_cli(), &pyproject);
-        assert_eq!(config.include, vec!["*.txt"]);
+        assert_eq!(raw(&config.include), vec!["*.txt"]);
     }
 
     #[test]
@@ -454,7 +473,7 @@ mod tests {
         };
         let config = resolved(&default_cli(), &pyproject);
         assert_eq!(
-            config.include,
+            raw(&config.include),
             vec!["*.html", "*.jinja", "*.jinja2", "*.j2", "*.djhtml"]
         );
     }

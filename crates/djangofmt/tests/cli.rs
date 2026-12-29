@@ -383,12 +383,12 @@ fn format_cli_exclude_is_relative_to_the_cwd() {
         .file("app[1]/templates/generated/g.html", unformatted)
         .file("app[1]/templates/legacy/l.html", unformatted)
         .file("app[1]/templates/vendor/v.html", unformatted);
-    let vendor = ["templates", "vendor"].join(std::path::MAIN_SEPARATOR_STR);
+    // Windows accepts both separators.
     let legacy = ["templates", "legacy"].join(std::path::MAIN_SEPARATOR_STR);
     assert_cmd_snapshot_tmpdir!(
         cli()
             .current_dir(project.join("app[1]"))
-            .args(["--check", "--exclude", &vendor, "--extend-exclude", &legacy, "."]),
+            .args(["--check", "--exclude", "templates/vendor", "--extend-exclude", &legacy, "."]),
         @"
     success: false
     exit_code: 1
