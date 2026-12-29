@@ -47,13 +47,13 @@ pub fn normalize_path<P: AsRef<Path>>(path: P) -> PathBuf {
     normalize_path_to(path, get_cwd())
 }
 
-/// Anchor a glob at the (already glob-escaped) project root.
+/// Anchor a glob at `root`, whose own glob metacharacters are matched literally.
 ///
 /// Resolves `.` and `..` lexically; absolute patterns are cleaned but kept as-is.
 /// Shared by file discovery and per-file-ignores.
 #[must_use]
-pub fn normalize_glob(escaped_root: &str, pattern: &str) -> String {
-    normalize_path_to(pattern, escaped_root)
+pub fn normalize_glob(root: &Path, pattern: &str) -> String {
+    normalize_path_to(pattern, globset::escape(&root.to_string_lossy()))
         .to_string_lossy()
         .into_owned()
 }

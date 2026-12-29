@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use globset::{Glob, GlobSet, GlobSetBuilder, escape};
+use globset::{Glob, GlobSet, GlobSetBuilder};
 use ignore::WalkBuilder;
 use tracing::{debug, warn};
 
@@ -38,22 +38,20 @@ pub const DEFAULT_EXCLUDE: &[&str] = &[
 ];
 
 /// A file pattern, kept as written along with its glob anchored at the directory it is relative to.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct FilePattern {
     pattern: String,
     absolute: String,
 }
 
 impl FilePattern {
-    /// Anchor every pattern at `root`.
     fn anchor_all<S: AsRef<str>>(patterns: &[S], root: &Path) -> Vec<Self> {
-        let escaped_root = escape(&root.to_string_lossy());
         patterns
             .iter()
             .map(AsRef::as_ref)
             .map(|pattern| Self {
                 pattern: pattern.to_string(),
-                absolute: crate::fs::normalize_glob(&escaped_root, pattern),
+                absolute: crate::fs::normalize_glob(root, pattern),
             })
             .collect()
     }
@@ -70,7 +68,7 @@ pub struct ResolvedDiscoveryConfig {
     pub respect_gitignore: bool,
     /// Enforce exclusions, even for paths passed to djangofmt directly on the command-line.
     pub force_exclude: bool,
-    /// Directory of the `pyproject.toml`, which its patterns are relative to.
+    /// Directory of the `pyproject.toml`, where the ancestor check of explicit paths stops.
     pub project_root: PathBuf,
 }
 
@@ -120,8 +118,8 @@ impl ResolvedDiscoveryConfig {
     }
 }
 
-/// Include or exclude patterns: every pattern anchored at its root, and
-/// separator-free patterns also added bare so they match any basename (or, since `*` crosses `/`, any path for globs like `*.html`).
+/// Include or exclude patterns: every pattern anchored at its root,
+/// and separator-free patterns also added bare so they match any basename (or, since `*` crosses `/`, any path for globs like `*.html`).
 struct PathMatcher {
     set: GlobSet,
 }
@@ -193,7 +191,7 @@ pub fn resolve_files(
     let mut dirs: Vec<PathBuf> = vec![];
 
     // Paths are normalized lexically (absolute, `.`/`..` resolved, symlinks untouched)
-    // so they line up with the patterns anchored at the project root.
+    // so they line up with the anchored patterns.
     for path in paths {
         if !path.exists() {
             return Err(Error::Resolve(format!(

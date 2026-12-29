@@ -383,7 +383,7 @@ fn format_cli_exclude_is_relative_to_the_cwd() {
         .file("app[1]/templates/generated/g.html", unformatted)
         .file("app[1]/templates/legacy/l.html", unformatted)
         .file("app[1]/templates/vendor/v.html", unformatted);
-    // Windows accepts both separators.
+    // `--exclude` covers `/`, this one the native separator.
     let legacy = ["templates", "legacy"].join(std::path::MAIN_SEPARATOR_STR);
     assert_cmd_snapshot_tmpdir!(
         cli()
@@ -1103,10 +1103,11 @@ fn cli_help() {
 
     File selection:
           --exclude <FILE_PATTERN>
-              List of file path patterns to exclude. If provided, replaces the default excludes
+              List of file path patterns to exclude, relative to the working directory. If provided,
+              replaces the default excludes
 
           --extend-exclude <FILE_PATTERN>
-              List of file path patterns to add to the excluded paths
+              List of file path patterns to add to the excluded paths, relative to the working directory
 
           --respect-gitignore
               Respect `.gitignore` files when discovering files. Use `--no-respect-gitignore` to disable
