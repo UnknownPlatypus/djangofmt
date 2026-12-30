@@ -8,6 +8,7 @@ use miette::SourceSpan;
 use smallvec::SmallVec;
 
 use crate::django_version::DjangoVersion;
+use crate::html_spec;
 use crate::lint_context::{DiagnosticGuard, LintContext};
 use crate::registry::Rule;
 use crate::rule_set::RuleSet;
@@ -297,6 +298,10 @@ impl<'a> Checker<'a> {
             }
             return;
         }
+        if html_spec::is_aria(attr.name) {
+            self.visit_aria_attribute(attr, element);
+            return;
+        }
 
         if self.is_rule_enabled(Rule::InvalidAttrValue) {
             rules::correctness::invalid_attr_value::check(self, attr, element);
@@ -329,6 +334,16 @@ impl<'a> Checker<'a> {
             if self.is_rule_enabled(Rule::FormActionWhitespace) {
                 rules::style::form_action_whitespace::check(self, attr);
             }
+        }
+    }
+
+    /// Out of line so other attributes need no stack frame for it.
+    #[inline(never)]
+    fn visit_aria_attribute(&self, attr: &NativeAttribute<'a>, element: &Element<'a>) {
+        if self.is_rule_enabled(Rule::InvalidAttrValue)
+            && let Some(aria) = html_spec::aria_attr(attr.name)
+        {
+            rules::correctness::invalid_attr_value::check_aria(self, attr, element, aria);
         }
     }
 

@@ -43,3 +43,24 @@
 <!-- Conditional applicability attributes still enforce their enum -->
 <script src="/app.js" crossorigin="bogus"></script>
 <a href="/" referrerpolicy="bogus">Home</a>
+
+<!-- Role close to a known one -->
+<div role="dialogue"></div>
+
+<!-- Real-world role ARIA does not define -->
+<ul role="nav"></ul>
+
+<!-- Abstract roles are not for authors -->
+<div role="landmark"></div>
+
+<!-- Only the unknown roles of a fallback list -->
+<div role="doc-subtitle headin foo">Subtitle</div>
+
+<!-- ARIA state whatever its case, on an SVG element -->
+<svg ARIA-HIDDEN="yes"></svg>
+
+<!-- One keyword, not a list -->
+<div aria-live="polite assertive"></div>
+
+<!-- List of keywords -->
+<div aria-relevant="additions bogus"></div>

@@ -157,4 +157,81 @@ source: crates/djangofmt_lint/tests/check/main.rs
  45 │ <a href="/" referrerpolicy="bogus">Home</a>
     ·                             ──┬──
     ·                               ╰── here
+ 46 │ 
     ╰────
+
+  × Invalid value `dialogue` for attribute `role`
+    ╭─[tests/check/invalid_attr_value/invalid_attr_value.invalid.html:48:12]
+ 47 │ <!-- Role close to a known one -->
+ 48 │ <div role="dialogue"></div>
+    ·            ────┬───
+    ·                ╰── here
+ 49 │ 
+    ╰────
+  help: Did you mean `dialog`?
+
+  × Invalid value `nav` for attribute `role`
+    ╭─[tests/check/invalid_attr_value/invalid_attr_value.invalid.html:51:11]
+ 50 │ <!-- Real-world role ARIA does not define -->
+ 51 │ <ul role="nav"></ul>
+    ·           ─┬─
+    ·            ╰── here
+ 52 │ 
+    ╰────
+
+  × Invalid value `landmark` for attribute `role`
+    ╭─[tests/check/invalid_attr_value/invalid_attr_value.invalid.html:54:12]
+ 53 │ <!-- Abstract roles are not for authors -->
+ 54 │ <div role="landmark"></div>
+    ·            ────┬───
+    ·                ╰── here
+ 55 │ 
+    ╰────
+
+  × Invalid value `headin` for attribute `role`
+    ╭─[tests/check/invalid_attr_value/invalid_attr_value.invalid.html:57:25]
+ 56 │ <!-- Only the unknown roles of a fallback list -->
+ 57 │ <div role="doc-subtitle headin foo">Subtitle</div>
+    ·                         ───┬──
+    ·                            ╰── here
+ 58 │ 
+    ╰────
+  help: Did you mean `heading`?
+
+  × Invalid value `foo` for attribute `role`
+    ╭─[tests/check/invalid_attr_value/invalid_attr_value.invalid.html:57:32]
+ 56 │ <!-- Only the unknown roles of a fallback list -->
+ 57 │ <div role="doc-subtitle headin foo">Subtitle</div>
+    ·                                ─┬─
+    ·                                 ╰── here
+ 58 │ 
+    ╰────
+
+  × Invalid value `yes` for attribute `ARIA-HIDDEN`
+    ╭─[tests/check/invalid_attr_value/invalid_attr_value.invalid.html:60:19]
+ 59 │ <!-- ARIA state whatever its case, on an SVG element -->
+ 60 │ <svg ARIA-HIDDEN="yes"></svg>
+    ·                   ─┬─
+    ·                    ╰── here
+ 61 │ 
+    ╰────
+  help: Use one of: false, true, undefined
+
+  × Invalid value `polite assertive` for attribute `aria-live`
+    ╭─[tests/check/invalid_attr_value/invalid_attr_value.invalid.html:63:17]
+ 62 │ <!-- One keyword, not a list -->
+ 63 │ <div aria-live="polite assertive"></div>
+    ·                 ────────┬───────
+    ·                         ╰── here
+ 64 │ 
+    ╰────
+  help: Use one of: assertive, off, polite
+
+  × Invalid value `bogus` for attribute `aria-relevant`
+    ╭─[tests/check/invalid_attr_value/invalid_attr_value.invalid.html:66:31]
+ 65 │ <!-- List of keywords -->
+ 66 │ <div aria-relevant="additions bogus"></div>
+    ·                               ──┬──
+    ·                                 ╰── here
+    ╰────
+  help: Use one of: additions, all, removals, text

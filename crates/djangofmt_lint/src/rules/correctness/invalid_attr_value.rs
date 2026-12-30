@@ -3,7 +3,7 @@ use std::borrow::Cow;
 use markup_fmt::ast::{Element, NativeAttribute};
 
 use crate::Checker;
-use crate::html_spec::{self, is_keyword};
+use crate::html_spec::{self, AriaAttr, is_keyword, takes_aria};
 use crate::registry::{Rule, RuleCategory};
 use crate::rules::helpers::{closest_match, contains_interpolation};
 use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
@@ -12,29 +12,33 @@ use crate::violation::{Violation, ViolationMetadata, derive_message_formats};
 const MAX_LISTED_KEYWORDS: usize = 8;
 
 /// ## What it does
-/// Checks for HTML attributes whose value is not one of the keywords the HTML specification allows,
-/// such as `<form method>`, `<input type>` or `<img loading>`.
+/// Checks for attributes whose value is not one of the keywords the HTML and ARIA specifications
+/// allow, such as `<form method>`, `<img loading>`, `role` or `aria-live`.
 ///
 /// ## Why is this bad?
 /// Browsers silently ignore an unknown keyword and fall back to a default, which usually does not
 /// match the author's intent: `<form method="put">` sends a `GET` request and
-/// `<img loading="lazzy">` loads eagerly. The resulting bug is easy to miss because the page still
-/// renders.
+/// `<img loading="lazzy">` loads eagerly. An unknown `role` is dropped, so assistive technologies
+/// announce the element as if it had none. These bugs are easy to miss because the page still renders.
 ///
 /// ## Example
 ///
 /// ```html
 /// <form method="put"></form>
+/// <div role="dialogue"></div>
 /// ```
 ///
 /// Use instead:
 ///
 /// ```html
 /// <form method="post"></form>
+/// <div role="dialog"></div>
 /// ```
 ///
 /// ## References
 /// - [HTML Living Standard: Keywords and enumerated attributes](https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#keywords-and-enumerated-attributes)
+/// - [WAI-ARIA: Definition of Roles](https://www.w3.org/TR/wai-aria/#role_definitions)
+/// - [WAI-ARIA: Definitions of States and Properties](https://www.w3.org/TR/wai-aria/#state_prop_def)
 #[derive(Debug, PartialEq, Eq, ViolationMetadata)]
 #[violation_metadata(stable_since = "0.2.5")]
 pub struct InvalidAttrValue<'a> {
@@ -100,10 +104,38 @@ fn check_candidate(
     let Some(keywords) = candidate.keywords(tag, name) else {
         return;
     };
-    if is_keyword(keywords, value) {
+    if is_keyword(keywords, value) || is_dynamic(value) {
         return;
     }
     report_invalid(checker, name, value, keywords);
+}
+
+/// Check `role` or an `aria-*` attribute for words outside its keywords.
+pub fn check_aria(
+    checker: &Checker<'_>,
+    attr: &NativeAttribute<'_>,
+    element: &Element<'_>,
+    aria: &'static AriaAttr,
+) {
+    let Some((value, _)) = attr.value else {
+        return;
+    };
+    for keyword in aria.invalid_keywords(value) {
+        if is_dynamic(value) || !takes_aria(element.tag_name) {
+            return;
+        }
+        report_invalid(checker, attr.name, keyword, aria.keywords);
+    }
+}
+
+/// Whether the browser may read another value than the source shows.
+/// A character reference such as `la&#122;y` may decode to a keyword.
+#[cold]
+fn is_dynamic(value: &str) -> bool {
+    contains_interpolation(value)
+        || value
+            .split_once('&')
+            .is_some_and(|(_, rest)| rest.contains(';'))
 }
 
 #[cold]
@@ -113,15 +145,6 @@ fn report_invalid(
     value: &str,
     keywords: &'static [&'static str],
 ) {
-    // A character reference such as `la&#122;y` may decode to a keyword.
-    if contains_interpolation(value)
-        || value
-            .split_once('&')
-            .is_some_and(|(_, rest)| rest.contains(';'))
-    {
-        return;
-    }
-
     checker.report_diagnostic(
         &InvalidAttrValue {
             value,
