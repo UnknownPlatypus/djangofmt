@@ -117,6 +117,9 @@ impl<'a> Checker<'a> {
         if self.is_rule_enabled(Rule::MissingDoctype) {
             rules::style::missing_doctype::check(self, root);
         }
+        if self.is_rule_enabled(Rule::ContentOutsideBlock) {
+            rules::correctness::content_outside_block::check(self, root);
+        }
 
         for node in &root.children {
             self.visit_node(node);

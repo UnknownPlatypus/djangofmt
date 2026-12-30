@@ -1,0 +1,16 @@
+{%- extends "base.html" -%}
+
+<!-- Variable: Jinja does not even evaluate it -->
+{{ render_menu() }}
+{%- block a -%}{%- endblock -%}
+
+<!-- A raw body is text -->
+{% raw %}{{ title }}{% endraw %}
+{% block b %}{% endblock %}
+
+<!-- Real-world: edent/SuperTinyIcons src/sti/templates/index.html -->
+<style>
+{% block style %}{{ super() }}
+    .thumb img { border-radius: 0; }
+{% endblock %}
+</style>
