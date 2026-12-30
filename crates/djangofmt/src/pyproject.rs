@@ -255,8 +255,6 @@ impl UnsortedTailwindClassesOptions {
 #[derive(Deserialize, Debug)]
 struct PyProject {
     tool: Option<Tool>,
-    /// The PEP 621 table, left untyped because we don't do strong validation and only infer loosely.
-    project: Option<toml::Value>,
 }
 
 /// The string entries of `[project] dependencies`, ignoring anything shaped differently.
@@ -300,10 +298,13 @@ fn find_settings_toml(path: &Path) -> Result<Option<PathBuf>> {
 }
 
 /// Infer `target-version` from the nearest `pyproject.toml` with a usable `django` requirement.
+///
+/// Read untyped, so that invalid djangofmt settings in a file not in use don't hide its requirement.
 fn find_fallback_target_version(path: &Path) -> Option<DjangoVersion> {
     path.ancestors().find_map(|directory| {
-        let pyproject = parse_pyproject_toml(&directory.join("pyproject.toml")).ok()?;
-        infer_target_version(project_dependencies(pyproject.project.as_ref()))
+        let content = fs::read_to_string(directory.join("pyproject.toml")).ok()?;
+        let pyproject: toml::Table = toml::from_str(&content).ok()?;
+        infer_target_version(project_dependencies(pyproject.get("project")))
     })
 }
 
@@ -480,6 +481,21 @@ mod tests {
             Some(DjangoVersion::new(4, 2))
         );
         assert_eq!(root, project.join(expected_root));
+    }
+
+    #[test]
+    fn resolve_infers_target_version_from_a_parent_with_invalid_settings() {
+        let project = Project::new()
+            .file(
+                "pyproject.toml",
+                "[project]\ndependencies = [\"django>=4.2\"]\n[tool.djangofmt]\nunknown = 1\n",
+            )
+            .file("app/pyproject.toml", "[tool.djangofmt]\n");
+        let (settings, _) = resolve(&project.join("app")).unwrap();
+        assert_eq!(
+            settings.lint.and_then(|lint| lint.target_version),
+            Some(DjangoVersion::new(4, 2))
+        );
     }
 
     /// The configured parent proves the broken file is reported, not skipped.
