@@ -31,17 +31,6 @@ DEFAULT_TARGETS: Final[list[Project]] = [
         ),
         cli_options=CliOptions(
             profile=Profile.JINJA,
-            exclude={
-                ExcludeReason.DYNAMIC_TAG_NAME: (
-                    "{{cookiecutter.project_slug}}/{{cookiecutter.project_slug}}/templates/allauth/elements/button.html",
-                ),
-                ExcludeReason.TAG_SPANS_TEMPLATE_BLOCK: (
-                    "{{cookiecutter.project_slug}}/{{cookiecutter.project_slug}}/templates/allauth/layouts/entrance.html",
-                    "{{cookiecutter.project_slug}}/{{cookiecutter.project_slug}}/templates/base.html",
-                    "{{cookiecutter.project_slug}}/{{cookiecutter.project_slug}}/templates/users/user_detail.html",
-                    "{{cookiecutter.project_slug}}/{{cookiecutter.project_slug}}/templates/users/user_form.html",
-                ),
-            },
         ),
     ),
     Project(

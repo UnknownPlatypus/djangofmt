@@ -23,8 +23,6 @@ pub struct Checker<'a> {
     /// Block names collected during the traversal.
     /// Inline-backed: templates rarely exceed a handful of blocks, so the common case never allocates.
     block_names: SmallVec<[&'a str; 8]>,
-    /// Inside a Jinja `{% raw %}` body, where template tags are literal text.
-    in_raw: bool,
 }
 
 impl<'a> Checker<'a> {
@@ -33,7 +31,6 @@ impl<'a> Checker<'a> {
         Self {
             context,
             block_names: SmallVec::new_const(),
-            in_raw: false,
         }
     }
 
@@ -176,9 +173,6 @@ impl<'a> Checker<'a> {
 
     /// The caller reads `name`, so a block's opener shares it with the block rules.
     fn visit_jinja_tag(&mut self, tag: &JinjaTag<'a>, name: &'a str) {
-        if self.in_raw {
-            return;
-        }
         match name {
             "block" => {
                 if self.is_rule_enabled(Rule::DuplicateBlockName)
@@ -333,7 +327,6 @@ impl<'a> Checker<'a> {
     }
 
     fn visit_jinja_block(&mut self, block: &JinjaBlock<'a, Node<'a>>) {
-        let outer_raw = self.in_raw;
         self.visit_opener(block);
         for item in &block.body {
             if let JinjaTagOrChildren::Children(children) = item {
@@ -342,7 +335,6 @@ impl<'a> Checker<'a> {
                 }
             }
         }
-        self.in_raw = outer_raw;
     }
 
     /// Shared by both block visitors, which differ only in how they visit children.
@@ -352,9 +344,6 @@ impl<'a> Checker<'a> {
         };
         let name = self.tag_name(opener);
         self.visit_jinja_tag(opener, name);
-        if self.in_raw {
-            return;
-        }
         if matches!(name, "blocktranslate" | "blocktrans")
             && self.is_rule_enabled(Rule::UntrimmedBlocktranslate)
         {
@@ -363,12 +352,10 @@ impl<'a> Checker<'a> {
         if self.is_rule_enabled(Rule::EndblockLabel) {
             rules::style::endblock_label::check(self, block, name);
         }
-        // Django has no `raw` tag; only Jinja parses one into a block.
-        self.in_raw = !self.is_django() && name == "raw";
     }
 
     fn record_text_block_names(&mut self, raw: &'a str) {
-        if !self.in_raw && self.is_rule_enabled(Rule::DuplicateBlockName) {
+        if self.is_rule_enabled(Rule::DuplicateBlockName) {
             self.block_names
                 .extend(rules::correctness::duplicate_block_name::block_names_in_text(raw));
         }
@@ -379,7 +366,6 @@ impl<'a> Checker<'a> {
         block: &JinjaBlock<'a, Attribute<'a>>,
         element: &Element<'a>,
     ) {
-        let outer_raw = self.in_raw;
         self.visit_opener(block);
         for item in &block.body {
             if let JinjaTagOrChildren::Children(children) = item {
@@ -388,7 +374,6 @@ impl<'a> Checker<'a> {
                 }
             }
         }
-        self.in_raw = outer_raw;
     }
 }
 
