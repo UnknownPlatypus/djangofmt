@@ -1,3 +1,5 @@
+use std::cell::OnceCell;
+
 use markup_fmt::Language;
 use markup_fmt::ast::{
     Attribute, Element, JinjaBlock, JinjaInterpolation, JinjaTag, JinjaTagOrChildren,
@@ -5,6 +7,7 @@ use markup_fmt::ast::{
 };
 use markup_fmt::parser::parse_jinja_tag_name;
 use miette::SourceSpan;
+use rustc_hash::FxHashSet;
 use smallvec::SmallVec;
 
 use crate::django_version::DjangoVersion;
@@ -12,6 +15,7 @@ use crate::lint_context::{DiagnosticGuard, LintContext};
 use crate::registry::Rule;
 use crate::rule_set::RuleSet;
 use crate::rules;
+use crate::rules::helpers::{name_from_tag_content, tag_names_in_text};
 use crate::violation::Violation;
 use djangofmt_syntax::dtl;
 use djangofmt_syntax::{CommentDelimiters, HTML_COMMENT, TEMPLATE_COMMENT};
@@ -25,6 +29,8 @@ pub struct Checker<'a> {
     block_names: SmallVec<[&'a str; 8]>,
     /// Inside a Jinja `{% raw %}` body, where template tags are literal text.
     in_raw: bool,
+    /// See [`Self::partial_names`].
+    partial_names: OnceCell<FxHashSet<&'a str>>,
 }
 
 impl<'a> Checker<'a> {
@@ -34,6 +40,7 @@ impl<'a> Checker<'a> {
             context,
             block_names: SmallVec::new_const(),
             in_raw: false,
+            partial_names: OnceCell::new(),
         }
     }
 
@@ -60,6 +67,12 @@ impl<'a> Checker<'a> {
     #[must_use]
     pub fn block_names(&self) -> &[&'a str] {
         &self.block_names
+    }
+
+    /// Names of the partials the source defines, collected on the first call.
+    pub fn partial_names(&self) -> &FxHashSet<&'a str> {
+        self.partial_names
+            .get_or_init(|| tag_names_in_text(self.context.source(), "partialdef").collect())
     }
 
     /// Compute the byte offset of a string slice within the source.
@@ -182,10 +195,7 @@ impl<'a> Checker<'a> {
         match name {
             "block" => {
                 if self.is_rule_enabled(Rule::DuplicateBlockName)
-                    && let Some(name) =
-                        rules::correctness::duplicate_block_name::block_name_from_content(
-                            tag.content,
-                        )
+                    && let Some(name) = name_from_tag_content(tag.content, "block")
                 {
                     self.block_names.push(name);
                 }
@@ -369,8 +379,7 @@ impl<'a> Checker<'a> {
 
     fn record_text_block_names(&mut self, raw: &'a str) {
         if !self.in_raw && self.is_rule_enabled(Rule::DuplicateBlockName) {
-            self.block_names
-                .extend(rules::correctness::duplicate_block_name::block_names_in_text(raw));
+            self.block_names.extend(tag_names_in_text(raw, "block"));
         }
     }
 

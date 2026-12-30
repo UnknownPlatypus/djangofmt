@@ -1,7 +1,4 @@
 use std::borrow::Cow;
-use std::sync::LazyLock;
-
-use memchr::memmem::Finder;
 
 use crate::Checker;
 use crate::registry::{Rule, RuleCategory};
@@ -57,38 +54,6 @@ impl Violation for DuplicateBlockName<'_> {
             .into(),
         )
     }
-}
-
-/// The names of `{% block %}` tags written in text the parser leaves unread, such as a `<script>`
-/// body or an HTML comment. Django still parses them.
-pub fn block_names_in_text(raw: &str) -> impl Iterator<Item = &str> {
-    /// Built once: these bodies are often short, and a per-call searcher costs more than the scan.
-    static OPENING: LazyLock<Finder<'static>> = LazyLock::new(|| Finder::new(b"{%"));
-
-    OPENING.find_iter(raw.as_bytes()).filter_map(|start| {
-        let tag = &raw[start + 2..];
-        // Locating `%}` is the costly half, so drop the tags that cannot be a block first.
-        if !tag
-            .trim_start_matches(['+', '-'])
-            .trim_start()
-            .starts_with("block")
-        {
-            return None;
-        }
-        block_name_from_content(tag.split("%}").next()?)
-    })
-}
-
-/// `{% block NAME %}`: one whitespace pass yields the tag (token 0) then the name (token 1).
-/// Strip `{%-`/`{%+` markers first; otherwise they become a leading token and shift the name.
-pub fn block_name_from_content(content: &str) -> Option<&str> {
-    let mut tokens = content
-        .trim_start_matches(['+', '-'])
-        .split_ascii_whitespace();
-    if tokens.next() != Some("block") {
-        return None;
-    }
-    tokens.next()
 }
 
 /// Flag every block name that occurs more than once, reporting each occurrence after the first.

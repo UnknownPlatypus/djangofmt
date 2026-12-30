@@ -1,8 +1,10 @@
 use std::iter;
 use std::slice;
+use std::sync::LazyLock;
 
 use djangofmt_syntax::CommentDelimiters;
 use markup_fmt::ast::{Attribute, JinjaTagOrChildren, NativeAttribute};
+use memchr::memmem::Finder;
 use smallvec::{SmallVec, smallvec};
 
 use crate::{Checker, LintContext};
@@ -13,6 +15,38 @@ use crate::{Checker, LintContext};
 #[inline]
 pub fn contains_interpolation(value: &str) -> bool {
     value.contains("{{") || value.contains("{%") || value.contains("{#")
+}
+
+/// The names in the `{% TAG NAME %}` tags of `raw`, read without the parser: Django also parses
+/// the tags in text it leaves unread, such as a `<script>` body or an HTML comment.
+pub fn tag_names_in_text<'s>(raw: &'s str, tag: &str) -> impl Iterator<Item = &'s str> {
+    /// Built once: these bodies are often short, and a per-call searcher costs more than the scan.
+    static OPENING: LazyLock<Finder<'static>> = LazyLock::new(|| Finder::new(b"{%"));
+
+    OPENING.find_iter(raw.as_bytes()).filter_map(move |start| {
+        let content = &raw[start + 2..];
+        // Locating `%}` is the costly half, so drop the other tags first.
+        if !content
+            .trim_start_matches(['+', '-'])
+            .trim_start()
+            .starts_with(tag)
+        {
+            return None;
+        }
+        name_from_tag_content(content.split("%}").next()?, tag)
+    })
+}
+
+/// `{% TAG NAME %}`: one whitespace pass yields the tag (token 0) then the name (token 1).
+/// Strip `{%-`/`{%+` markers first; otherwise they become a leading token and shift the name.
+pub fn name_from_tag_content<'s>(content: &'s str, tag: &str) -> Option<&'s str> {
+    let mut tokens = content
+        .trim_start_matches(['+', '-'])
+        .split_ascii_whitespace();
+    if tokens.next() != Some(tag) {
+        return None;
+    }
+    tokens.next()
 }
 
 /// A [django-cotton](https://django-cotton.com) component (`<c-button>`), whose attributes and

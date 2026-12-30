@@ -59,37 +59,37 @@ source: crates/djangofmt_lint/tests/check/main.rs
     ╰────
 
   × Invalid rule code in suppression: `gone-rule`
-    ╭─[tests/check/invalid_ignore_code/invalid_ignore_code.invalid.html:26:27]
+    ╭─[tests/check/invalid_ignore_code/invalid_ignore_code.invalid.html:26:28]
  25 │ <!-- A comment sharing its line keeps the line -->
- 26 │ <div>{# djangofmt: ignore[gone-rule] #}<p>hi</p></div>
-    ·                           ────┬────
-    ·                               ╰── here
- 27 │ 
+ 26 │ <div> {# djangofmt: ignore[gone-rule] #}
+    ·                            ────┬────
+    ·                                ╰── here
+ 27 │ <p>hi</p></div>
     ╰────
 
   × Invalid rule code in suppression: `all`, `correctness`
-    ╭─[tests/check/invalid_ignore_code/invalid_ignore_code.invalid.html:29:1]
- 28 │ <!-- Selector words are no ignore codes: neither `all` nor a rule category names a rule -->
- 29 │ {# djangofmt: ignore[all, correctness] #}
+    ╭─[tests/check/invalid_ignore_code/invalid_ignore_code.invalid.html:30:1]
+ 29 │ <!-- Selector words are no ignore codes: neither `all` nor a rule category names a rule -->
+ 30 │ {# djangofmt: ignore[all, correctness] #}
     · ────────────────────┬────────────────────
     ·                     ╰── here
- 30 │ <div></div>
+ 31 │ <div></div>
     ╰────
 
   × Invalid rule code in suppression: `not-a-rule`
-    ╭─[tests/check/invalid_ignore_code/invalid_ignore_code.invalid.html:33:1]
- 32 │ <!-- The same code listed twice is one mistake -->
- 33 │ {# djangofmt: ignore[not-a-rule, not-a-rule] #}
+    ╭─[tests/check/invalid_ignore_code/invalid_ignore_code.invalid.html:34:1]
+ 33 │ <!-- The same code listed twice is one mistake -->
+ 34 │ {# djangofmt: ignore[not-a-rule, not-a-rule] #}
     · ───────────────────────┬───────────────────────
     ·                        ╰── here
- 34 │ <div></div>
+ 35 │ <div></div>
     ╰────
 
   × Invalid rule code in suppression: `stale-rule`
-    ╭─[tests/check/invalid_ignore_code/invalid_ignore_code.invalid.html:37:22]
- 36 │ <!-- Deleting the comment takes its free-text reason along, so that fix is unsafe -->
- 37 │ {# djangofmt: ignore[stale-rule]: kept until someone checks what replaced it #}
+    ╭─[tests/check/invalid_ignore_code/invalid_ignore_code.invalid.html:38:22]
+ 37 │ <!-- Deleting the comment takes its free-text reason along, so that fix is unsafe -->
+ 38 │ {# djangofmt: ignore[stale-rule]: kept until someone checks what replaced it #}
     ·                      ─────┬────
     ·                           ╰── here
- 38 │ <div></div>
+ 39 │ <div></div>
     ╰────
