@@ -5,24 +5,24 @@ source: crates/djangofmt_lint/tests/check/main.rs
 {% blocktranslate trimmed %}This string will have {{ value }} inside.{% endblocktranslate %}
 
 <!-- with clause -->
-{% blocktranslate trimmed with amount=article.price %}
+{% blocktranslate with amount=article.price %}
 That will cost $ {{ amount }}.
 {% endblocktranslate %}
 
 <!-- multiple with -->
-{% blocktranslate trimmed with book_t=book|title author_t=author|title %}
+{% blocktranslate with book_t=book|title author_t=author|title %}
 This is {{ book_t }} by {{ author_t }}
 {% endblocktranslate %}
 
 <!-- count + plural -->
-{% blocktranslate trimmed count counter=list|length %}
+{% blocktranslate count counter=list|length %}
 There is {{ counter }} {{ name }} object.
 {% plural %}
 There are {{ counter }} {{ name }} objects.
 {% endblocktranslate %}
 
 <!-- with + count + plural -->
-{% blocktranslate trimmed with amount=article.price count years=i.length %}
+{% blocktranslate with amount=article.price count years=i.length %}
 That will cost $ {{ amount }} per year.
 {% plural %}
 That will cost $ {{ amount }} per {{ years }} years.
@@ -41,14 +41,14 @@ That will cost $ {{ amount }} per {{ years }} years.
 {% blocktranslate trimmed context message_context %}May{% endblocktranslate %}
 
 <!-- Django test: count + context (count first, no `with`) -->
-{% blocktranslate trimmed count number=1 context "super search" %}
+{% blocktranslate count number=1 context "super search" %}
 {{ number }} super result
 {% plural %}
 {{ number }} super results
 {% endblocktranslate %}
 
 <!-- Legacy `count ... as` syntax -->
-{% blocktranslate trimmed count number as counter %}
+{% blocktranslate count number as counter %}
 {{ counter }} result
 {% plural %}
 {{ counter }} results
@@ -66,13 +66,29 @@ That will cost $ {{ amount }} per {{ years }} years.
 {% endif %}
 
 <!-- Article: HTML-wrapped multi-line content (leaks indentation) -->
-<p>{% blocktranslate trimmed %}
+<p>{% blocktranslate %}
   With leading and trailing whitespace.
 {% endblocktranslate %}</p>
 
 <!-- Article: nested HTML indentation -->
 <div>
-  <p>{% blocktranslate trimmed %}
+  <p>{% blocktranslate %}
     Nested indentation problem.
   {% endblocktranslate %}</p>
 </div>
+
+<!-- One line, padded: `trimmed` strips the padding -->
+{% blocktranslate %} Padded {% endblocktranslate %}
+
+<!-- One line with a plural part: each part is stripped -->
+{% blocktranslate count n=items|length %}One item {% plural %} {{ n }} items{% endblocktranslate %}
+
+<!-- Two lines, not padded: `trimmed` joins them -->
+{% blocktranslate %}Hello
+  world{% endblocktranslate %}
+
+<!-- Lone CR: Django reads it as a newline -->
+{% blocktranslate %}Helloworld{% endblocktranslate %}
+
+<!-- U+001F at the edge: Python strips it as whitespace -->
+{% blocktranslate %}Hello{% endblocktranslate %}
