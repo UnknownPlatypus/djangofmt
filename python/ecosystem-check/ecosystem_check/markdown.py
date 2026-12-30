@@ -52,8 +52,8 @@ def format_patchset(
             hunk_lines = str(hunk).splitlines()
 
             # Add a link before the hunk
-            path = code_span(f"{file_patch.path}~L{hunk.source_start}")
-            title = f"<a href='{hunk_link}'>{path}</a>"
+            label = code_span(f"{file_patch.path}~L{hunk.source_start}")
+            title = f"<a href='{hunk_link}'>{label}</a>"
             if commit_msg:
                 title += f" <span style='white-space: nowrap;'>({code_span(commit_msg)})</span>"
             lines.append(title)
@@ -82,6 +82,15 @@ def markdown_project_section(
             if options.exclude
             else None
         ),
+    )
+
+
+def markdown_error_section(project: Project, error: BaseException) -> list[str]:
+    return markdown_project_section(
+        title="error",
+        content=code_block(str(error).strip()),
+        options=project.cli_options,
+        project=project,
     )
 
 
