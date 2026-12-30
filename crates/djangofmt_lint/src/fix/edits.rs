@@ -1,4 +1,4 @@
-use djangofmt_syntax::span;
+use djangofmt_syntax::{span, strip_bom};
 use miette::SourceSpan;
 
 use crate::fix::{Edit, Fix};
@@ -63,8 +63,7 @@ pub fn delete_comment(ctx: &LintContext<'_>, comment: &str) -> Edit {
 
     // A BOM belongs to the file rather than to the line.
     // It neither keeps the comment from being standalone, nor goes away with the line.
-    let line_before = before.strip_suffix('\u{feff}').unwrap_or(before);
-    let standalone = (line_before.is_empty() || line_before.ends_with('\n'))
+    let standalone = (strip_bom(before).is_empty() || before.ends_with('\n'))
         && (after.is_empty() || after.starts_with('\n'));
     let (delete_start, delete_end) = if standalone {
         let rest = after.strip_prefix('\n').unwrap_or(after);

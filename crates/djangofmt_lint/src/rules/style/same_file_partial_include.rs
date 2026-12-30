@@ -1,5 +1,4 @@
 use std::borrow::Cow;
-use std::collections::BTreeSet;
 use std::path::Path;
 
 use markup_fmt::ast::JinjaTag;
@@ -65,7 +64,7 @@ impl Violation for SameFilePartialInclude<'_> {
 }
 
 /// The caller guarantees the tag is an `include`.
-pub fn check(checker: &mut Checker<'_>, tag: &JinjaTag<'_>, current_path: &Path) {
+pub fn check(checker: &Checker<'_>, tag: &JinjaTag<'_>, current_path: &Path) {
     // Only a `#fragment` names a partial, so the other includes are not lexed.
     if !tag.content.contains('#') {
         return;
@@ -130,24 +129,4 @@ fn parse_partial_include<'s>(tag: &JinjaTag<'s>) -> Option<(&'s str, &'s str)> {
     }
 
     Some((template_path, fragment))
-}
-
-/// The names in the `{% partialdef <name> %}` opening tags of the source.
-pub fn partial_names(source: &str) -> BTreeSet<&str> {
-    // Each `{%`-delimited chunk that opens with `partialdef <name>` as whole tokens. Splitting on
-    // `{%` rejects `endpartialdef` for free (its chunk starts with `end`).
-    source
-        .split("{%")
-        .skip(1)
-        .filter_map(|tag| {
-            tag.trim_start_matches(['-', '+'])
-                .trim_start()
-                .strip_prefix("partialdef")
-                .filter(|rest| rest.starts_with(char::is_whitespace))?
-                .split("%}")
-                .next()?
-                .split_whitespace()
-                .next()
-        })
-        .collect()
 }

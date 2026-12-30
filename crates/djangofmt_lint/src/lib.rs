@@ -201,11 +201,12 @@ fn check_rules(
     Checker::new(&context).visit_root(parsed.ast());
     // Only when there is something to silence, or a rule on the comments is on.
     let has_diagnostics = !context.diagnostics().is_empty();
-    if has_diagnostics
-        || settings
-            .rules
-            .iter()
-            .any(|rule| rule.lint_source() == LintSource::Ignore)
+    if !parsed.ast().jinja_comments.is_empty()
+        && (has_diagnostics
+            || settings
+                .rules
+                .iter()
+                .any(|rule| rule.lint_source() == LintSource::Ignore))
     {
         suppression::check_ignores(&context, parsed.ast());
     }
