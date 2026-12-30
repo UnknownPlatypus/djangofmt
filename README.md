@@ -173,7 +173,7 @@ fix = true
 "templates/admin/*.html" = ["missing-img-alt"]
 ```
 
-`target-version` is the Django version your templates target. When unset, it comes from the minimum supported Django version in the `[project] dependencies` of the `pyproject.toml` in use.
+`target-version` is the Django version your templates target. When unset, it comes from the minimum supported Django version in the `[project] dependencies` of the `pyproject.toml` in use, or of the nearest one above it that requires Django.
 Rules that depend on it stay disabled until it is known.
 
 Every option is documented in the [settings reference](https://unknownplatypus.github.io/djangofmt/docs/settings/).
