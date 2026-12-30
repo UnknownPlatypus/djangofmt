@@ -49,7 +49,7 @@ def format_patchset(
                 hunk.source_start,
                 hunk.source_start + hunk.source_length,
             )
-            hunk_lines = str(hunk).splitlines()
+            hunk_lines = [str(line).removesuffix("\n") for line in hunk]
 
             # Add a link before the hunk
             label = code_span(f"{file_patch.path}~L{hunk.source_start}")
@@ -61,10 +61,10 @@ def format_patchset(
             # Wrap the contents of the hunk in a diff code block
             min_offset = min(
                 len(line[1:]) - len(line[1:].lstrip(" "))
-                for line in hunk_lines[1:]
+                for line in hunk_lines
                 if line.strip()
             )
-            dedented = [line[:1] + line[min_offset + 1 :] for line in hunk_lines[1:]]
+            dedented = [line[:1] + line[min_offset + 1 :] for line in hunk_lines]
             lines.append(code_block("\n".join(dedented), "diff"))
 
     return "\n".join(lines)

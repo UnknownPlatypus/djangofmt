@@ -302,6 +302,11 @@ class Repository(Serializable):
             raise RuntimeError(f"Failed to reset: {stderr.decode()}")
 
 
+def _git_output_lines(stdout: bytes) -> list[str]:
+    # `str.splitlines` also splits on characters a template line can contain, such as a form feed.
+    return stdout.decode().split("\n")[:-1]
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ClonedRepository(Repository, Serializable):
     """
@@ -408,7 +413,7 @@ class ClonedRepository(Repository, Serializable):
         if await process.wait() != 0:
             raise RuntimeError(f"Failed to commit: {stderr.decode()}")
 
-        return stdout.decode().splitlines()
+        return _git_output_lines(stdout)
 
     async def diff_for_hunk(
         self: Self, hunk_range: HunkDetail, *args: str
@@ -436,4 +441,4 @@ class ClonedRepository(Repository, Serializable):
         if await process.wait() != 0:
             raise RuntimeError(f"Failed to commit: {stderr.decode()}")
 
-        return stdout.decode().splitlines()
+        return _git_output_lines(stdout)
