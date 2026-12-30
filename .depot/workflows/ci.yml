@@ -129,19 +129,22 @@ jobs:
 
           # Each check prints one status line, plus collapsed details when it found something.
           # The blank line in between stops a trailing `<details>` from swallowing the next status line.
-          uv run ecosystem-check format ./main_djangofmt ./pr_djangofmt --cache-dir ./checkouts --title "\`pr\` vs \`main\` format diff" | tee -a ecosystem-result
-          echo >> ecosystem-result
-          uv run ecosystem-check format ./pr_djangofmt ./pr_djangofmt --cache-dir ./checkouts --format-comparison base-then-comp --title "\`pr\` format stability" | tee -a ecosystem-result
-          echo >> ecosystem-result
-          uv run ecosystem-check format rustywind ./pr_djangofmt --cache-dir ./checkouts --format-comparison base-then-comp-converge --title "\`pr\` + \`rustywind\` format stability" | tee -a ecosystem-result
-          echo >> ecosystem-result
-          uv run ecosystem-check format djade ./pr_djangofmt --cache-dir ./checkouts --format-comparison base-then-comp-converge --title "\`pr\` + \`djade\` format stability" | tee -a ecosystem-result
-          echo >> ecosystem-result
-          uv run ecosystem-check check ./main_djangofmt ./pr_djangofmt --cache-dir ./checkouts --title "\`pr\` vs \`main\` check diff" | tee -a ecosystem-result
-          echo >> ecosystem-result
+          # Reports quote third-party templates, so keep them out of the step log, which runs workflow commands.
+          {
+            uv run ecosystem-check format ./main_djangofmt ./pr_djangofmt --cache-dir ./checkouts --title "\`pr\` vs \`main\` format diff"
+            echo
+            uv run ecosystem-check format ./pr_djangofmt ./pr_djangofmt --cache-dir ./checkouts --format-comparison base-then-comp --title "\`pr\` format stability"
+            echo
+            uv run ecosystem-check format rustywind ./pr_djangofmt --cache-dir ./checkouts --format-comparison base-then-comp-converge --title "\`pr\` + \`rustywind\` format stability"
+            echo
+            uv run ecosystem-check format djade ./pr_djangofmt --cache-dir ./checkouts --format-comparison base-then-comp-converge --title "\`pr\` + \`djade\` format stability"
+            echo
+            uv run ecosystem-check check ./main_djangofmt ./pr_djangofmt --cache-dir ./checkouts --title "\`pr\` vs \`main\` check diff"
+            echo
+          } >> ecosystem-result
           # Keep going on failure so the summary, comment and artifacts are still produced.
           validate_status=0
-          uv run ecosystem-check validate ./pr_djangofmt --cache-dir ./checkouts --title "\`pr\` parse check" | tee -a ecosystem-result || validate_status=$?
+          uv run ecosystem-check validate ./pr_djangofmt --cache-dir ./checkouts --title "\`pr\` parse check" >> ecosystem-result || validate_status=$?
           echo "validate_status=${validate_status}" >> "$GITHUB_OUTPUT"
 
           if [ "$(stat -c%s "ecosystem-result")" -gt 1024000 ]; then
@@ -166,7 +169,7 @@ jobs:
           if [ "$(wc -c < full-comment.txt)" -gt 65536 ]; then
               {
                 cat placeholder-comment.txt
-                echo "## \`ecosystem-check\` results (partial, see full diff [here](${DEPOT_JOB_URL}))"
+                echo "## \`ecosystem-check\` results (partial, the \`ecosystem-result\` artifact of [this job](${DEPOT_JOB_URL}) has the full report)"
                 # Drop the last line: it may be cut mid-way through a multi-byte character
                 head -c 64000 ecosystem-result | head -n -1
                 printf '\n\n> [!CAUTION]\n> **Truncated:** the full output is %s.\n' "$(du -h ecosystem-result | cut -f1)"
@@ -178,7 +181,10 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ecosystem-result
-          path: full-comment.txt
+          # The comment and the step summary are truncated, `ecosystem-result` is the only full copy.
+          path: |
+            full-comment.txt
+            ecosystem-result
 
       - name: Fail on parse regressions
         if: steps.ecosystem.outputs.validate_status != '0'

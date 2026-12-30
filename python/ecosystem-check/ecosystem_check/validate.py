@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ecosystem_check.format import add_s, format
-from ecosystem_check.markdown import markdown_project_section
+from ecosystem_check.markdown import markdown_error_section, markdown_project_section
 from ecosystem_check.oracle import parse_django, parse_jinja
 from ecosystem_check.projects import Profile
 from ecosystem_check.types import Comparison, ParseRegressions, Result
@@ -53,14 +53,7 @@ def markdown_validate_result(result: Result, title: str) -> str:
         )
 
     for project, error in result.errored:
-        lines.extend(
-            markdown_project_section(
-                title="error",
-                content=f"```\n{str(error).strip()}\n```",
-                options=project.cli_options,
-                project=project,
-            )
-        )
+        lines.extend(markdown_error_section(project, error))
 
     return "\n".join(lines)
 

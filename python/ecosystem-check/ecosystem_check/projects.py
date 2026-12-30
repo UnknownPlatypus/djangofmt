@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from subprocess import DEVNULL, PIPE
 from typing import Final, Self
+from urllib.parse import quote
 
 from ecosystem_check.log import logger
 from ecosystem_check.types import HunkDetail, Serializable
@@ -301,6 +302,11 @@ class Repository(Serializable):
             raise RuntimeError(f"Failed to reset: {stderr.decode()}")
 
 
+def _git_output_lines(stdout: bytes) -> list[str]:
+    # `str.splitlines` also splits on characters a template line can contain, such as a form feed.
+    return stdout.decode().split("\n")[:-1]
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ClonedRepository(Repository, Serializable):
     """
@@ -331,7 +337,7 @@ class ClonedRepository(Repository, Serializable):
         """
         Return the remote GitHub URL for the given path in this repository.
         """
-        url = f"{self.url}/{self.domain.blob_path}/{self.commit_hash}/{path}"
+        url = f"{self.url}/{self.domain.blob_path}/{self.commit_hash}/{quote(path)}"
         if line_number:
             url += f"#L{line_number}"
         if end_line_number:
@@ -407,7 +413,7 @@ class ClonedRepository(Repository, Serializable):
         if await process.wait() != 0:
             raise RuntimeError(f"Failed to commit: {stderr.decode()}")
 
-        return stdout.decode().splitlines()
+        return _git_output_lines(stdout)
 
     async def diff_for_hunk(
         self: Self, hunk_range: HunkDetail, *args: str
@@ -435,4 +441,4 @@ class ClonedRepository(Repository, Serializable):
         if await process.wait() != 0:
             raise RuntimeError(f"Failed to commit: {stderr.decode()}")
 
-        return stdout.decode().splitlines()
+        return _git_output_lines(stdout)
