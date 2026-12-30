@@ -14,7 +14,7 @@ CI runs on Depot CI: read a job's log with `depot ci logs <job-id>`, the `job=` 
 2. **Failing CI jobs**: reproduce each with its `just` recipe. Done when each passes locally.
 3. **Review threads** (GraphQL `reviewThreads`): fix them in one commit, or skip the wrong ones. Done when each unresolved thread is fixed or skipped.
 4. **CodSpeed**: follow `codspeed:codspeed-optimize`. Done when green, or the regression is acknowledged with its reason in the PR.
-5. **Ecosystem check**: read the `Run djangofmt ecosystem check` step of the job log; the PR comment and job summary are truncated. Every removed line must map to an added line through the PR's intended transformation: strip that change from both sides with a script and multiset-compare. Done when the residue is empty or only line wraps from longer output.
+5. **Ecosystem check**: read the `ecosystem-result` file of the artifact of the same name (`depot ci artifacts list <run-id>`, then `depot ci artifacts download <artifact-id>`); the PR comment and job summary are truncated. Every removed line must map to an added line through the PR's intended transformation: strip that change from both sides with a script and multiset-compare. Done when the residue is empty or only line wraps from longer output.
 
 ## Finish
 

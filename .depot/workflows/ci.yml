@@ -169,7 +169,7 @@ jobs:
           if [ "$(wc -c < full-comment.txt)" -gt 65536 ]; then
               {
                 cat placeholder-comment.txt
-                echo "## \`ecosystem-check\` results (partial, see full diff [here](${DEPOT_JOB_URL}))"
+                echo "## \`ecosystem-check\` results (partial, the \`ecosystem-result\` artifact of [this job](${DEPOT_JOB_URL}) has the full report)"
                 # Drop the last line: it may be cut mid-way through a multi-byte character
                 head -c 64000 ecosystem-result | head -n -1
                 printf '\n\n> [!CAUTION]\n> **Truncated:** the full output is %s.\n' "$(du -h ecosystem-result | cut -f1)"
@@ -181,7 +181,10 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ecosystem-result
-          path: full-comment.txt
+          # The comment and the step summary are truncated, `ecosystem-result` is the only full copy.
+          path: |
+            full-comment.txt
+            ecosystem-result
 
       - name: Fail on parse regressions
         if: steps.ecosystem.outputs.validate_status != '0'
