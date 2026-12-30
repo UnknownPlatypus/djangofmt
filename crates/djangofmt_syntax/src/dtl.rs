@@ -1,6 +1,6 @@
 //! Django template language lexing, ported from Django's own regexes.
 //!
-//! Python's `\s` and `\w` differ from the `regex` crate's, so both patterns spell them out.
+//! Python's `\s` and `\w` differ from the `regex` crate's, so the patterns spell them out.
 //! `\s` is [`is_space`], and `\w` is `[\p{L}\p{N}_]`.
 
 use std::fmt;
@@ -57,6 +57,17 @@ fn tag_name_slow(content: &str) -> &str {
         .split(is_space)
         .find(|bit| !bit.is_empty())
         .unwrap_or("")
+}
+
+/// The names of the `{% %}` tags Django reads in `source`, `{% verbatim %}` bodies included.
+pub fn tag_names(source: &str) -> impl Iterator<Item = &str> {
+    // `tag_re`, django/template/base.py
+    static TAG: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"\{%(.*?)%\}|\{\{.*?\}\}|\{#.*?#\}").expect("tag pattern is valid")
+    });
+    TAG.captures_iter(source)
+        .filter_map(|token| token.get(1))
+        .map(|content| tag_name(content.as_str()))
 }
 
 /// A `{{ }}` body: a constant or variable followed by its filters.

@@ -117,6 +117,9 @@ impl<'a> Checker<'a> {
         if self.is_rule_enabled(Rule::MissingDoctype) {
             rules::style::missing_doctype::check(self, root);
         }
+        if self.is_rule_enabled(Rule::MultilineComment) && self.is_django() {
+            rules::correctness::multiline_comment::check(self, root);
+        }
 
         for node in &root.children {
             self.visit_node(node);

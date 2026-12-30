@@ -1,0 +1,13 @@
+---
+source: crates/djangofmt_lint/tests/check/main.rs
+---
+{# Not fixed: `extends` has to be
+   the first tag of the template #}
+{% extends "snippets/create_status/layout.html" %}
+<!-- Real-world (bookwyrm) -->
+{% comment %} ----- Variables -----
+reply_parent: the parent status, if the status is a reply
+type: the format of the status. options are "comment" "quotation" "review" "direct" "reply"
+{% endcomment %}
+
+{% block content_label %}{% endblock %}

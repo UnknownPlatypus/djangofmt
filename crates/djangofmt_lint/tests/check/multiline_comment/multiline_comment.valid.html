@@ -1,0 +1,22 @@
+<!-- Regression: djLint #2981 — a run of single-line comments is valid Django, merging it is a matter of style -->
+{# The total includes VAT. #}
+{# Shipping is added at checkout. #}
+
+<!-- Django does not read the body of these blocks -->
+{% comment %}
+    {# The total includes VAT.
+       Shipping is added at checkout. #}
+{% endcomment %}
+{% verbatim %}
+    {# The total includes VAT.
+       Shipping is added at checkout. #}
+{% endverbatim %}
+
+<!-- Tags and variables over several lines are not comments -->
+{% include "cart/summary.html"
+    with total=total %}
+{{ total
+    |default:"0" }}
+
+<!-- An HTML comment
+     may span lines -->
