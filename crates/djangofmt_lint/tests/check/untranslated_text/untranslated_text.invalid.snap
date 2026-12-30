@@ -1,0 +1,342 @@
+---
+source: crates/djangofmt_lint/tests/check/main.rs
+---
+
+  × Text is not marked for translation
+   ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:3:5]
+ 2 │ <!-- Text -->
+ 3 │ <h1>Welcome</h1>
+   ·     ───┬───
+   ·        ╰── here
+ 4 │ <title>My site</title>
+   ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+   ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:4:8]
+ 3 │ <h1>Welcome</h1>
+ 4 │ <title>My site</title>
+   ·        ───┬───
+   ·           ╰── here
+ 5 │ <p>Tom &amp; Jerry</p>
+   ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+   ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:5:4]
+ 4 │ <title>My site</title>
+ 5 │ <p>Tom &amp; Jerry</p>
+   ·    ───────┬───────
+   ·           ╰── here
+ 6 │ {% if cond %}Hello{% endif %}
+   ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+   ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:6:14]
+ 5 │ <p>Tom &amp; Jerry</p>
+ 6 │ {% if cond %}Hello{% endif %}
+   ·              ──┬──
+   ·                ╰── here
+ 7 │ 
+   ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:10:3]
+  9 │     <h1>
+ 10 │ ╭─▶   Welcome
+ 11 │ ├─▶   home
+    · ╰──── here
+ 12 │     </h1>
+    ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:14:4]
+ 13 │ <!-- A no-break space is part of the text -->
+ 14 │ <p>Total : 3 items !</p>
+    ·    ────────┬────────
+    ·            ╰── here
+ 15 │ 
+    ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:17:4]
+ 16 │ <!-- Strings the translate tag holds in other quotes, or cannot hold -->
+ 17 │ <p>Say "hi" to the team</p>
+    ·    ──────────┬─────────
+    ·              ╰── here
+ 18 │ <p>Say "it's fine"</p>
+    ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:18:4]
+ 17 │ <p>Say "hi" to the team</p>
+ 18 │ <p>Say "it's fine"</p>
+    ·    ───────┬───────
+    ·           ╰── here
+ 19 │ <p>Get 100%} off</p>
+    ╰────
+  help: Wrap it in `{% blocktranslate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:19:4]
+ 18 │ <p>Say "it's fine"</p>
+ 19 │ <p>Get 100%} off</p>
+    ·    ──────┬──────
+    ·          ╰── here
+ 20 │ <p>Path is C:\temp</p>
+    ╰────
+  help: Wrap it in `{% blocktranslate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:20:4]
+ 19 │ <p>Get 100%} off</p>
+ 20 │ <p>Path is C:\temp</p>
+    ·    ───────┬───────
+    ·           ╰── here
+ 21 │ 
+    ╰────
+  help: Wrap it in `{% blocktranslate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:23:4]
+ 22 │ <!-- Text next to a variable is one sentence -->
+ 23 │ <p>Hello {{ name }}, you have {{ message_count }} messages</p>
+    ·    ───────────────────────────┬───────────────────────────
+    ·                               ╰── here
+ 24 │ <p>From {{ user.name }} to {{ other.name }}, signed {{ user.name }}</p>
+    ╰────
+  help: Wrap it in `{% blocktranslate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:24:4]
+ 23 │ <p>Hello {{ name }}, you have {{ message_count }} messages</p>
+ 24 │ <p>From {{ user.name }} to {{ other.name }}, signed {{ user.name }}</p>
+    ·    ────────────────────────────────┬───────────────────────────────
+    ·                                    ╰── here
+ 25 │ <p>Total: {{ total | floatformat:2 }} per month</p>
+    ╰────
+  help: Wrap it in `{% blocktranslate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:25:4]
+ 24 │ <p>From {{ user.name }} to {{ other.name }}, signed {{ user.name }}</p>
+ 25 │ <p>Total: {{ total | floatformat:2 }} per month</p>
+    ·    ──────────────────────┬─────────────────────
+    ·                          ╰── here
+ 26 │ 
+    ╰────
+  help: Wrap it in `{% blocktranslate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:28:4]
+ 27 │ <!-- A comment or a tag ends the sentence -->
+ 28 │ <p>Price: {# unit pending #}{{ price }}</p>
+    ·    ───┬──
+    ·       ╰── here
+ 29 │ <form>{% csrf_token %}Submit now</form>
+    ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:29:23]
+ 28 │ <p>Price: {# unit pending #}{{ price }}</p>
+ 29 │ <form>{% csrf_token %}Submit now</form>
+    ·                       ─────┬────
+    ·                            ╰── here
+ 30 │ Foo<script>alert('Foo');</script>Bar
+    ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:30:1]
+ 29 │ <form>{% csrf_token %}Submit now</form>
+ 30 │ Foo<script>alert('Foo');</script>Bar
+    · ─┬─
+    ·  ╰── here
+ 31 │ 
+    ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:30:34]
+ 29 │ <form>{% csrf_token %}Submit now</form>
+ 30 │ Foo<script>alert('Foo');</script>Bar
+    ·                                  ─┬─
+    ·                                   ╰── here
+ 31 │ 
+    ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:33:4]
+ 32 │ <!-- No fix: a tag cannot hold the string of the filter -->
+ 33 │ <p>Hello {{ name|default:"100%}" }}</p>
+    ·    ────────────────┬───────────────
+    ·                    ╰── here
+ 34 │ 
+    ╰────
+  help: Wrap it in `{% blocktranslate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:36:4]
+ 35 │ <!-- No fix: the expression has no name to bind -->
+ 36 │ <p>Version {{ "1.0"|upper }}</p>
+    ·    ────────────┬────────────
+    ·                ╰── here
+ 37 │ <p>First: {{ items.0 }}</p>
+    ╰────
+  help: Wrap it in `{% blocktranslate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:37:4]
+ 36 │ <p>Version {{ "1.0"|upper }}</p>
+ 37 │ <p>First: {{ items.0 }}</p>
+    ·    ──────────┬─────────
+    ·              ╰── here
+ 38 │ 
+    ╰────
+  help: Wrap it in `{% blocktranslate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:40:4]
+ 39 │ <!-- No fix: a plural needs its two forms -->
+ 40 │ <p>{{ count }} item{{ count|pluralize }} left</p>
+    ·    ─────────────────────┬────────────────────
+    ·                         ╰── here
+ 41 │ 
+    ╰────
+  help: Wrap both forms in `{% blocktranslate count %}` with `{% plural %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:43:26]
+ 42 │     <!-- No fix: the filter reads the line break -->
+ 43 │ ╭─▶ {% filter linebreaksbr %}Line one
+ 44 │ ├─▶ Line two{% endfilter %}
+    · ╰──── here
+ 45 │     
+    ╰────
+  help: Wrap it in `{% blocktranslate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:47:25]
+ 46 │ <!-- Attributes -->
+ 47 │ <img src="cat.jpg" alt="A cat">
+    ·                         ──┬──
+    ·                           ╰── here
+ 48 │ <a title='Home page'>{{ x }}</a>
+    ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:48:11]
+ 47 │ <img src="cat.jpg" alt="A cat">
+ 48 │ <a title='Home page'>{{ x }}</a>
+    ·           ────┬────
+    ·               ╰── here
+ 49 │ <input placeholder="Search">
+    ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:49:21]
+ 48 │ <a title='Home page'>{{ x }}</a>
+ 49 │ <input placeholder="Search">
+    ·                     ───┬──
+    ·                        ╰── here
+ 50 │ <button aria-label="Close">{{ icon }}</button>
+    ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:50:21]
+ 49 │ <input placeholder="Search">
+ 50 │ <button aria-label="Close">{{ icon }}</button>
+    ·                     ──┬──
+    ·                       ╰── here
+ 51 │ <!-- Regression: amandasaurus/django-template-i18n-lint #17 — flag only the value, not attr boundaries -->
+    ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:52:29]
+ 51 │ <!-- Regression: amandasaurus/django-template-i18n-lint #17 — flag only the value, not attr boundaries -->
+ 52 │ <input type="submit" value="Confirm" class="btn btn-danger" />
+    ·                             ───┬───
+    ·                                ╰── here
+ 53 │ <img src="pals.jpg" alt="John's 'best' friend">
+    ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:53:26]
+ 52 │ <input type="submit" value="Confirm" class="btn btn-danger" />
+ 53 │ <img src="pals.jpg" alt="John's 'best' friend">
+    ·                          ──────────┬─────────
+    ·                                    ╰── here
+ 54 │ <!-- Case-insensitive names -->
+    ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:55:28]
+ 54 │ <!-- Case-insensitive names -->
+ 55 │ <INPUT TYPE="Reset" VALUE="Clear">
+    ·                            ──┬──
+    ·                              ╰── here
+ 56 │ <input {% if draft %}type="submit"{% else %}type="button"{% endif %} value="Save">
+    ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:56:77]
+ 55 │ <INPUT TYPE="Reset" VALUE="Clear">
+ 56 │ <input {% if draft %}type="submit"{% else %}type="button"{% endif %} value="Save">
+    ·                                                                             ──┬─
+    ·                                                                               ╰── here
+ 57 │ <a TITLE="Home page">{{ x }}</a>
+    ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:57:11]
+ 56 │ <input {% if draft %}type="submit"{% else %}type="button"{% endif %} value="Save">
+ 57 │ <a TITLE="Home page">{{ x }}</a>
+    ·           ────┬────
+    ·               ╰── here
+ 58 │ 
+    ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:60:22]
+ 59 │ <!-- No fix: an unquoted value, and strings the translate tag cannot hold -->
+ 60 │ <img src=foo.jpg alt=Photo>
+    ·                      ──┬──
+    ·                        ╰── here
+ 61 │ <input placeholder="100%} left">
+    ╰────
+  help: Wrap it in `{% translate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:61:21]
+ 60 │ <img src=foo.jpg alt=Photo>
+ 61 │ <input placeholder="100%} left">
+    ·                     ─────┬────
+    ·                          ╰── here
+ 62 │ <img src="two.jpg" alt="line one
+    ╰────
+  help: Wrap it in `{% blocktranslate %}`
+
+  × Text is not marked for translation
+    ╭─[tests/check/untranslated_text/untranslated_text.invalid.html:62:25]
+ 61 │     <input placeholder="100%} left">
+ 62 │ ╭─▶ <img src="two.jpg" alt="line one
+ 63 │ ├─▶ line two">
+    · ╰──── here
+    ╰────
+  help: Wrap it in `{% blocktranslate %}`

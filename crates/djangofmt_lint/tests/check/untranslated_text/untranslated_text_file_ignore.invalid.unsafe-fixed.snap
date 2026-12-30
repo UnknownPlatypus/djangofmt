@@ -1,0 +1,6 @@
+---
+source: crates/djangofmt_lint/tests/check/main.rs
+---
+{# djangofmt: file-ignore[use-https] #}
+{% load i18n %}
+<h1>{% translate "The comment above stays the first of the file" %}</h1>

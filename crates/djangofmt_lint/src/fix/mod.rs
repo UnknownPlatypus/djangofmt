@@ -205,6 +205,15 @@ impl Fix {
         Self::multi(first, rest, Applicability::Safe)
     }
 
+    /// Multi-edit unsafe fix.
+    #[must_use]
+    pub fn unsafe_edits<I>(first: Edit, rest: I) -> Self
+    where
+        I: IntoIterator<Item = Edit>,
+    {
+        Self::multi(first, rest, Applicability::Unsafe)
+    }
+
     #[must_use]
     pub fn edits(&self) -> &[Edit] {
         &self.edits
